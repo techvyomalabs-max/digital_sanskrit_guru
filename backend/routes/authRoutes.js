@@ -74,6 +74,9 @@ const otpLimiter = rateLimit({
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const getTokenExpiry = (rememberMe) => (rememberMe ? "30d" : "12h");
 
+// A real hash of a random value, used so a login for an unknown email costs the same as a wrong password
+const LOGIN_TIMING_HASH = bcrypt.hashSync(require("crypto").randomBytes(16).toString("hex"), 12);
+
 const isValidEmail = (value) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(value || "").trim().toLowerCase());
 
@@ -483,43 +486,47 @@ router.post("/login", authLimiter, honeypotMiddleware, turnstileMiddleware, asyn
 
     const user = await User.findOne({ email });
 
-    if (user && user.isDeleted) {
+    // Check the password first (against a stand-in hash when there is no account, so both
+    // cases take the same time). Only someone who knows the password learns that an
+    // account is deleted or blocked; everyone else gets the same "Invalid email or password".
+    const passwordMatches = await bcrypt.compare(password, user?.password || LOGIN_TIMING_HASH).catch(() => false);
+    if (!user || !passwordMatches) {
+      return res.status(401).json({ message: "Invalid email or password." });
+    }
+
+    if (user.isDeleted) {
       return res.status(401).json({ message: "This account has been deleted or deactivated." });
     }
 
-    if (user && user.isBlocked) {
+    if (user.isBlocked) {
       return res.status(401).json({ message: "This account is blocked. Please contact support." });
     }
 
-    if (user && await bcrypt.compare(password, user.password)) {
-      User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch((err) => {
-        console.error("[Auth] Failed to update lastLoginAt on login:", err?.message);
-      });
+    User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch((err) => {
+      console.error("[Auth] Failed to update lastLoginAt on login:", err?.message);
+    });
 
-      const token = jwt.sign(
-        { id: user._id, tokenVersion: Number(user.tokenVersion || 0) },
-        process.env.JWT_SECRET,
-        { expiresIn: getTokenExpiry(rememberMe === true) }
-      );
-      const adminLevel = Number(user.adminLevel || 1);
-      const allowedPages = adminLevel === 1
-        ? ALL_ADMIN_PAGES
-        : (Array.isArray(user.allowedPages) && user.allowedPages.length > 0 ? user.allowedPages : ["dashboard"]);
+    const token = jwt.sign(
+      { id: user._id, tokenVersion: Number(user.tokenVersion || 0) },
+      process.env.JWT_SECRET,
+      { expiresIn: getTokenExpiry(rememberMe === true) }
+    );
+    const adminLevel = Number(user.adminLevel || 1);
+    const allowedPages = adminLevel === 1
+      ? ALL_ADMIN_PAGES
+      : (Array.isArray(user.allowedPages) && user.allowedPages.length > 0 ? user.allowedPages : ["dashboard"]);
 
-      return res.json({
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone || "",
-        isAdmin: user.isAdmin,
-        adminLevel,
-        adminRole: user.adminRole || (adminLevel === 1 ? "Super Admin" : "Page Level Sub-Admin"),
-        allowedPages,
-        token
-      });
-    }
-
-    res.status(401).json({ message: "Invalid email or password." });
+    return res.json({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone || "",
+      isAdmin: user.isAdmin,
+      adminLevel,
+      adminRole: user.adminRole || (adminLevel === 1 ? "Super Admin" : "Page Level Sub-Admin"),
+      allowedPages,
+      token
+    });
   } catch (err) {
     console.error("[Auth] Login error:", err.message);
     res.status(500).json({ message: "Login failed. Please try again." });
@@ -1251,6 +1258,7 @@ router.put("/profile", protect, async (req, res) => {
       user.name = name;
     }
 
+    let phoneTokenToConsume = null;
     if (phone !== undefined) {
       if (phone) {
         const phoneValidation = validatePhoneNumber(phone);
@@ -1258,6 +1266,9 @@ router.put("/profile", protect, async (req, res) => {
           return res.status(400).json({ message: phoneValidation.message });
         }
         const cleanPhone = phoneValidation.cleanPhone;
+        if (cleanPhone !== user.phone && (await isPhoneTakenByAnotherUser(cleanPhone, user._id))) {
+          return res.status(400).json({ message: "This phone number is already linked to another account." });
+        }
         const otpRequired = await isWhatsAppOtpRequired();
         if (otpRequired && cleanPhone !== user.phone) {
           if (!req.body?.phoneVerificationToken) {
@@ -1272,6 +1283,8 @@ router.put("/profile", protect, async (req, res) => {
           if (!otpRecord) {
             return res.status(400).json({ message: "WhatsApp verification token expired or invalid. Please verify phone number again." });
           }
+          // Used up once the rest of the update is valid (below), so it can't be reused
+          phoneTokenToConsume = { phone: cleanPhone, token: req.body.phoneVerificationToken };
         }
         user.phone = cleanPhone;
       } else {
@@ -1306,6 +1319,13 @@ router.put("/profile", protect, async (req, res) => {
       user.password = await bcrypt.hash(password, 12);
       user.hasLocalPassword = true;
       user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+    }
+
+    if (phoneTokenToConsume) {
+      const consumed = await consumePhoneVerification(phoneTokenToConsume.phone, phoneTokenToConsume.token);
+      if (!consumed) {
+        return res.status(400).json({ message: "WhatsApp verification token expired or invalid. Please verify phone number again." });
+      }
     }
 
     await user.save();
