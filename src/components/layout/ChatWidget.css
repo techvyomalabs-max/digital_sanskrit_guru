@@ -606,9 +606,9 @@
 
 /* ── Phones & small tablets ── */
 @media (max-width: 768px) {
+  /* Phones open the assistant from "Ask AI" in the bottom menu, so no floating button */
   .chat-launcher-wrap {
-    right: 16px;
-    bottom: 160px; /* above the WhatsApp button, which sits at 84px on phones */
+    display: none;
   }
 
   .chat-panel {
