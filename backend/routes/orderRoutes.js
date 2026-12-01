@@ -91,6 +91,7 @@ const ALL_FINANCE_REPORTS = { ...REPORTS, attempts: "Payment attempts", payouts:
 const { PRODUCT_TAX_HEADERS, productTaxRows } = require("../utils/productTaxReport");
 const { toMinorUnits, resolveItemsCurrency } = require("../utils/currency");
 const { computeOrderTotals, OrderTotalsError, getWarehouseState } = require("../utils/orderTotals");
+const { buildPricingCheck, ipCountryOf } = require("../utils/pricingRegion");
 const { reserveStockForOrder, releaseStockForOrder, incrementStock, decrementStock, expandItemsForStock } = require("../utils/stock");
 const { claimCoupon, releaseCouponForOrder } = require("../utils/coupons");
 const { issueGiftPassesForOrder, revokeGiftPassesForOrder } = require("../utils/giftPasses");
@@ -678,6 +679,8 @@ async function placeOrder(req, res) {
 
     const order = await Order.create({
       user: req.user,
+      // The server's own recovery has no visitor, so no IP country
+      pricingCheck: buildPricingCheck({ totals, ipCountry: isServerRecovery ? "" : ipCountryOf(req), payment: verifiedPayment }),
       items: totals.normalizedItems,
       subtotal: totals.subtotal,
       gstPercent: totals.gstPercent,
@@ -3431,6 +3434,7 @@ router.post("/direct-buy", orderRateLimiter, honeypotMiddleware, async (req, res
       : "Pending";
 
     const orderData = {
+      pricingCheck: buildPricingCheck({ totals: calc, ipCountry: ipCountryOf(req), payment: verifiedPayment }),
       user: targetUser._id,
       items: normalizedItems,
       subtotal: calc.subtotal,

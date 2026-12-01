@@ -3,6 +3,22 @@ import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Copy, Download, Mail, Ph
 import { Link, useParams } from "react-router-dom";
 import axios from "axios";
 import AdminSidebar from "../components/admin/AdminSidebar";
+
+let regionNames = null;
+try {
+  regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+} catch {
+  regionNames = null;
+}
+// "US" -> "United States"
+function regionLabel(code) {
+  const value = String(code || "").toUpperCase();
+  try {
+    return (regionNames && regionNames.of(value)) || value;
+  } catch {
+    return value;
+  }
+}
 import { useAuth } from "../hooks/useAuth";
 import { useDialog } from "../hooks/useDialog";
 import { formatCurrencyExact, formatOrderDisplayCurrency } from "../utils/currency";
@@ -658,7 +674,25 @@ function AdminOrderDetails() {
                       <dt>Paid on</dt>
                       <dd>{order?.paymentMeta?.paidAt ? formatDateTime(order.paymentMeta.paidAt) : "Not paid yet"}</dd>
                     </div>
+                    {order?.pricingCheck?.ipCountry ? (
+                      <div>
+                        <dt>Ordered from</dt>
+                        <dd>{regionLabel(order.pricingCheck.ipCountry)}</dd>
+                      </div>
+                    ) : null}
+                    {typeof order?.pricingCheck?.paidWithInternationalCard === "boolean" ? (
+                      <div>
+                        <dt>Card issued</dt>
+                        <dd>{order.pricingCheck.paidWithInternationalCard ? "Outside India" : "In India"}</dd>
+                      </div>
+                    ) : null}
                   </dl>
+                  {order?.pricingCheck?.flagged ? (
+                    <p className="admin-order-pricing-warning" role="note">
+                      <AlertTriangle size={15} className="ui-inline-icon" aria-hidden="true" />
+                      {order.pricingCheck.reason} Check whether the customer is in India before giving access.
+                    </p>
+                  ) : null}
                   {displayRefundStatus !== "Not Applicable" || displayOrderStatus === "Cancelled" ? (
                     <div className="admin-order-details-refund-control-wrap">
                       <div className="admin-order-details-refund-header">
