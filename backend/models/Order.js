@@ -184,6 +184,14 @@ const orderSchema = new mongoose.Schema(
       type: String,
       default: "Razorpay"
     },
+    // Where the buyer was, for pricing and GST evidence (utils/pricingRegion.js): the country of
+    // their internet address when ordering, and whether Razorpay says the card was issued abroad.
+    pricingCheck: {
+      ipCountry: { type: String, default: "" },
+      paidWithInternationalCard: { type: Boolean, default: null },
+      flagged: { type: Boolean, default: false },
+      reason: { type: String, default: "" }
+    },
     paymentMeta: {
       razorpayOrderId: {
         type: String,

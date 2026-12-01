@@ -1688,3 +1688,9 @@ body.admin-dark .order-access-pending-tag:hover {
   border-radius: 6px;
   border: 1px solid #e2e8f0;
 }
+
+/* Indian price for a digital order, paid with a card issued abroad (pricingCheck.flagged) */
+.admin-order-country-inner small.admin-order-pricing-flag {
+  color: #b45309;
+  font-weight: 700;
+}

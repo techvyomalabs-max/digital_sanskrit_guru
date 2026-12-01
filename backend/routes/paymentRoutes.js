@@ -16,6 +16,7 @@ const { expandItemsForStock } = require("../utils/stock");
 const { paymentRateLimiter, honeypotMiddleware } = require("../utils/spamFilter");
 const { checkDigitalOwnership } = require("../services/digitalOwnershipService");
 const { billingGstFields } = require("../utils/gstin");
+const { checkIndianPriceRegion, ipCountryOf } = require("../utils/pricingRegion");
 
 const router = express.Router();
 const MAX_CHARGE = Number(process.env.PAYMENT_MAX_CHARGE_AMOUNT || 500000); // 5 Lakhs max
@@ -127,6 +128,12 @@ router.post("/create-order", paymentRateLimiter, honeypotMiddleware, protectIfOr
         userId: req.user || null,
         settings
       });
+
+      // Indian prices for digital products are only for customers in India
+      const region = checkIndianPriceRegion(totals, ipCountryOf(req));
+      if (!region.ok) {
+        return res.status(region.status).json({ code: region.code, message: region.message, ipCountry: region.ipCountry });
+      }
 
       itemsToCheck = totals.normalizedItems;
       amount = totals.chargeAmount || totals.totalInInr || totals.total;

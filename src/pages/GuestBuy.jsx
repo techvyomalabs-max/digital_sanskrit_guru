@@ -4,7 +4,8 @@ import { useParams, useNavigate, useSearchParams, useLocation } from "react-rout
 import axios from "axios";
 import { loadRazorpayCheckout } from "../utils/loadRazorpay";
 import { convertCurrencyAmount } from "../utils/currency";
-import { getProductPriceDetails, isInternationalCountry } from "../utils/productPricing";
+import { getProductPriceDetails, getPricingCountry, isInternationalCountry } from "../utils/productPricing";
+import { COUNTRIES } from "../utils/locationData";
 import { getDeliveryPricingDetails } from "../utils/deliveryPricing";
 import { reverseGeocodeCoordinates, getCurrentDevicePosition } from "../utils/geoAddress";
 import { isKindleProduct } from "../utils/kindle";
@@ -13,6 +14,30 @@ import { clampCartQuantity } from "../utils/orderQuantity";
 import "./Checkout.css";
 import GstinFields from "../components/GstinFields";
 import { EMPTY_GSTIN, gstinPayload } from "../utils/gstin";
+
+
+let regionNames = null;
+try {
+  regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+} catch {
+  regionNames = null;
+}
+
+// The country a digital buyer starts with: the one the site is already pricing for
+// ("US" from location detection becomes "United States"). Indian prices for digital
+// products are only for customers in India; the server checks this before payment.
+function startingDigitalCountry() {
+  const value = String(getPricingCountry() || "").trim();
+  if (/^[A-Za-z]{2}$/.test(value)) {
+    if (value.toUpperCase() === "IN") return "India";
+    try {
+      return (regionNames && regionNames.of(value.toUpperCase())) || "India";
+    } catch {
+      return "India";
+    }
+  }
+  return value && value !== "International" ? value : "India";
+}
 
 function GuestBuy() {
   const { id } = useParams();
@@ -116,6 +141,14 @@ function GuestBuy() {
     String(product.format || "").toLowerCase().includes("flipbook")
   ) : false;
 
+  // A digital order has no address, so start from the country the site is pricing for
+  const [digitalCountrySet, setDigitalCountrySet] = useState(false);
+  useEffect(() => {
+    if (!isDigital || digitalCountrySet) return;
+    setCountry(startingDigitalCountry());
+    setDigitalCountrySet(true);
+  }, [isDigital, digitalCountrySet]);
+
   useEffect(() => {
     if (isDigital) return;
     if (!pincode.trim() || !city.trim() || !state.trim()) {
@@ -174,6 +207,11 @@ function GuestBuy() {
       return;
     }
 
+    if (isDigital && !cleanCountry) {
+      setCheckoutMessage("Please enter the country you live in.");
+      return;
+    }
+
     const isIndia = !cleanCountry || cleanCountry.toLowerCase() === "india";
     if (isIndia && !/^[6-9]\d{9}$/.test(digits)) {
       setCheckoutMessage("Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9 (e.g. 9876543210).");
@@ -217,7 +255,7 @@ function GuestBuy() {
       city: "Digital",
       state: "Digital",
       pincode: "000000",
-      country: "India"
+      country: country.trim() || "India"
     } : {
       name: name.trim(),
       email: email.trim().toLowerCase(),
@@ -232,7 +270,7 @@ function GuestBuy() {
     };
 
     // Construct pricing based on configuration
-    const pricing = getProductPriceDetails(product, isDigital ? undefined : country.trim());
+    const pricing = getProductPriceDetails(product, country.trim());
     const unitPrice = Number(pricing.price || 0);
     const finalTotal = unitPrice * buyQuantity;
     const displayCurrency = pricing.currency || "INR";
@@ -350,7 +388,7 @@ function GuestBuy() {
               currencyDisplay: {
                 currency: displayCurrency,
                 amount: grandTotal,
-                detectedCountry: isDigital ? "India" : country.trim()
+                detectedCountry: country.trim()
               }
             });
 
@@ -486,7 +524,7 @@ function GuestBuy() {
     );
   }
 
-  const pricing = getProductPriceDetails(product, isDigital ? undefined : country);
+  const pricing = getProductPriceDetails(product, country);
   const unitPrice = Number(pricing.price || 0);
   const finalTotal = unitPrice * buyQuantity;
   const displayCurrency = pricing.currency || "INR";
@@ -753,6 +791,33 @@ function GuestBuy() {
                   />
                 </div>
               </div>
+
+              {/* Digital products: only the country, which decides the price */}
+              {isDigital && (
+                <div>
+                  <label htmlFor="guest-digital-country" style={{ display: "block", fontSize: "12px", fontWeight: "600", marginBottom: "4px" }}>
+                    Country <span style={{ color: "#ef4444" }}>*</span>
+                  </label>
+                  <input
+                    id="guest-digital-country"
+                    type="text"
+                    required
+                    list="guest-country-options"
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    placeholder="Country you live in"
+                    style={{ width: "100%", padding: "10px 12px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
+                  />
+                  <datalist id="guest-country-options">
+                    {COUNTRIES.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                  <small style={{ display: "block", marginTop: "4px", color: "#64748b", fontSize: "11.5px" }}>
+                    Prices depend on your country. Prices for India are only for customers in India.
+                  </small>
+                </div>
+              )}
 
               {/* Address fields ONLY shown for non-digital products */}
               {!isDigital && (
