@@ -40,7 +40,8 @@ import {
   Shield,
   Pencil,
   Star,
-  MoreHorizontal
+  MoreHorizontal,
+  Bot
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
@@ -52,6 +53,8 @@ import { scoreProduct, getSearchSuggestion, searchWebsite } from "../../utils/se
 import { recordSearchQuery } from "../../utils/recommendationEngine";
 import "./Navbar.css";
 import { productPath } from "../../utils/productLink";
+import { isChatbotEnabled } from "../../utils/chatbotEnabled";
+import { openChatAssistant, CHAT_UNREAD_EVENT } from "../../utils/chatEvents";
 
 const SEARCH_SUGGESTION_DELAY_MS = 120;
 
@@ -155,6 +158,14 @@ function Navbar({ bannerActive = false }) {
   const [addressToDelete, setAddressToDelete] = useState(null);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const [isCollectionFilterMenuOpen, setIsCollectionFilterMenuOpen] = useState(false);
+  // A reply from the AI assistant that hasn't been read yet (shown on the phone menu's "Ask AI")
+  const [chatHasUnread, setChatHasUnread] = useState(false);
+  useEffect(() => {
+    if (!isChatbotEnabled) return undefined;
+    const onUnread = (event) => setChatHasUnread(Boolean(event?.detail));
+    window.addEventListener(CHAT_UNREAD_EVENT, onUnread);
+    return () => window.removeEventListener(CHAT_UNREAD_EVENT, onUnread);
+  }, []);
   const [collectionCategories, setCollectionCategories] = useState(DEFAULT_COLLECTION_CATEGORIES);
   const [collectionCategoryCounts, setCollectionCategoryCounts] = useState({});
   const [showAttachedBar, setShowAttachedBar] = useState(true);
@@ -1515,6 +1526,25 @@ function Navbar({ bannerActive = false }) {
           </span>
           <span className="mobile-bottom-label">Categories</span>
         </button>
+        {isChatbotEnabled && !location.pathname.startsWith("/admin") ? (
+          <button
+            type="button"
+            className="mobile-bottom-item mobile-bottom-ai"
+            onClick={() => {
+              setIsMenuOpen(false);
+              openChatAssistant();
+            }}
+            aria-label={chatHasUnread ? "Ask AI (new reply)" : "Ask AI"}
+          >
+            <div className="mobile-bottom-cart-wrap">
+              <span className="mobile-bottom-icon">
+                <Bot size={20} className="lucide-icon" aria-hidden="true" />
+              </span>
+              {chatHasUnread ? <span className="mobile-bottom-dot" aria-hidden="true" /> : null}
+            </div>
+            <span className="mobile-bottom-label">Ask AI</span>
+          </button>
+        ) : null}
         <NavLink
           to="/wishlist"
           className={({ isActive }) => `mobile-bottom-item${isActive ? " active" : ""}`}

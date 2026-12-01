@@ -8,6 +8,7 @@ import {
   isChatbotEnabled,
   sendChatMessage
 } from "../../utils/chatbotClient";
+import { CHAT_OPEN_EVENT, reportChatUnread, takeChatOpenRequest } from "../../utils/chatEvents";
 import "./ChatWidget.css";
 
 const STORAGE_KEY = "dsg-chat-conversation";
@@ -115,6 +116,24 @@ function ChatWidget() {
   const [showGreeting, setShowGreeting] = useState(false);
 
   const isAdminRoute = location.pathname.startsWith("/admin");
+
+  // On phones the assistant opens from "Ask AI" in the bottom menu instead of the floating button
+  useEffect(() => {
+    if (isAdminRoute) return undefined;
+    const open = () => {
+      takeChatOpenRequest();
+      setShowGreeting(false);
+      setIsOpen(true);
+    };
+    if (takeChatOpenRequest()) open();
+    window.addEventListener(CHAT_OPEN_EVENT, open);
+    return () => window.removeEventListener(CHAT_OPEN_EVENT, open);
+  }, [isAdminRoute]);
+
+  // Tell the bottom menu when a reply is waiting
+  useEffect(() => {
+    reportChatUnread(hasUnread && !isOpen);
+  }, [hasUnread, isOpen]);
 
   // Greeting bubble pops out once per visit, a few seconds after the page loads
   useEffect(() => {

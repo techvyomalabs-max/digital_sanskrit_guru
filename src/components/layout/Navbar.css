@@ -2321,6 +2321,18 @@ body.navbar-overlay-open .whatsapp-float-container {
     display: inline-flex;
   }
 
+  /* "Ask AI": a small dot when the assistant has replied and it hasn't been read */
+  .mobile-bottom-dot {
+    position: absolute;
+    top: -2px;
+    right: -4px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--site-badge-bg, #ef4444);
+    box-shadow: 0 0 0 2px var(--site-surface, #ffffff);
+  }
+
   .mobile-bottom-badge {
     position: absolute;
     top: -5px;
