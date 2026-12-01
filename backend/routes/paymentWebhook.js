@@ -28,6 +28,19 @@ function verifyWebhookSignature(rawBody, signature, secret) {
 }
 
 /**
+ * Identifies a webhook by the event type and the id of the refund, payment or order it is about,
+ * all taken from the signed body. "" when the body names none of them.
+ */
+function signedBodyKey(body) {
+  const event = String(body?.event || "").trim();
+  const payload = body?.payload || {};
+  const entityId = String(
+    payload.refund?.entity?.id || payload.payment?.entity?.id || payload.order?.entity?.id || ""
+  ).trim();
+  return event && entityId ? `body:${event}:${entityId}` : "";
+}
+
+/**
  * A failed payment try (Razorpay payment.failed): kept on the checkout's payment intent so the
  * finance "Payment attempts" report and the admin order page show why payments failed.
  * Doesn't change its status. See utils/failedPayments.js.
@@ -66,15 +79,19 @@ async function paymentWebhookHandler(req, res) {
       return res.status(200).json({ ok: true, ignored: "invalid_json" });
     }
 
-    let eventRecordCreated = false;
-    if (eventId) {
+    // The event id header isn't covered by the signature, so someone holding a signed body could
+    // resend it under a new id. Also record the event by what's inside the signed body.
+    const bodyKey = signedBodyKey(body);
+    const recordIds = [eventId, bodyKey].filter(Boolean);
+    const createdRecordIds = [];
+    for (const recordId of recordIds) {
       try {
         await WebhookEvent.create({
-          eventId,
+          eventId: recordId,
           event: body?.event || "",
           receivedAt: new Date()
         });
-        eventRecordCreated = true;
+        createdRecordIds.push(recordId);
       } catch (evtErr) {
         if (evtErr?.code === 11000) {
           return res.status(200).json({ ok: true, duplicate: true });
@@ -149,9 +166,10 @@ async function paymentWebhookHandler(req, res) {
       return res.status(200).json({ ok: true });
     } catch (bizErr) {
       console.error("[Webhook] Unexpected business logic error:", bizErr?.message || bizErr);
-      if (eventId && eventRecordCreated) {
+      // Forget this event so Razorpay's retry is processed
+      for (const recordId of createdRecordIds) {
         try {
-          await WebhookEvent.deleteOne({ eventId });
+          await WebhookEvent.deleteOne({ eventId: recordId });
         } catch (delErr) {
           console.error("[Webhook] Failed to delete WebhookEvent after failure:", delErr?.message || delErr);
         }
@@ -166,6 +184,7 @@ async function paymentWebhookHandler(req, res) {
 
 module.exports = {
   recordFailedPayment,
+  signedBodyKey,
   verifyWebhookSignature,
   paymentWebhookHandler
 };

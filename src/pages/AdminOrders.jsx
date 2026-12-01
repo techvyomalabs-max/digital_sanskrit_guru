@@ -1248,6 +1248,11 @@ function AdminOrders() {
                         <div className="admin-order-country-inner">
                           <strong>{getPaymentCountry(order)}</strong>
                           <small>{order?.currencyDisplay?.detectedCountry ? "Detected" : "Shipping"}</small>
+                          {order?.pricingCheck?.flagged ? (
+                            <small className="admin-order-pricing-flag" title={order.pricingCheck.reason}>
+                              Check: card from abroad
+                            </small>
+                          ) : null}
                         </div>
                       </td>
                       <td className="col-items" style={{ textAlign: "center" }}>

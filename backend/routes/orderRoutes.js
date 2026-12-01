@@ -91,6 +91,7 @@ const ALL_FINANCE_REPORTS = { ...REPORTS, attempts: "Payment attempts", payouts:
 const { PRODUCT_TAX_HEADERS, productTaxRows } = require("../utils/productTaxReport");
 const { toMinorUnits, resolveItemsCurrency } = require("../utils/currency");
 const { computeOrderTotals, OrderTotalsError, getWarehouseState } = require("../utils/orderTotals");
+const { buildPricingCheck, ipCountryOf } = require("../utils/pricingRegion");
 const { reserveStockForOrder, releaseStockForOrder, incrementStock, decrementStock, expandItemsForStock } = require("../utils/stock");
 const { claimCoupon, releaseCouponForOrder } = require("../utils/coupons");
 const { issueGiftPassesForOrder, revokeGiftPassesForOrder } = require("../utils/giftPasses");
@@ -678,6 +679,8 @@ async function placeOrder(req, res) {
 
     const order = await Order.create({
       user: req.user,
+      // The server's own recovery has no visitor, so no IP country
+      pricingCheck: buildPricingCheck({ totals, ipCountry: isServerRecovery ? "" : ipCountryOf(req), payment: verifiedPayment }),
       items: totals.normalizedItems,
       subtotal: totals.subtotal,
       gstPercent: totals.gstPercent,
@@ -3184,6 +3187,13 @@ router.get("/:id", protect, admin, requireAdminPage("orders"), async (req, res) 
 });
 
 // Get tracking details for a specific order (customer who placed it OR admin)
+// Admins see other people's orders only if they are Super Admins or were given the Orders page
+function adminCanSeeOrders(viewer) {
+  if (!viewer?.isAdmin) return false;
+  const pages = Array.isArray(viewer.allowedPages) ? viewer.allowedPages : [];
+  return Number(viewer.adminLevel) === 1 || pages.includes("orders");
+}
+
 router.get("/:id/tracking", protect, async (req, res) => {
   try {
     const order = await Order.findById(req.params.id);
@@ -3191,10 +3201,12 @@ router.get("/:id/tracking", protect, async (req, res) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
-    // Check permissions: either admin or the user who placed the order
-    const user = await User.findById(req.user);
-    if (!user.isAdmin && String(order.user) !== String(req.user)) {
-      return res.status(403).json({ message: "Access denied" });
+    // The customer who placed the order, or an admin allowed to see orders
+    if (String(order.user) !== String(req.user)) {
+      const viewer = await User.findById(req.user).select("isAdmin adminLevel allowedPages").lean();
+      if (!adminCanSeeOrders(viewer)) {
+        return res.status(403).json({ message: "Access denied" });
+      }
     }
 
     const trackingData = await getTrackingDetails(order);
@@ -3422,6 +3434,7 @@ router.post("/direct-buy", orderRateLimiter, honeypotMiddleware, async (req, res
       : "Pending";
 
     const orderData = {
+      pricingCheck: buildPricingCheck({ totals: calc, ipCountry: ipCountryOf(req), payment: verifiedPayment }),
       user: targetUser._id,
       items: normalizedItems,
       subtotal: calc.subtotal,
@@ -3632,8 +3645,9 @@ async function resolveAuthorizedDigitalItem(userId, orderId, itemId) {
     throw Object.assign(new Error("Item not found in this order."), { status: 404 });
   }
 
-  const userDoc = await User.findById(userId).select("isAdmin").lean();
-  const isAdmin = Boolean(userDoc?.isAdmin);
+  // Admins may open any order's content only if they are Super Admins or were given the Orders page
+  const userDoc = await User.findById(userId).select("isAdmin adminLevel allowedPages").lean();
+  const isAdmin = adminCanSeeOrders(userDoc);
 
   if (!isAdmin) {
     const isGiftLine = Boolean(order.isGift || line.giftCode);
@@ -3759,3 +3773,5 @@ router.get("/digital-stream/:orderId/:itemId", authStream, async (req, res) => {
 router.placeOrder = placeOrder;
 router.removeSupersededFailedOrders = removeSupersededFailedOrders;
 module.exports = router;
+module.exports.adminCanSeeOrders = adminCanSeeOrders;
+module.exports.resolveAuthorizedDigitalItem = resolveAuthorizedDigitalItem;

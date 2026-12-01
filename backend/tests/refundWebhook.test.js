@@ -179,11 +179,11 @@ describe("POST /api/payment/webhook refund.processed", () => {
     assert.equal(bad.statusCode, 400);
 
     // Busy order: 500 so Razorpay retries, and the event record is removed so the retry is processed
-    let deleted = 0;
+    const deleted = [];
     mock.method(WebhookEvent, "findOne", () => ({ lean: async () => null }));
     mock.method(WebhookEvent, "create", async () => ({}));
-    mock.method(WebhookEvent, "deleteOne", async () => {
-      deleted += 1;
+    mock.method(WebhookEvent, "deleteOne", async (filter) => {
+      deleted.push(filter.eventId);
     });
     mock.method(Order, "findOne", () => ({ select: () => ({ lean: async () => ({ _id: new mongoose.Types.ObjectId() }) }) }));
     mock.method(Order, "findOneAndUpdate", async () => null);
@@ -191,7 +191,8 @@ describe("POST /api/payment/webhook refund.processed", () => {
     const busy = fakeRes();
     await paymentWebhookHandler(signedRequest(body, "test_webhook_secret"), busy);
     assert.equal(busy.statusCode, 500);
-    assert.equal(deleted, 1);
+    // Both records go: the header event id and the one from the signed body
+    assert.deepEqual(deleted, ["evt_TEST1", "body:refund.processed:rfnd_TEST1"]);
 
     // Unknown payment: acknowledged, nothing recorded
     mock.method(Order, "findOne", () => ({ select: () => ({ lean: async () => null }) }));

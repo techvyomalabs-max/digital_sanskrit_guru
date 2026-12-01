@@ -33,5 +33,10 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
+  },
+  "overrides": {
+    "geoip-country": {
+      "ip-address": "^10.7.4"
+    }
   }
 }
