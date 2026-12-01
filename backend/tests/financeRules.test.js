@@ -231,6 +231,9 @@ describe("delivery is part of the taxable value", () => {
     const sales = buildFinanceReport("sales", { invoicedOrders: [order], periodOrders: [], period: {} });
     const col = (name) => sales.rows[0][SALES_HEADERS.indexOf(name)];
     assert.equal(col("Delivery (Taxable) INR"), t.deliveryCharge.toFixed(2));
+    assert.equal(col("Delivery GST INR"), t.taxDetails.delivery.tax.toFixed(2));
+    assert.equal(col("Delivery Incl. GST INR"), t.taxDetails.delivery.gross.toFixed(2));
+    assert.equal(round(t.deliveryCharge + t.taxDetails.delivery.tax), t.taxDetails.delivery.gross);
     assert.equal(col("Check Difference INR"), "0.00");
     assert.equal(col("Total Tax INR"), t.gstAmount.toFixed(2));
   });

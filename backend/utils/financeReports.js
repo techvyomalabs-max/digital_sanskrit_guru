@@ -65,7 +65,8 @@ function invoiceInr(order, inv) {
     cgst: inr(order, t.cgst),
     sgst: inr(order, t.sgst),
     igst: inr(order, t.igst),
-    delivery: inr(order, t.deliveryCharge)
+    delivery: inr(order, t.deliveryCharge),
+    deliveryTax: inr(order, t.deliveryTax)
   };
   parts.tax = roundMoney(parts.cgst + parts.sgst + parts.igst);
   const saved = Number(order?.totalInInr);
@@ -80,7 +81,8 @@ const SALES_HEADERS = [
   "Order Status", "Payment Method", "Payment ID", "Customer Name", "Email", "Phone", "Business Name",
   "Customer GSTIN", "Supply Type", "Billing State", "Place Of Supply", "POS Code", "Tax Type",
   "Currency", "FX Rate To INR", "Order Total (Currency)", "Items Before Discount INR", "Discount INR",
-  "Taxable Value INR", "Delivery (Taxable) INR", "Total Taxable INR", "CGST INR", "SGST INR", "IGST INR",
+  "Taxable Value INR", "Delivery (Taxable) INR", "Delivery GST INR",
+  "Delivery Incl. GST INR", "Total Taxable INR", "CGST INR", "SGST INR", "IGST INR",
   "Total Tax INR", "Invoice Total INR", "Check Difference INR", "Refunded INR", "Refund Status", "Net Received INR"
 ];
 
@@ -117,6 +119,9 @@ function salesRow(order, { user = null } = {}) {
     money(a.discount),
     money(a.taxable),
     money(a.delivery),
+    // GST on delivery (already counted in the CGST/SGST/IGST and Total Tax columns)
+    money(a.deliveryTax),
+    money(a.delivery + a.deliveryTax),
     money(a.taxable + a.delivery),
     money(a.cgst),
     money(a.sgst),
