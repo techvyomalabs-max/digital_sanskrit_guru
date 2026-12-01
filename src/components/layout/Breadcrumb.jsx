@@ -52,7 +52,8 @@ const ROUTE_MAP = {
   marketing: { label: "Marketing Campaigns", path: "/admin/marketing", parent: { label: "Admin Console", path: "/admin" } },
   "security-logs": { label: "Security Logs", path: "/admin/security-logs", parent: { label: "Admin Console", path: "/admin" } },
   trash: { label: "Recycle Bin", path: "/admin/trash", parent: { label: "Admin Console", path: "/admin" } },
-  "wp-archive": { label: "WP Archive Dashboard", path: "/admin/wp-archive", parent: { label: "Admin Console", path: "/admin" } }
+  "wp-archive": { label: "WP Archive Dashboard", path: "/admin/wp-archive", parent: { label: "Admin Console", path: "/admin" } },
+  ondemand: { label: "OnDemand bundles", path: "/ondemand" }
 };
 
 const EXCLUDED_JSONLD_PATHS = [
@@ -173,6 +174,16 @@ export default function Breadcrumb() {
         return items;
       }
 
+      if (subSegment === "ondemand") {
+        const labels = { orders: "OnDemand Orders", products: "OnDemand Courses", settings: "OnDemand Settings" };
+        const section = labels[segments[2]] ? segments[2] : "orders";
+        items.push({ label: labels[section], path: `/admin/ondemand/${section}` });
+        if (section === "orders" && segments[3]) {
+          items.push({ label: `Order OD-${String(segments[3]).slice(-8).toUpperCase()}`, path: location.pathname });
+        }
+        return items;
+      }
+
       if (subSegment === "add-products" && segments[2] === "group") {
         items.push({ label: ROUTE_MAP["add-products"].label, path: "/admin/add-products" });
         items.push({ label: "Group Products", path: location.pathname });
@@ -248,6 +259,13 @@ export default function Breadcrumb() {
         items.push(mapped.parent);
       }
       items.push({ label: mapped.label, path: mapped.path });
+
+      if (primarySegment === "ondemand" && segments[1] === "checkout") {
+        items.push({ label: "Checkout", path: location.pathname });
+      }
+      if (primarySegment === "ondemand" && segments[1] === "orders") {
+        items.push({ label: "My OnDemand orders", path: location.pathname });
+      }
 
       if (primarySegment === "my-library" && segments[1] === "pack") {
         items.push({ label: "Combo Pack", path: location.pathname });

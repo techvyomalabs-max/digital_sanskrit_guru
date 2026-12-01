@@ -1,0 +1,534 @@
+const express = require("express");
+const mongoose = require("mongoose");
+const OnDemandProduct = require("../models/OnDemandProduct");
+const OnDemandSettings = require("../models/OnDemandSettings");
+const OnDemandOrder = require("../models/OnDemandOrder");
+const StoreSettings = require("../models/StoreSettings");
+const User = require("../models/User");
+const protect = require("../middleware/authMiddleware");
+const admin = require("../middleware/adminMiddleware");
+const { requireAdminPage } = require("../middleware/adminMiddleware");
+const { paymentRateLimiter } = require("../utils/spamFilter");
+const { logAdminAction } = require("../utils/adminAudit");
+const getRazorpayClient = require("../utils/razorpay");
+const { toMinorUnits } = require("../utils/currency");
+const { verifyRazorpayPaymentForOrder } = require("../utils/paymentVerification");
+const { OnDemandError, priceOnDemandBundle, normalizeOnDemandSettings, BINDINGS } = require("../utils/onDemandPricing");
+const {
+  loadOnDemandSettings,
+  recordOnDemandPayment,
+  refreshOnDemandPayment,
+  onDemandInvoicePdf,
+  onDemandExportCsv
+} = require("../utils/onDemandOrders");
+
+// OnDemand device bundles inside DSG: their own products, settings and orders
+// (models/OnDemand*.js). Nothing here reads or writes DSG's products or orders.
+const router = express.Router();
+const adminOnly = [protect, admin, requireAdminPage("ondemand")];
+
+const text = (v) => String(v ?? "").trim();
+const isId = (v) => mongoose.Types.ObjectId.isValid(String(v || ""));
+const clip = (v, max) => text(v).slice(0, max);
+
+function sendError(res, error, fallback) {
+  if (error instanceof OnDemandError) return res.status(error.status).json({ message: error.message });
+  console.error(`[OnDemand] ${fallback}:`, error?.message || error);
+  return res.status(500).json({ message: fallback });
+}
+
+const PUBLIC_PRODUCT_FIELDS = "name description image category price sizeGb allowedDevices printableAvailable sortOrder";
+
+/** What the shop shows of the settings (no tax codes or weights). */
+function publicSettings(settings) {
+  return {
+    enabled: settings.enabled,
+    intro: settings.intro,
+    devices: settings.devices
+      .filter((d) => d.active)
+      .map((d) => ({
+        key: d.key,
+        label: d.label,
+        courseSizeGb: d.courseSizeGb,
+        types: d.types.map((t) => ({ key: t.key, label: t.label, storages: t.storages }))
+      })),
+    printable: {
+      enabled: settings.printable.enabled,
+      softbind: settings.printable.softbind,
+      hardbind: settings.printable.hardbind
+    }
+  };
+}
+
+function cleanAddress(raw = {}) {
+  return {
+    name: clip(raw.name, 120),
+    phone: clip(raw.phone, 20),
+    email: clip(raw.email, 160).toLowerCase(),
+    address: clip(raw.address, 400),
+    landmark: clip(raw.landmark, 160),
+    city: clip(raw.city, 80),
+    state: clip(raw.state, 80),
+    pincode: clip(raw.pincode, 12),
+    country: clip(raw.country, 60) || "India"
+  };
+}
+
+function cleanSelection(body = {}) {
+  const selection = body.selection || {};
+  return {
+    deviceKey: clip(selection.deviceKey, 60),
+    typeKey: clip(selection.typeKey, 60),
+    storage: clip(selection.storage, 12),
+    courses: (Array.isArray(selection.courses) ? selection.courses : []).slice(0, 61).map((c) => ({
+      product: clip(c?.product, 24),
+      printable: BINDINGS.includes(text(c?.printable)) ? text(c.printable) : ""
+    }))
+  };
+}
+
+async function priceRequest(body, { withShipping }) {
+  const selection = cleanSelection(body);
+  const ids = selection.courses.map((c) => c.product).filter(isId);
+  const [{ saved }, storeSettings, products] = await Promise.all([
+    loadOnDemandSettings(),
+    StoreSettings.findOne().lean(),
+    OnDemandProduct.find({ _id: { $in: ids }, isDeleted: { $ne: true } }).lean()
+  ]);
+  const shipping = withShipping ? cleanAddress(body.shipping) : body.shipping ? cleanAddress(body.shipping) : null;
+  if (withShipping) {
+    const missing = ["name", "phone", "address", "city", "state", "pincode"].filter((k) => !shipping[k]);
+    if (missing.length) throw new OnDemandError(400, "Please fill in the full delivery address.");
+    if (!/^\d{6}$/.test(shipping.pincode)) throw new OnDemandError(400, "Please enter a valid 6-digit PIN code.");
+  }
+  const priced = priceOnDemandBundle({ settings: saved || {}, storeSettings: storeSettings || {}, products, selection, shipping });
+  return { priced, storeSettings: storeSettings || {}, shipping };
+}
+
+// ── Shop ─────────────────────────────────────────────────────────────────────
+
+// GET /api/ondemand/catalog - devices, prices and the courses that can go on them
+router.get("/catalog", async (req, res) => {
+  try {
+    const { settings } = await loadOnDemandSettings();
+    const products = settings.enabled
+      ? await OnDemandProduct.find({ isDeleted: { $ne: true }, active: true })
+        .select(PUBLIC_PRODUCT_FIELDS)
+        .sort({ sortOrder: 1, name: 1 })
+        .limit(500)
+        .lean()
+      : [];
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ settings: publicSettings(settings), products });
+  } catch (error) {
+    return sendError(res, error, "Could not load the OnDemand catalogue.");
+  }
+});
+
+// POST /api/ondemand/quote - the price of a bundle, with delivery when an address is given
+router.post("/quote", protect, async (req, res) => {
+  try {
+    const { priced } = await priceRequest(req.body, { withShipping: false });
+    return res.json(priced);
+  } catch (error) {
+    return sendError(res, error, "Could not work out the price.");
+  }
+});
+
+// POST /api/ondemand/checkout - saves the order (awaiting payment) and opens a Razorpay order
+router.post("/checkout", protect, paymentRateLimiter, async (req, res) => {
+  try {
+    const { priced, storeSettings, shipping } = await priceRequest(req.body, { withShipping: true });
+    const user = await User.findById(req.user).select("name email").lean();
+    const billingRaw = req.body?.billing || {};
+    const gstin = clip(billingRaw.gstin, 15).toUpperCase();
+    if (gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
+      return res.status(400).json({ message: "Please check the GSTIN." });
+    }
+    const business = storeSettings.businessDetails || {};
+
+    const order = await OnDemandOrder.create({
+      user: req.user,
+      device: priced.device,
+      items: priced.lines,
+      shipping: { ...shipping, email: shipping.email || user?.email || "" },
+      billing: gstin
+        ? { ...cleanAddress(billingRaw.sameAsShipping === false ? billingRaw : shipping), gstin, businessName: clip(billingRaw.businessName, 160) }
+        : {},
+      subtotal: priced.subtotal,
+      deliveryCharge: priced.deliveryCharge,
+      gstAmount: priced.gstAmount,
+      total: priced.total,
+      taxDetails: priced.taxDetails,
+      statusHistory: [{ status: "Awaiting payment", by: "customer" }],
+      sellerDetails: {
+        legalName: text(business.legalName),
+        gstin: text(business.gstin),
+        address: text(business.address),
+        state: text(business.state),
+        stateCode: text(business.stateCode),
+        email: text(business.email)
+      }
+    });
+
+    const minor = toMinorUnits(priced.total, "INR");
+    if (!Number.isInteger(minor) || minor < 100) {
+      await OnDemandOrder.deleteOne({ _id: order._id });
+      return res.status(400).json({ message: "The order total is too small to pay online." });
+    }
+
+    let rzpOrder;
+    try {
+      rzpOrder = await getRazorpayClient().orders.create({
+        amount: minor,
+        currency: "INR",
+        receipt: `od_${String(order._id).slice(-12)}`,
+        payment_capture: 1,
+        notes: { source: "ondemand", onDemandOrderId: String(order._id) }
+      });
+    } catch (gatewayError) {
+      // Nothing was charged: drop the unpaid order so it doesn't linger
+      await OnDemandOrder.deleteOne({ _id: order._id });
+      console.error("[OnDemand] Razorpay order failed:", gatewayError?.error?.description || gatewayError?.statusCode || gatewayError?.message);
+      return res.status(502).json({ message: "Payment could not be started. Please try again." });
+    }
+    await OnDemandOrder.updateOne({ _id: order._id }, { $set: { "paymentMeta.razorpayOrderId": rzpOrder.id } });
+
+    return res.status(201).json({
+      orderId: order._id,
+      razorpayOrderId: rzpOrder.id,
+      amount: rzpOrder.amount,
+      currency: rzpOrder.currency,
+      total: priced.total,
+      customer: { name: shipping.name, email: shipping.email || user?.email || "", phone: shipping.phone }
+    });
+  } catch (error) {
+    return sendError(res, error, "Could not start the checkout.");
+  }
+});
+
+// POST /api/ondemand/checkout/confirm - checks the payment with Razorpay and confirms the order
+router.post("/checkout/confirm", protect, paymentRateLimiter, async (req, res) => {
+  try {
+    const orderId = text(req.body?.orderId);
+    if (!isId(orderId)) return res.status(400).json({ message: "Invalid order." });
+    const order = await OnDemandOrder.findOne({ _id: orderId, user: req.user }).lean();
+    if (!order) return res.status(404).json({ message: "Order not found." });
+    if (order.paymentStatus === "Paid") return res.json({ ok: true, orderId: order._id });
+
+    const razorpayOrderId = text(req.body?.razorpayOrderId);
+    if (!razorpayOrderId || razorpayOrderId !== order.paymentMeta?.razorpayOrderId) {
+      return res.status(400).json({ message: "This payment doesn't belong to this order." });
+    }
+
+    const check = await verifyRazorpayPaymentForOrder({
+      razorpayOrderId,
+      razorpayPaymentId: text(req.body?.razorpayPaymentId),
+      razorpaySignature: text(req.body?.razorpaySignature),
+      expectedAmount: order.total,
+      expectedCurrency: "INR"
+    });
+    if (!check.ok) {
+      console.warn("[OnDemand] Payment check failed", { orderId, reason: check.reason });
+      return res.status(400).json({ message: "We couldn't confirm the payment. If money was taken, it will be matched to your order shortly." });
+    }
+    await recordOnDemandPayment(order, check.payment, { by: "customer" });
+    return res.json({ ok: true, orderId: order._id });
+  } catch (error) {
+    return sendError(res, error, "Could not confirm the payment.");
+  }
+});
+
+// GET /api/ondemand/my-orders - the customer's paid OnDemand orders, newest first
+router.get("/my-orders", protect, async (req, res) => {
+  try {
+    const orders = await OnDemandOrder.find({ user: req.user, paymentStatus: { $in: ["Paid", "Refunded"] } })
+      .select("-sellerDetails -adminNote -taxDetails")
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+    return res.json({ orders });
+  } catch (error) {
+    return sendError(res, error, "Could not load your orders.");
+  }
+});
+
+// GET /api/ondemand/my-orders/:id/invoice - the tax invoice PDF, once issued
+router.get("/my-orders/:id/invoice", protect, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid order." });
+    const order = await OnDemandOrder.findOne({ _id: req.params.id, user: req.user }).lean();
+    if (!order) return res.status(404).json({ message: "Order not found." });
+    if (!order.invoiceNumber) return res.status(409).json({ message: "The invoice is issued when your order is dispatched." });
+    const user = await User.findById(order.user).select("name email").lean();
+    const pdf = await onDemandInvoicePdf(order, user);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="Invoice-${order.invoiceNumber.replace(/\//g, "-")}.pdf"`);
+    return res.send(pdf);
+  } catch (error) {
+    return sendError(res, error, "Could not make the invoice.");
+  }
+});
+
+// ── Admin: settings ──────────────────────────────────────────────────────────
+
+router.get("/admin/settings", adminOnly, async (req, res) => {
+  try {
+    const { settings } = await loadOnDemandSettings();
+    return res.json({ settings });
+  } catch (error) {
+    return sendError(res, error, "Could not load the OnDemand settings.");
+  }
+});
+
+router.put("/admin/settings", adminOnly, async (req, res) => {
+  try {
+    const settings = normalizeOnDemandSettings(req.body?.settings || {});
+    if (!settings.devices.length) return res.status(400).json({ message: "Add at least one device with a type and a storage size." });
+    const saved = await OnDemandSettings.findOneAndUpdate({}, { $set: settings }, { upsert: true, returnDocument: "after", runValidators: true }).lean();
+    await logAdminAction({ req, action: "ondemand.settings.update", entityType: "ondemand_settings", entityId: String(saved._id), entityLabel: "OnDemand settings", summary: "OnDemand devices and prices updated" });
+    return res.json({ settings: normalizeOnDemandSettings(saved) });
+  } catch (error) {
+    return sendError(res, error, "Could not save the OnDemand settings.");
+  }
+});
+
+// ── Admin: products ──────────────────────────────────────────────────────────
+
+function cleanProduct(body = {}) {
+  const price = Number(body.price);
+  const errors = [];
+  const name = clip(body.name, 200);
+  if (!name) errors.push("Enter the course name.");
+  if (!Number.isFinite(price) || price < 0) errors.push("Enter a price of 0 or more.");
+  const image = clip(body.image, 600);
+  if (image && !/^https:\/\//i.test(image) && !image.startsWith("/")) errors.push("The image must be an https:// link.");
+  const sizeGb = Number(body.sizeGb);
+  return {
+    errors,
+    value: {
+      name,
+      description: clip(body.description, 4000),
+      image,
+      category: clip(body.category, 80),
+      price: Math.round((Number.isFinite(price) ? price : 0) * 100) / 100,
+      sizeGb: Number.isFinite(sizeGb) && sizeGb > 0 ? Math.round(sizeGb * 100) / 100 : 0,
+      allowedDevices: (Array.isArray(body.allowedDevices) ? body.allowedDevices : []).map((k) => clip(k, 60)).filter(Boolean).slice(0, 20),
+      printableAvailable: body.printableAvailable === true,
+      active: body.active !== false,
+      sortOrder: Number.isFinite(Number(body.sortOrder)) ? Math.trunc(Number(body.sortOrder)) : 0
+    }
+  };
+}
+
+router.get("/admin/products", adminOnly, async (req, res) => {
+  try {
+    const products = await OnDemandProduct.find({ isDeleted: { $ne: true } }).sort({ sortOrder: 1, name: 1 }).limit(1000).lean();
+    return res.json({ products });
+  } catch (error) {
+    return sendError(res, error, "Could not load the OnDemand courses.");
+  }
+});
+
+router.post("/admin/products", adminOnly, async (req, res) => {
+  try {
+    const { errors, value } = cleanProduct(req.body);
+    if (errors.length) return res.status(400).json({ message: errors[0], errors });
+    const product = await OnDemandProduct.create(value);
+    await logAdminAction({ req, action: "ondemand.product.create", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand course added" });
+    return res.status(201).json({ product });
+  } catch (error) {
+    return sendError(res, error, "Could not add the course.");
+  }
+});
+
+router.put("/admin/products/:id", adminOnly, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid course." });
+    const { errors, value } = cleanProduct(req.body);
+    if (errors.length) return res.status(400).json({ message: errors[0], errors });
+    const product = await OnDemandProduct.findOneAndUpdate({ _id: req.params.id, isDeleted: { $ne: true } }, { $set: value }, { returnDocument: "after" }).lean();
+    if (!product) return res.status(404).json({ message: "Course not found." });
+    await logAdminAction({ req, action: "ondemand.product.update", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand course updated" });
+    return res.json({ product });
+  } catch (error) {
+    return sendError(res, error, "Could not save the course.");
+  }
+});
+
+router.delete("/admin/products/:id", adminOnly, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid course." });
+    const product = await OnDemandProduct.findOneAndUpdate({ _id: req.params.id, isDeleted: { $ne: true } }, { $set: { isDeleted: true, deletedAt: new Date(), active: false } }, { returnDocument: "after" }).lean();
+    if (!product) return res.status(404).json({ message: "Course not found." });
+    await logAdminAction({ req, action: "ondemand.product.delete", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand course removed" });
+    return res.json({ ok: true });
+  } catch (error) {
+    return sendError(res, error, "Could not remove the course.");
+  }
+});
+
+// ── Admin: orders ────────────────────────────────────────────────────────────
+
+const STATUSES = OnDemandOrder.ORDER_STATUSES;
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function orderFilter(query = {}) {
+  const filter = {};
+  const status = text(query.status);
+  if (STATUSES.includes(status)) filter.status = status;
+  const payment = text(query.payment);
+  if (OnDemandOrder.PAYMENT_STATUSES.includes(payment)) filter.paymentStatus = payment;
+  else if (payment !== "all") filter.paymentStatus = { $in: ["Paid", "Refunded"] };
+  const q = clip(query.q, 60);
+  if (q) {
+    const rx = new RegExp(escapeRegex(q.replace(/^#|^od-/i, "")), "i");
+    filter.$or = [{ invoiceNumber: rx }, { "shipping.name": rx }, { "shipping.phone": rx }, { "shipping.email": rx }, { trackingNumber: rx }];
+    if (/^[0-9a-f]{6,24}$/i.test(q.replace(/^#|^od-/i, ""))) {
+      filter.$or.push({ $expr: { $regexMatch: { input: { $toString: "$_id" }, regex: `${escapeRegex(q.replace(/^#|^od-/i, "").toLowerCase())}$` } } });
+    }
+  }
+  const from = query.from ? new Date(`${query.from}T00:00:00+05:30`) : null;
+  const to = query.to ? new Date(`${query.to}T23:59:59.999+05:30`) : null;
+  if ((from && !Number.isNaN(from.getTime())) || (to && !Number.isNaN(to.getTime()))) {
+    filter.createdAt = {};
+    if (from && !Number.isNaN(from.getTime())) filter.createdAt.$gte = from;
+    if (to && !Number.isNaN(to.getTime())) filter.createdAt.$lte = to;
+  }
+  return filter;
+}
+
+router.get("/admin/orders", adminOnly, async (req, res) => {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 25));
+    const filter = orderFilter(req.query);
+    const [orders, total, grouped] = await Promise.all([
+      OnDemandOrder.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate("user", "name email").select("-taxDetails -sellerDetails").lean(),
+      OnDemandOrder.countDocuments(filter),
+      OnDemandOrder.aggregate([{ $match: { paymentStatus: { $in: ["Paid", "Refunded"] } } }, { $group: { _id: "$status", count: { $sum: 1 } } }])
+    ]);
+    const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
+    for (const row of grouped) counts[row._id] = row.count;
+    return res.json({ orders, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), counts });
+  } catch (error) {
+    return sendError(res, error, "Could not load OnDemand orders.");
+  }
+});
+
+// GET /api/ondemand/admin/orders/export - finance register (CSV), one row per invoice line
+router.get("/admin/orders/export", adminOnly, async (req, res) => {
+  try {
+    const filter = orderFilter({ ...req.query, payment: req.query.payment || "" });
+    const orders = await OnDemandOrder.find(filter).sort({ createdAt: 1 }).limit(20000).populate("user", "name email").lean();
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="ondemand-sales-${new Date().toISOString().slice(0, 10)}.csv"`);
+    return res.send(onDemandExportCsv(orders));
+  } catch (error) {
+    return sendError(res, error, "Could not export OnDemand orders.");
+  }
+});
+
+router.get("/admin/orders/:id", adminOnly, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid order." });
+    const order = await OnDemandOrder.findById(req.params.id).populate("user", "name email phone").lean();
+    if (!order) return res.status(404).json({ message: "Order not found." });
+    return res.json({ order, statuses: STATUSES });
+  } catch (error) {
+    return sendError(res, error, "Could not load the order.");
+  }
+});
+
+router.patch("/admin/orders/:id", adminOnly, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid order." });
+    const order = await OnDemandOrder.findById(req.params.id);
+    if (!order) return res.status(404).json({ message: "Order not found." });
+
+    const body = req.body || {};
+    const changes = [];
+    if (body.status !== undefined && body.status !== order.status) {
+      const status = text(body.status);
+      if (!STATUSES.includes(status) || status === "Awaiting payment") return res.status(400).json({ message: "Choose a valid status." });
+      if (order.paymentStatus !== "Paid" && status !== "Cancelled") return res.status(400).json({ message: "This order hasn't been paid yet." });
+      if ((status === "Shipped" || status === "Delivered") && !text(body.trackingNumber ?? order.trackingNumber)) {
+        return res.status(400).json({ message: "Add the tracking number before marking it shipped." });
+      }
+      order.status = status;
+      const now = new Date();
+      if (status === "Shipped" && !order.shippedAt) order.shippedAt = now;
+      if (status === "Delivered") {
+        if (!order.shippedAt) order.shippedAt = now;
+        order.deliveredAt = now;
+      }
+      if (status === "Cancelled") order.cancelledAt = now;
+      order.statusHistory.push({ status, at: now, by: "admin", note: clip(body.statusNote, 200) });
+      changes.push(`status ${status}`);
+    }
+    for (const [field, max] of [["courier", 80], ["trackingNumber", 80], ["trackingUrl", 500], ["adminNote", 1000]]) {
+      if (body[field] !== undefined && clip(body[field], max) !== order[field]) {
+        if (field === "trackingUrl" && clip(body[field], max) && !/^https?:\/\//i.test(clip(body[field], max))) {
+          return res.status(400).json({ message: "The tracking link must start with http:// or https://." });
+        }
+        order[field] = clip(body[field], max);
+        changes.push(field);
+      }
+    }
+    if (body.markRefunded === true && order.paymentStatus === "Paid") {
+      const amount = Number(body.refundedAmount);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > order.total) return res.status(400).json({ message: "Enter the amount refunded in Razorpay." });
+      order.paymentStatus = "Refunded";
+      order.paymentMeta.refundedAmount = Math.round(amount * 100) / 100;
+      order.paymentMeta.refundNote = clip(body.refundNote, 300);
+      changes.push(`refund ₹${order.paymentMeta.refundedAmount}`);
+    }
+    if (!changes.length) return res.json({ order: order.toObject() });
+
+    await order.save();
+    await logAdminAction({ req, action: "ondemand.order.update", entityType: "ondemand_order", entityId: String(order._id), entityLabel: `OD-${String(order._id).slice(-8).toUpperCase()}`, summary: `OnDemand order: ${changes.join(", ")}` });
+    const fresh = await OnDemandOrder.findById(order._id).populate("user", "name email phone").lean();
+    return res.json({ order: fresh });
+  } catch (error) {
+    return sendError(res, error, "Could not update the order.");
+  }
+});
+
+// POST /api/ondemand/admin/orders/:id/check-payment - looks the payment up at Razorpay
+router.post("/admin/orders/:id/check-payment", adminOnly, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid order." });
+    const order = await OnDemandOrder.findById(req.params.id).lean();
+    if (!order) return res.status(404).json({ message: "Order not found." });
+    const result = await refreshOnDemandPayment(order, { by: "admin" });
+    const messages = {
+      NO_PAYMENT_STARTED: "The customer never reached the payment step.",
+      NOT_PAID: "Razorpay has no completed payment for this order.",
+      GATEWAY_LOOKUP_FAILED: "Couldn't reach Razorpay. Try again in a minute.",
+      AMOUNT_MISMATCH: "Razorpay shows a different amount, so it wasn't matched. Check it in the Razorpay dashboard."
+    };
+    if (!result.ok) return res.status(409).json({ message: messages[result.reason] || `Not matched (${result.reason}).` });
+    const fresh = await OnDemandOrder.findById(order._id).populate("user", "name email phone").lean();
+    return res.json({ order: fresh, message: result.already ? "Already paid." : "Payment found and recorded." });
+  } catch (error) {
+    return sendError(res, error, "Could not check the payment.");
+  }
+});
+
+router.get("/admin/orders/:id/invoice", adminOnly, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid order." });
+    const order = await OnDemandOrder.findById(req.params.id).lean();
+    if (!order) return res.status(404).json({ message: "Order not found." });
+    if (!order.invoiceNumber) return res.status(409).json({ message: "The invoice is issued when the order is marked shipped." });
+    const user = await User.findById(order.user).select("name email").lean();
+    const pdf = await onDemandInvoicePdf(order, user);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="Invoice-${order.invoiceNumber.replace(/\//g, "-")}.pdf"`);
+    return res.send(pdf);
+  } catch (error) {
+    return sendError(res, error, "Could not make the invoice.");
+  }
+});
+
+module.exports = router;

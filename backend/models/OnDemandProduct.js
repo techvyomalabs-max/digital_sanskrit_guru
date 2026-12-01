@@ -1,0 +1,25 @@
+const mongoose = require("mongoose");
+
+// Courses offered in OnDemand device bundles. Kept apart from DSG's own products (Product),
+// so the OnDemand catalogue can't change anything in the main store.
+const onDemandProductSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 200 },
+    description: { type: String, default: "", maxlength: 4000 },
+    image: { type: String, default: "", trim: true },
+    category: { type: String, default: "", trim: true, maxlength: 80 },
+    price: { type: Number, required: true, min: 0 }, // INR, GST included
+    sizeGb: { type: Number, default: 0, min: 0 }, // 0: use the device's usual size per course
+    allowedDevices: { type: [String], default: [] }, // device keys; empty: every device
+    printableAvailable: { type: Boolean, default: false },
+    active: { type: Boolean, default: true },
+    sortOrder: { type: Number, default: 0 },
+    isDeleted: { type: Boolean, default: false },
+    deletedAt: { type: Date, default: null }
+  },
+  { timestamps: true }
+);
+
+onDemandProductSchema.index({ isDeleted: 1, active: 1, sortOrder: 1, name: 1 });
+
+module.exports = mongoose.model("OnDemandProduct", onDemandProductSchema);

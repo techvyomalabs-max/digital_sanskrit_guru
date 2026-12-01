@@ -1,0 +1,304 @@
+"use strict";
+
+/**
+ * OnDemand device bundles: the customer picks a device (type and storage), the courses to
+ * load on it, and optionally a printed book for each course. Everything here is worked out
+ * on the server from the saved settings and products; nothing the browser sends is trusted
+ * except which items were chosen.
+ *
+ * Tax follows DSG's finance rules (utils/tax.js): prices include GST; courses loaded on a
+ * device are taxed as that device (e.g. a pendrive, HSN 8523 at 18%); printed books are
+ * HSN 4901 at 0%; delivery is split over the items delivered and taxed at their rates.
+ * OnDemand ships within India only for now.
+ */
+
+const { lineTax, deliveryTax } = require("./tax");
+const { getDeliveryPricingDetails } = require("./deliveryPricing");
+const { isInternationalCountry } = require("./productPricing");
+
+const roundMoney = (v) => Math.round((Number(v) || 0) * 100) / 100;
+const text = (v) => String(v ?? "").trim();
+
+const BINDINGS = ["softbind", "hardbind"];
+const MAX_COURSES = 60;
+
+class OnDemandError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// The devices from the OnDemand site, with DSG's tax codes. Prices start at 0 for the admin to set.
+const DEFAULT_DEVICES = [
+  {
+    key: "audio-device",
+    label: "Audio Device",
+    hsnSac: "8518",
+    gstRate: 18,
+    weightGrams: 150,
+    courseSizeGb: 2,
+    types: [
+      { key: "downloadable-audio", label: "Downloadable Audio", storages: ["2 GB", "4 GB", "8 GB"] },
+      { key: "preloaded-audio-player", label: "Preloaded Audio Player", storages: ["8 GB", "16 GB", "32 GB"] }
+    ]
+  },
+  {
+    key: "pendrive",
+    label: "Pendrive",
+    hsnSac: "8523",
+    gstRate: 18,
+    weightGrams: 50,
+    courseSizeGb: 2,
+    types: [
+      { key: "standard-pendrive", label: "Standard Pendrive", storages: ["8 GB", "16 GB", "32 GB"] },
+      { key: "high-speed-pendrive", label: "High Speed Pendrive", storages: ["16 GB", "32 GB", "64 GB"] }
+    ]
+  },
+  {
+    key: "ebook",
+    label: "E-Book",
+    hsnSac: "8523",
+    gstRate: 18,
+    weightGrams: 50,
+    courseSizeGb: 1,
+    types: [
+      { key: "pdf-ebook", label: "PDF E-Book", storages: ["1 GB", "2 GB", "4 GB"] },
+      { key: "interactive-ebook", label: "Interactive E-Book", storages: ["2 GB", "4 GB", "8 GB"] }
+    ]
+  }
+];
+
+const DEFAULT_PRINTABLE = {
+  enabled: true,
+  softbind: 299,
+  hardbind: 499,
+  hsnSac: "4901",
+  gstRate: 0,
+  weightGrams: 400
+};
+
+function slugKey(value, fallback) {
+  const key = text(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return key || fallback;
+}
+
+/** "32 GB" -> 32, "512 MB" -> 0.5; 0 when it can't be read. */
+function storageGb(label) {
+  const match = text(label).toUpperCase().match(/^(\d+(?:\.\d+)?)\s*(GB|MB)$/);
+  if (!match) return 0;
+  const amount = Number(match[1]);
+  return match[2] === "GB" ? amount : roundMoney(amount / 1024);
+}
+
+function storageLabel(value) {
+  const match = text(value).toUpperCase().match(/^(\d+(?:\.\d+)?)\s*(GB|MB)$/);
+  return match ? `${Number(match[1])} ${match[2]}` : "";
+}
+
+const nonNegative = (v, fallback = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? roundMoney(n) : fallback;
+};
+
+function normalizeStorages(input) {
+  const list = Array.isArray(input) ? input : [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    const label = storageLabel(typeof raw === "string" ? raw : raw?.label);
+    if (!label || seen.has(label)) continue;
+    seen.add(label);
+    out.push({ label, gb: storageGb(label), price: nonNegative(typeof raw === "string" ? 0 : raw?.price) });
+  }
+  return out;
+}
+
+function normalizeDevices(input) {
+  const list = Array.isArray(input) && input.length ? input : DEFAULT_DEVICES;
+  const seen = new Set();
+  const devices = [];
+  list.forEach((d, i) => {
+    const key = slugKey(d?.key || d?.label, `device-${i + 1}`);
+    if (seen.has(key)) return;
+    seen.add(key);
+    const typeKeys = new Set();
+    const types = (Array.isArray(d?.types) ? d.types : [])
+      .map((t, j) => {
+        const typeKey = slugKey(t?.key || t?.label, `${key}-type-${j + 1}`);
+        if (typeKeys.has(typeKey)) return null;
+        typeKeys.add(typeKey);
+        const storages = normalizeStorages(t?.storages);
+        if (!storages.length) return null;
+        return { key: typeKey, label: text(t?.label) || `Type ${j + 1}`, storages };
+      })
+      .filter(Boolean);
+    if (!types.length) return;
+    const rate = Number(d?.gstRate);
+    devices.push({
+      key,
+      label: text(d?.label) || `Device ${i + 1}`,
+      hsnSac: text(d?.hsnSac).replace(/\s+/g, "") || "8523",
+      gstRate: Number.isFinite(rate) && rate >= 0 && rate <= 28 ? rate : 18,
+      weightGrams: nonNegative(d?.weightGrams, 50),
+      courseSizeGb: Number(d?.courseSizeGb) > 0 ? roundMoney(d.courseSizeGb) : 1,
+      active: d?.active !== false,
+      types
+    });
+  });
+  return devices;
+}
+
+/** Settings as checkout uses them, with defaults for anything missing. */
+function normalizeOnDemandSettings(raw = {}) {
+  const printable = raw?.printable || {};
+  const rate = Number(printable.gstRate);
+  return {
+    enabled: raw?.enabled !== false,
+    intro: text(raw?.intro).slice(0, 600),
+    devices: normalizeDevices(raw?.devices),
+    printable: {
+      enabled: printable.enabled !== false,
+      softbind: nonNegative(printable.softbind, DEFAULT_PRINTABLE.softbind),
+      hardbind: nonNegative(printable.hardbind, DEFAULT_PRINTABLE.hardbind),
+      hsnSac: text(printable.hsnSac).replace(/\s+/g, "") || DEFAULT_PRINTABLE.hsnSac,
+      gstRate: Number.isFinite(rate) && rate >= 0 && rate <= 28 ? rate : DEFAULT_PRINTABLE.gstRate,
+      weightGrams: nonNegative(printable.weightGrams, DEFAULT_PRINTABLE.weightGrams)
+    }
+  };
+}
+
+function findSelection(settings, { deviceKey, typeKey, storage }) {
+  const device = settings.devices.find((d) => d.key === text(deviceKey) && d.active);
+  if (!device) throw new OnDemandError(400, "Please choose a device.");
+  const type = device.types.find((t) => t.key === text(typeKey));
+  if (!type) throw new OnDemandError(400, "Please choose the device type.");
+  const chosen = type.storages.find((s) => s.label === storageLabel(storage));
+  if (!chosen) throw new OnDemandError(400, "Please choose the storage size.");
+  return { device, type, storage: chosen };
+}
+
+/** A course can go on a device when it allows that device (no list means every device). */
+function courseFitsDevice(product, deviceKey) {
+  const allowed = Array.isArray(product?.allowedDevices) ? product.allowedDevices.filter(Boolean) : [];
+  return !allowed.length || allowed.includes(deviceKey);
+}
+
+function courseSizeGb(product, device) {
+  return Number(product?.sizeGb) > 0 ? Number(product.sizeGb) : device.courseSizeGb;
+}
+
+/**
+ * Prices a bundle. `products` are the OnDemand products the customer chose (from the
+ * database); `selection` is { deviceKey, typeKey, storage, courses: [{ product, printable }] }.
+ * Returns the invoice lines, delivery and totals, ready to save on the order.
+ */
+function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, products = [], selection = {}, shipping = null }) {
+  const settings = normalizeOnDemandSettings(rawSettings);
+  if (!settings.enabled) throw new OnDemandError(403, "OnDemand bundles are not available right now.");
+
+  const { device, type, storage } = findSelection(settings, selection);
+  const byId = new Map(products.map((p) => [String(p._id), p]));
+
+  const requested = (Array.isArray(selection.courses) ? selection.courses : []).slice(0, MAX_COURSES + 1);
+  if (!requested.length) throw new OnDemandError(400, "Please choose at least one course.");
+  if (requested.length > MAX_COURSES) throw new OnDemandError(400, `You can choose up to ${MAX_COURSES} courses.`);
+
+  const seen = new Set();
+  const courses = [];
+  for (const entry of requested) {
+    const id = text(entry?.product);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const product = byId.get(id);
+    if (!product || product.active === false || product.isDeleted) {
+      throw new OnDemandError(400, "One of the chosen courses is no longer available. Please review your selection.");
+    }
+    if (!courseFitsDevice(product, device.key)) {
+      throw new OnDemandError(400, `"${product.name}" can't be loaded on a ${device.label}.`);
+    }
+    const binding = BINDINGS.includes(text(entry?.printable)) ? text(entry.printable) : "";
+    if (binding && (!settings.printable.enabled || product.printableAvailable !== true)) {
+      throw new OnDemandError(400, `A printed book isn't available for "${product.name}".`);
+    }
+    courses.push({ product, binding });
+  }
+  if (!courses.length) throw new OnDemandError(400, "Please choose at least one course.");
+
+  const usedGb = roundMoney(courses.reduce((sum, c) => sum + courseSizeGb(c.product, device), 0));
+  if (usedGb > storage.gb) {
+    throw new OnDemandError(400, `These courses need ${usedGb} GB, but the ${storage.label} ${type.label} holds ${storage.gb} GB. Choose a bigger size or fewer courses.`);
+  }
+
+  const country = text(shipping?.country) || "India";
+  if (shipping && isInternationalCountry(country)) {
+    throw new OnDemandError(400, "OnDemand device bundles are delivered within India only for now.");
+  }
+  const warehouseState = text(storeSettings?.businessDetails?.state || storeSettings?.warehouseLocation?.state || "Karnataka").toLowerCase();
+  const isLocal = Boolean(shipping) && text(shipping.state).toLowerCase() === warehouseState;
+
+  const deviceName = `${type.label} ${storage.label}`;
+  const lines = [];
+  const addLine = (line) => {
+    const price = roundMoney(line.price);
+    lines.push({ ...line, price, quantity: 1, tax: lineTax({ gross: price, rate: line.gstRate, isLocal }) });
+  };
+
+  addLine({ kind: "device", name: `${deviceName} (${device.label})`, price: storage.price, hsnSac: device.hsnSac, gstRate: device.gstRate, weightGrams: device.weightGrams });
+  for (const { product, binding } of courses) {
+    // Content loaded on the device is taxed as the device
+    addLine({ kind: "course", product: product._id, name: `${product.name} (on ${deviceName})`, image: product.image || "", price: product.price, hsnSac: device.hsnSac, gstRate: device.gstRate, weightGrams: 0 });
+    if (binding) {
+      addLine({ kind: "printable", product: product._id, binding, name: `${product.name}: printed book (${binding === "hardbind" ? "hardbound" : "softbound"})`, price: settings.printable[binding], hsnSac: settings.printable.hsnSac, gstRate: settings.printable.gstRate, weightGrams: settings.printable.weightGrams });
+    }
+  }
+
+  // Delivery by weight, like DSG: the device plus any printed books
+  const parcel = lines.filter((l) => l.weightGrams > 0).map((l) => ({ weight: l.weightGrams, quantity: 1, isDigital: false }));
+  const deliveryCharge = shipping
+    ? roundMoney(getDeliveryPricingDetails(storeSettings, { ...shipping, country }, parcel).deliveryCharge)
+    : 0;
+  const delivery = deliveryTax({
+    amount: deliveryCharge,
+    units: lines.map((l) => ({ hsnSac: l.hsnSac, rate: l.gstRate, isDigital: false, total: l.tax.total })),
+    isLocal
+  });
+
+  const sum = (pick) => roundMoney(lines.reduce((s, l) => s + pick(l), 0));
+  const subtotal = sum((l) => l.tax.total);
+  const itemsTax = sum((l) => l.tax.tax);
+  const total = roundMoney(subtotal + delivery.gross);
+
+  return {
+    device: {
+      key: device.key,
+      label: device.label,
+      typeKey: type.key,
+      typeLabel: type.label,
+      storage: storage.label,
+      storageGb: storage.gb,
+      usedGb,
+      price: storage.price
+    },
+    lines: lines.map(({ weightGrams, ...rest }) => rest),
+    subtotal,
+    deliveryCharge: delivery.gross,
+    gstAmount: roundMoney(itemsTax + delivery.tax),
+    total,
+    taxDetails: { isLocal, isInternational: false, delivery }
+  };
+}
+
+module.exports = {
+  OnDemandError,
+  DEFAULT_DEVICES,
+  DEFAULT_PRINTABLE,
+  BINDINGS,
+  MAX_COURSES,
+  storageGb,
+  storageLabel,
+  normalizeOnDemandSettings,
+  courseFitsDevice,
+  courseSizeGb,
+  priceOnDemandBundle
+};

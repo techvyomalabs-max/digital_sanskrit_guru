@@ -69,6 +69,13 @@ const About = lazy(() => import("./pages/About"));
 const FAQ = lazy(() => import("./pages/FAQ"));
 const Contact = lazy(() => import("./pages/Contact"));
 const SupportUs = lazy(() => import("./pages/SupportUs"));
+const OnDemand = lazy(() => import("./pages/OnDemand"));
+const OnDemandCheckout = lazy(() => import("./pages/OnDemandCheckout"));
+const OnDemandOrders = lazy(() => import("./pages/OnDemandOrders"));
+const AdminOnDemandOrders = lazy(() => import("./pages/AdminOnDemandOrders"));
+const AdminOnDemandOrderDetails = lazy(() => import("./pages/AdminOnDemandOrderDetails"));
+const AdminOnDemandProducts = lazy(() => import("./pages/AdminOnDemandProducts"));
+const AdminOnDemandSettings = lazy(() => import("./pages/AdminOnDemandSettings"));
 const ShippingPolicy = lazy(() => import("./pages/ShippingPolicy"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsAndConditions = lazy(() => import("./pages/TermsAndConditions"));
@@ -517,6 +524,38 @@ function App() {
             }
           />
           <Route
+            path="/admin/ondemand/orders"
+            element={
+              <AdminRoute requiredPage="ondemand">
+                <AdminOnDemandOrders />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/ondemand/orders/:id"
+            element={
+              <AdminRoute requiredPage="ondemand">
+                <AdminOnDemandOrderDetails />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/ondemand/products"
+            element={
+              <AdminRoute requiredPage="ondemand">
+                <AdminOnDemandProducts />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/ondemand/settings"
+            element={
+              <AdminRoute requiredPage="ondemand">
+                <AdminOnDemandSettings />
+              </AdminRoute>
+            }
+          />
+          <Route
             path="/admin/wp-archive"
             element={
               <AdminRoute requiredPage="orders">
@@ -530,6 +569,23 @@ function App() {
           <Route path="/faq" element={<FAQ />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/support-us" element={<SupportUs />} />
+          <Route path="/ondemand" element={<OnDemand />} />
+          <Route
+            path="/ondemand/checkout"
+            element={
+              <ProtectedRoute>
+                <OnDemandCheckout />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ondemand/orders"
+            element={
+              <ProtectedRoute>
+                <OnDemandOrders />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/shipping-refund-policy" element={<ShippingPolicy />} />
           <Route path="/refund-policy" element={<ShippingPolicy />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LayoutDashboard, TrendingUp, Wallet, Users, ShieldCheck, Package, Warehouse, PencilLine, Tag, Megaphone, Palette, Crown, Lock } from "lucide-react";
+import { LayoutDashboard, TrendingUp, Wallet, Users, ShieldCheck, Package, Warehouse, PencilLine, Tag, Megaphone, Palette, Crown, Lock, Usb } from "lucide-react";
 import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
@@ -18,6 +18,7 @@ const ALL_PAGES = [
   { key: "users", icon: Users, label: "User Insights", desc: "User activity metrics" },
   { key: "admin-access", icon: ShieldCheck, label: "Admin Roles", desc: "Admin access control" },
   { key: "orders", icon: Package, label: "Orders & Shipping", desc: "View & fulfill orders" },
+  { key: "ondemand", icon: Usb, label: "OnDemand", desc: "Device bundle orders, courses & prices" },
   { key: "products", icon: Warehouse, label: "Warehouse Products", desc: "View inventory" },
   { key: "add-products", icon: PencilLine, label: "Add & Edit Products", desc: "Create/edit items" },
   { key: "coupons", icon: Tag, label: "Discount Coupons", desc: "Manage coupons" },

@@ -4,6 +4,8 @@ const PaymentIntent = require("../models/PaymentIntent");
 const { recordFailedPayment: recordFailedPaymentOnIntent } = require("../utils/failedPayments");
 const Order = require("../models/Order");
 const { recordWebhookRefund } = require("../utils/refunds");
+const OnDemandOrder = require("../models/OnDemandOrder");
+const { recordOnDemandPayment } = require("../utils/onDemandOrders");
 
 /**
  * Pure helper to verify Razorpay webhook HMAC-SHA256 signature
@@ -101,6 +103,21 @@ async function paymentWebhookHandler(req, res) {
     }
 
     try {
+      // OnDemand device bundles keep their own orders: record the payment there and stop, so
+      // it never shows up as an unmatched DSG payment
+      if (body?.event === "payment.captured" || body?.event === "payment.failed") {
+        const payment = body?.payload?.payment?.entity;
+        const onDemandOrder = payment?.order_id
+          ? await OnDemandOrder.findOne({ "paymentMeta.razorpayOrderId": payment.order_id }).lean()
+          : null;
+        if (onDemandOrder) {
+          if (body.event === "payment.captured" && Number(payment.amount) === Math.round(Number(onDemandOrder.total) * 100)) {
+            await recordOnDemandPayment(onDemandOrder, payment, { by: "webhook" });
+          }
+          return res.status(200).json({ ok: true, onDemand: true });
+        }
+      }
+
       if (body?.event === "payment.captured") {
         const payment = body?.payload?.payment?.entity;
         if (payment && payment.order_id) {

@@ -46,6 +46,7 @@ import {
 import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
 import { useWishlist } from "../../hooks/useWishlist";
+import { Usb } from "lucide-react";
 import { useDeliveryLocation } from "../../hooks/useDeliveryLocation";
 import { useToast } from "../../hooks/useToast";
 import { CategoryIcon, getCategoryIcon } from "../../utils/categoryIcons";
@@ -1064,6 +1065,13 @@ function Navbar({ bannerActive = false }) {
                   >
                     Budget Picks
                   </button>
+                  <button
+                    type="button"
+                    className="navbar-quick-nav-btn"
+                    onClick={() => navigate("/ondemand")}
+                  >
+                    OnDemand
+                  </button>
                 </>
               )}
             </div>
@@ -1624,6 +1632,10 @@ function Navbar({ bannerActive = false }) {
             <Info size={18} className="navbar-link-icon" />
             <span>About Us</span>
           </NavLink>
+          <NavLink className={linkClassName} to="/ondemand" end onClick={handleNavClick}>
+            <Usb size={18} className="navbar-link-icon" />
+            <span>OnDemand device bundles</span>
+          </NavLink>
           <NavLink className={linkClassName} to="/wishlist" onClick={handleNavClick}>
             <Heart size={18} className="navbar-link-icon" />
             <span>Wishlist</span>
@@ -1634,6 +1646,10 @@ function Navbar({ bannerActive = false }) {
               <NavLink className={linkClassName} to="/my-orders" onClick={handleNavClick}>
                 <Package size={18} className="navbar-link-icon" />
                 <span>My Orders</span>
+              </NavLink>
+              <NavLink className={linkClassName} to="/ondemand/orders" onClick={handleNavClick}>
+                <Usb size={18} className="navbar-link-icon" />
+                <span>My OnDemand Orders</span>
               </NavLink>
               <NavLink className={linkClassName} to="/my-library" onClick={handleNavClick}>
                 <BookOpen size={18} className="navbar-link-icon" />

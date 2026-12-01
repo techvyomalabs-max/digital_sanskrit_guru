@@ -22,7 +22,10 @@ import {
   Globe,
   ExternalLink,
   MessageSquareText,
-  X
+  X,
+  Usb,
+  BookOpen,
+  Settings2
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import "../../pages/AdminShared.css";
@@ -45,6 +48,14 @@ const adminNavSections = [
       { to: "/admin/users", label: "User Insights", icon: <Users size={17} />, pageKey: "users" },
       { to: "/admin/admin-access", label: "Admin Roles", icon: <ShieldCheck size={17} />, pageKey: "admin-access" },
       { to: "/admin/trash", label: "Recycle Bin", icon: <Trash2 size={17} />, pageKey: "always" }
+    ]
+  },
+  {
+    title: "ONDEMAND",
+    items: [
+      { to: "/admin/ondemand/orders", label: "OnDemand Orders", icon: <Usb size={17} />, pageKey: "ondemand" },
+      { to: "/admin/ondemand/products", label: "OnDemand Courses", icon: <BookOpen size={17} />, pageKey: "ondemand" },
+      { to: "/admin/ondemand/settings", label: "OnDemand Settings", icon: <Settings2 size={17} />, pageKey: "ondemand" }
     ]
   },
   {

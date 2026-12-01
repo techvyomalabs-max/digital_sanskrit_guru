@@ -1,0 +1,159 @@
+const { describe, test } = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  priceOnDemandBundle,
+  normalizeOnDemandSettings,
+  storageGb,
+  OnDemandError
+} = require("../utils/onDemandPricing");
+const { onDemandInvoice, onDemandExportCsv, EXPORT_HEADERS } = require("../utils/onDemandOrders");
+const { formatOnDemandInvoiceNumber, isOnDemandInvoiceDue } = require("../models/OnDemandOrder");
+
+const settings = {
+  devices: [
+    {
+      key: "pendrive",
+      label: "Pendrive",
+      hsnSac: "8523",
+      gstRate: 18,
+      weightGrams: 50,
+      courseSizeGb: 2,
+      types: [{ key: "high-speed-pendrive", label: "High Speed Pendrive", storages: [{ label: "8 GB", price: 236 }, { label: "32 GB", price: 472 }] }]
+    }
+  ],
+  printable: { softbind: 299, hardbind: 499 }
+};
+const storeSettings = { businessDetails: { state: "Karnataka" }, deliveryCharge: 40 };
+const gita = { _id: "64a000000000000000000001", name: "Gita", price: 590, printableAvailable: true };
+const sandhi = { _id: "64a000000000000000000002", name: "Sandhi", price: 118, allowedDevices: ["audio-device"] };
+const big = { _id: "64a000000000000000000003", name: "Big course", price: 100, sizeGb: 7 };
+const products = [gita, sandhi, big];
+const karnataka = { name: "A", phone: "9876543210", address: "1 Road", city: "Mysuru", state: "Karnataka", pincode: "570017", country: "India" };
+
+const select = (courses, extra = {}) => ({ deviceKey: "pendrive", typeKey: "high-speed-pendrive", storage: "8 GB", courses, ...extra });
+
+describe("OnDemand pricing", () => {
+  test("reads storage sizes", () => {
+    assert.equal(storageGb("32 GB"), 32);
+    assert.equal(storageGb("512 MB"), 0.5);
+    assert.equal(storageGb("lots"), 0);
+  });
+
+  test("falls back to the OnDemand site's devices, with DSG's tax codes and zero prices", () => {
+    const s = normalizeOnDemandSettings({});
+    assert.deepEqual(s.devices.map((d) => [d.key, d.hsnSac, d.gstRate]), [["audio-device", "8518", 18], ["pendrive", "8523", 18], ["ebook", "8523", 18]]);
+    assert.ok(s.devices.every((d) => d.types.every((t) => t.storages.every((st) => st.price === 0))));
+    assert.equal(s.printable.hsnSac, "4901");
+    assert.equal(s.printable.gstRate, 0);
+  });
+
+  test("prices device + courses as the device, printed books at 0%, prices include GST", () => {
+    const r = priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id, printable: "softbind" }]) });
+    assert.deepEqual(r.lines.map((l) => [l.kind, l.price, l.hsnSac, l.gstRate]), [
+      ["device", 236, "8523", 18],
+      ["course", 590, "8523", 18],
+      ["printable", 299, "4901", 0]
+    ]);
+    assert.equal(r.subtotal, 1125);
+    assert.equal(r.lines[0].tax.taxable, 200);
+    assert.equal(r.lines[1].tax.taxable, 500);
+    assert.equal(r.lines[2].tax.tax, 0);
+    assert.equal(r.deliveryCharge, 0, "no address yet, no delivery");
+    assert.equal(r.total, 1125);
+    assert.equal(r.device.usedGb, 2);
+  });
+
+  test("with an address: delivery by weight, split over the items and taxed at their rates; intra-state", () => {
+    const r = priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id, printable: "hardbind" }]), shipping: karnataka });
+    assert.equal(r.taxDetails.isLocal, true);
+    assert.ok(r.deliveryCharge > 0);
+    const d = r.taxDetails.delivery;
+    assert.equal(Math.round((d.taxable + d.tax) * 100) / 100, d.gross);
+    assert.equal(r.total, Math.round((r.subtotal + r.deliveryCharge) * 100) / 100);
+    const tax = r.lines.reduce((s, l) => s + l.tax.tax, 0) + d.tax;
+    assert.equal(r.gstAmount, Math.round(tax * 100) / 100);
+    assert.ok(r.lines[1].tax.cgst > 0 && r.lines[1].tax.igst === 0);
+  });
+
+  test("another state is IGST", () => {
+    const r = priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }]), shipping: { ...karnataka, state: "Maharashtra" } });
+    assert.equal(r.taxDetails.isLocal, false);
+    assert.ok(r.lines[1].tax.igst > 0 && r.lines[1].tax.cgst === 0);
+  });
+
+  const refuses = (fn, pattern) => assert.throws(fn, (e) => e instanceof OnDemandError && pattern.test(e.message));
+
+  test("refuses courses that don't fit, aren't allowed, or a printed book that isn't offered", () => {
+    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: big._id }, { product: gita._id }]) }), /need 9 GB/);
+    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: sandhi._id }]) }), /can't be loaded on a Pendrive/);
+    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: big._id, printable: "softbind" }]) }), /printed book isn't available/);
+  });
+
+  test("refuses a missing course, an unknown device or storage, nothing chosen, and addresses abroad", () => {
+    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: "64a0000000000000000000ff" }]) }), /no longer available/);
+    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }], { storage: "128 GB" }) }), /storage size/);
+    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }], { deviceKey: "floppy" }) }), /choose a device/);
+    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([]) }), /at least one course/);
+    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }]), shipping: { ...karnataka, country: "Singapore" } }), /within India only/);
+  });
+
+  test("ignores a price sent by the browser and counts each course once", () => {
+    const r = priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id, price: 1 }, { product: gita._id }]) });
+    assert.equal(r.lines.filter((l) => l.kind === "course").length, 1);
+    assert.equal(r.lines[1].price, 590);
+  });
+
+  test("switched off: no bundles", () => {
+    refuses(() => priceOnDemandBundle({ settings: { ...settings, enabled: false }, storeSettings, products, selection: select([{ product: gita._id }]) }), /not available/);
+  });
+});
+
+describe("OnDemand orders", () => {
+  test("their own invoice series, in the financial year of the order", () => {
+    assert.equal(formatOnDemandInvoiceNumber(new Date("2026-12-01T10:00:00Z"), 7), "OD/2026-27/0007");
+    assert.equal(formatOnDemandInvoiceNumber(new Date("2027-03-31T20:00:00Z"), 1), "OD/2027-28/0001", "1 April in India");
+  });
+
+  test("an invoice is due once a paid order is shipped", () => {
+    assert.equal(isOnDemandInvoiceDue({ paymentStatus: "Paid", status: "Placed" }), false);
+    assert.equal(isOnDemandInvoiceDue({ paymentStatus: "Paid", status: "Shipped" }), true);
+    assert.equal(isOnDemandInvoiceDue({ paymentStatus: "Pending", status: "Shipped" }), false);
+  });
+
+  const priced = priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id, printable: "softbind" }]), shipping: karnataka });
+  const order = {
+    _id: "65b0000000000000000000aa",
+    createdAt: new Date("2026-12-01T06:00:00Z"),
+    invoiceNumber: "OD/2026-27/0001",
+    invoiceIssuedAt: new Date("2026-12-01T06:00:00Z"),
+    paymentStatus: "Paid",
+    status: "Shipped",
+    paymentMeta: { razorpayPaymentId: "pay_1" },
+    items: priced.lines,
+    shipping: karnataka,
+    billing: {},
+    subtotal: priced.subtotal,
+    deliveryCharge: priced.deliveryCharge,
+    total: priced.total,
+    taxDetails: priced.taxDetails,
+    sellerDetails: { legalName: "Vyoma", gstin: "29AAECV2657F1Z4", state: "Karnataka" }
+  };
+
+  test("the invoice uses DSG's invoice layout and adds up to what was paid", () => {
+    const inv = onDemandInvoice(order);
+    assert.equal(inv.invoiceNumber, "OD/2026-27/0001");
+    assert.equal(inv.orderRef, "OD-000000AA");
+    assert.equal(inv.lines.length, 3);
+    assert.deepEqual(inv.lines.map((l) => l.hsnSac), ["8523", "8523", "4901"]);
+    assert.equal(inv.totals.grandTotal, priced.total);
+    assert.equal(inv.isLocal, true);
+  });
+
+  test("the finance export has a row per line and per delivery part", () => {
+    const csv = onDemandExportCsv([order]);
+    const rows = csv.trim().split("\r\n");
+    assert.equal(rows[0].replace("﻿", ""), EXPORT_HEADERS.join(","));
+    assert.equal(rows.length, 1 + 3 + priced.taxDetails.delivery.parts.length);
+    assert.match(rows[1], /^OD\/2026-27\/0001,2026-12-01,OD-000000AA/);
+  });
+});
