@@ -22,6 +22,24 @@
   border: 1px solid var(--admin-border, #e2e8f0);
   overflow: hidden;
   animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Never taller than the window: the header and buttons stay on screen and the body scrolls */
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-action-modal > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.admin-action-modal-header,
+.admin-action-modal-footer {
+  flex-shrink: 0;
 }
 
 .admin-action-modal-header {
@@ -73,6 +91,14 @@ body.admin-dark .admin-action-modal-close:hover {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Fields keep their size; the body scrolls instead of squashing them */
+.admin-action-modal-body > * {
+  flex-shrink: 0;
 }
 
 .admin-action-modal-field {
