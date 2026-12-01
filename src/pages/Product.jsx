@@ -63,8 +63,7 @@ import {
   MonitorSmartphone,
   Minus,
   Plus,
-  Camera,
-  Receipt
+  Camera
 } from "lucide-react";
 import { validatePhoneNumber } from "../utils/phoneValidation";
 import {
@@ -2172,23 +2171,6 @@ function Product() {
                     >
                       {(buyProduct.isDigital !== true && buyProduct.stock === 0) ? "Out of Stock" : isIntlPhysicalRestricted ? "Not Available Internationally" : "Buy Now"}
                     </button>
-
-                    {isBulkBuy ? (
-                      <ul className="product-bulk-facts-row">
-                        <li>
-                          <Truck size={18} aria-hidden="true" />
-                          <span><strong>Ships together</strong>All copies to one address</span>
-                        </li>
-                        <li>
-                          <Receipt size={18} aria-hidden="true" />
-                          <span><strong>GST invoice</strong>Add your GSTIN at checkout</span>
-                        </li>
-                        <li>
-                          <ShieldCheck size={18} aria-hidden="true" />
-                          <span><strong>Secure payment</strong>UPI, cards or net banking</span>
-                        </li>
-                      </ul>
-                    ) : null}
 
                     {(buyProduct.isDigital === true || buyProduct.stock > 0 || isBulkBuy) && (
                       <div className="product-bulk-quote-section">

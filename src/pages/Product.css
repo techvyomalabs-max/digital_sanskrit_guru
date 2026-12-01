@@ -2741,52 +2741,6 @@
   color: var(--site-link-hover, #0b4f91);
 }
 
-/* Under the buy buttons: what schools usually ask before ordering */
-.product-bulk-facts-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 14px 0 4px;
-  padding: 0;
-  list-style: none;
-}
-
-.product-bulk-facts-row li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--site-border, #e2e8f0);
-  border-radius: 10px;
-  background: var(--site-surface, #ffffff);
-  color: var(--site-link, #0f62b3);
-}
-
-.product-bulk-facts-row li svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.product-bulk-facts-row li span {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  font-size: 12.5px;
-  line-height: 1.35;
-  color: var(--site-text-soft, #64748b);
-}
-
-.product-bulk-facts-row li strong {
-  font-size: 13.5px;
-  color: var(--site-text, #0f172a);
-}
-
-@media (max-width: 560px) {
-  .product-bulk-facts-row {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Left column: "per copy" after the price, and the bulk facts under it */
 .price-block .price .product-bulk-unit {
   margin-left: 6px;
