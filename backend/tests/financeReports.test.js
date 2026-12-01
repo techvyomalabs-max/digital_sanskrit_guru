@@ -67,6 +67,8 @@ describe("finance reports", () => {
     assert.equal(col(h, l, "Tax Type"), "CGST + SGST");
     assert.equal(col(h, l, "Invoice Total INR"), "1709.00");
     assert.equal(col(h, l, "Delivery (Taxable) INR"), "60.00", "older orders: delivery untaxed, as charged then");
+    assert.equal(col(h, l, "Delivery GST INR"), "0.00");
+    assert.equal(col(h, l, "Delivery Incl. GST INR"), "60.00");
     assert.equal(col(h, l, "Discount INR"), "100.00");
     assert.equal(col(h, b, "Supply Type"), "B2B");
     assert.equal(col(h, b, "Customer GSTIN"), "27AAPFU0939F1ZV");
