@@ -6,7 +6,7 @@
 #             pick an older tag (e.g. v1.3.2) in "Use workflow from" -> approve
 #
 # Merging to main no longer deploys (ci.yml tests it).
-# GitHub settings this relies on (Settings > Environments > production):
+# GitHub settings this relies on (Settings > Environments > lightsail-production):
 #   required reviewers, and deployment tags limited to v*.
 name: Deploy to AWS Lightsail
 
@@ -70,7 +70,7 @@ jobs:
     name: Deploy release to Lightsail
     runs-on: ubuntu-latest
     needs: test   # nothing is deployed unless the tests pass and the store builds
-    environment: production   # waits here for a required reviewer
+    environment: lightsail-production   # waits here for a required reviewer
 
     steps:
       - name: Deploy to Server via SSH
