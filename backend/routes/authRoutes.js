@@ -15,6 +15,9 @@ const { requireAdminPage, requireSuperAdmin } = require("../middleware/adminMidd
 const { logAdminAction } = require("../utils/adminAudit");
 const { sendEmail } = require("../utils/email");
 const { sendPasswordResetEmail } = require("../utils/passwordReset");
+const { claimWithGoogle } = require("../utils/emailOwnership");
+const { sendVerificationCode, checkCode, resendWaitSeconds, wasSent } = require("../utils/emailVerification");
+const SignupEmailCode = require("../models/SignupEmailCode");
 const { sendWhatsAppOtp } = require("../utils/whatsapp");
 const { honeypotMiddleware, turnstileMiddleware } = require("../utils/spamFilter");
 const { parseReportRange, idRangeForDates, summarizeSignupRows } = require("../utils/signupReport");
@@ -441,6 +444,25 @@ router.post("/register", registerLimiter, honeypotMiddleware, turnstileMiddlewar
     if (acquisition) {
       userData.acquisition = acquisition;
     }
+    // The email must have been confirmed with the 6-digit code on this page.
+    // The token is used up here, so it can't create a second account.
+    const rawEmailToken = String(req.body?.emailVerificationToken || "").trim();
+    const emailProof = /^[a-f0-9]{64}$/i.test(rawEmailToken)
+      ? await SignupEmailCode.findOneAndDelete({
+          email,
+          isEmailVerified: true,
+          tokenHash: crypto.createHash("sha256").update(rawEmailToken).digest("hex"),
+          expiresAt: { $gt: new Date() }
+        })
+      : null;
+    if (!emailProof) {
+      return res.status(400).json({
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Please verify your email with the 6-digit code before creating your account."
+      });
+    }
+
+    userData.isEmailVerified = true;
     const user = await User.create(userData);
 
     const token = jwt.sign(
@@ -459,6 +481,7 @@ router.post("/register", registerLimiter, honeypotMiddleware, turnstileMiddlewar
       adminLevel,
       adminRole: user.adminRole || (adminLevel === 1 ? "Super Admin" : "Page Level Sub-Admin"),
       allowedPages: adminLevel === 1 ? ALL_ADMIN_PAGES : (Array.isArray(user.allowedPages) && user.allowedPages.length > 0 ? user.allowedPages : ["dashboard"]),
+      isEmailVerified: true,
       token
     });
   } catch (err) {
@@ -525,6 +548,7 @@ router.post("/login", authLimiter, honeypotMiddleware, turnstileMiddleware, asyn
       adminLevel,
       adminRole: user.adminRole || (adminLevel === 1 ? "Super Admin" : "Page Level Sub-Admin"),
       allowedPages,
+      isEmailVerified: user.isEmailVerified === true,
       token
     });
   } catch (err) {
@@ -1111,7 +1135,7 @@ router.get("/admin/signups-by-source", protect, admin, requireAdminPage("users")
 
 router.get("/me", protect, async (req, res) => {
   try {
-    const user = await User.findById(req.user).select("_id name email phone isAdmin adminLevel adminRole allowedPages addresses hasLocalPassword googleSub");
+    const user = await User.findById(req.user).select("_id name email phone isAdmin adminLevel adminRole allowedPages addresses hasLocalPassword googleSub isEmailVerified");
     if (!user) return res.status(404).json({ message: "User not found" });
     const adminLevel = Number(user.adminLevel || 1);
     res.json({
@@ -1121,6 +1145,7 @@ router.get("/me", protect, async (req, res) => {
       phone: user.phone || "",
       hasLocalPassword: user.hasLocalPassword !== false,
       googleLinked: Boolean(user.googleSub),
+      isEmailVerified: user.isEmailVerified === true,
       isAdmin: Boolean(user.isAdmin),
       adminLevel,
       adminRole: user.adminRole || (adminLevel === 1 ? "Super Admin" : "Page Level Sub-Admin"),
@@ -1207,6 +1232,7 @@ router.post("/reset-password", passwordResetLimiter, honeypotMiddleware, turnsti
     user.hasLocalPassword = true;
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
+    user.isEmailVerified = true; // the link reached this inbox, so the email is theirs
     user.tokenVersion = Number(user.tokenVersion || 0) + 1; // Invalidate previous active sessions
     await user.save();
 
@@ -1352,6 +1378,120 @@ router.put("/profile", protect, async (req, res) => {
   }
 });
 
+// ── Email verification (6-digit code) ─────────────────────────────────────────
+const emailCodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: perWorker(20),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many attempts. Please wait a few minutes and try again." }
+});
+
+const SIGNUP_MAX_SENDS = 5; // per email, per hour
+
+// POST /api/auth/register/email-code - email a code from the Create Account page
+router.post("/register/email-code", emailCodeLimiter, honeypotMiddleware, async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ message: "Please enter a valid email address." });
+    }
+    if (await User.exists({ email })) {
+      return res.status(400).json({ message: "An account with this email already exists. Please log in instead." });
+    }
+
+    let doc = await SignupEmailCode.findOne({ email });
+    if (doc) {
+      const wait = resendWaitSeconds(doc);
+      if (wait > 0) {
+        return res.status(429).json({ retryAfter: wait, message: `Please wait ${wait} seconds before asking for a new code.` });
+      }
+      if (Number(doc.sendCount || 0) >= SIGNUP_MAX_SENDS) {
+        return res.status(429).json({ message: "Too many codes for this email. Please try again in an hour." });
+      }
+    } else {
+      doc = new SignupEmailCode({ email });
+    }
+    doc.sendCount = Number(doc.sendCount || 0) + 1;
+    doc.isEmailVerified = false;
+    doc.tokenHash = null;
+    doc.expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+    const sent = await sendVerificationCode(doc, { name: req.body?.name });
+    if (!wasSent(sent)) {
+      return res.status(503).json({ message: "We couldn't send the email right now. Please try again in a few minutes." });
+    }
+    res.json({ message: `We've emailed a 6-digit code to ${email}. It is valid for 15 minutes.` });
+  } catch (err) {
+    console.error("[Auth] Signup email code error:", err.message);
+    res.status(500).json({ message: "Couldn't send the code. Please try again." });
+  }
+});
+
+// POST /api/auth/register/email-code/verify - check the code; returns a one-time
+// token for POST /api/auth/register
+router.post("/register/email-code/verify", emailCodeLimiter, async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const doc = isValidEmail(email) ? await SignupEmailCode.findOne({ email }) : null;
+    // A code that was already used to get a token can't be entered again
+    if (!doc || doc.isEmailVerified) {
+      return res.status(400).json({ message: "Please ask for a new code." });
+    }
+    const result = checkCode(doc, req.body?.code);
+    if (!result.ok) {
+      await doc.save();
+      return res.status(400).json({ message: result.message });
+    }
+    const raw = crypto.randomBytes(32).toString("hex");
+    doc.tokenHash = crypto.createHash("sha256").update(raw).digest("hex");
+    doc.expiresAt = new Date(Date.now() + 30 * 60 * 1000); // time to finish the form
+    await doc.save();
+    res.json({ emailVerificationToken: raw, message: "Email verified." });
+  } catch (err) {
+    console.error("[Auth] Signup email verify error:", err.message);
+    res.status(500).json({ message: "Couldn't check the code. Please try again." });
+  }
+});
+
+// POST /api/auth/email-verification/send - email a new code to the signed-in user
+router.post("/email-verification/send", protect, emailCodeLimiter, async (req, res) => {
+  try {
+    const user = await User.findById(req.user);
+    if (!user) return res.status(404).json({ message: "User not found." });
+    if (user.isEmailVerified === true) {
+      return res.json({ alreadyVerified: true, message: "Your email is already verified." });
+    }
+    const wait = resendWaitSeconds(user);
+    if (wait > 0) {
+      return res.status(429).json({ retryAfter: wait, message: `Please wait ${wait} seconds before asking for a new code.` });
+    }
+    const sent = await sendVerificationCode(user);
+    if (!wasSent(sent)) {
+      return res.status(503).json({ message: "We couldn't send the email right now. Please try again in a few minutes." });
+    }
+    res.json({ message: `We've emailed a 6-digit code to ${user.email}. It is valid for 15 minutes.` });
+  } catch (err) {
+    console.error("[Auth] Send verification code error:", err.message);
+    res.status(500).json({ message: "Couldn't send the code. Please try again." });
+  }
+});
+
+// POST /api/auth/email-verification/verify - check the code and mark the email verified
+router.post("/email-verification/verify", protect, emailCodeLimiter, async (req, res) => {
+  try {
+    const user = await User.findById(req.user).select("+emailVerifyCodeHash");
+    if (!user) return res.status(404).json({ message: "User not found." });
+    const result = checkCode(user, req.body?.code);
+    if (!result.already) await user.save();
+    if (!result.ok) return res.status(400).json({ message: result.message });
+    res.json({ isEmailVerified: true, message: "Thank you, your email is verified." });
+  } catch (err) {
+    console.error("[Auth] Verify email code error:", err.message);
+    res.status(500).json({ message: "Couldn't check the code. Please try again." });
+  }
+});
+
 // ── Google Sign-In ───────────────────────────────────────────────────────────
 router.post("/google", async (req, res) => {
   try {
@@ -1410,6 +1550,7 @@ router.post("/google", async (req, res) => {
 
     let user = await User.findOne({ email });
     let isNewUser = false;
+    let passwordCleared = false;
     if (user) {
       if (user.isDeleted || user.isBlocked) {
         return res.status(403).json({ message: "This account is deactivated or blocked." });
@@ -1417,12 +1558,20 @@ router.post("/google", async (req, res) => {
       if (user.googleSub && googleSub && user.googleSub !== googleSub) {
         return res.status(401).json({ message: "Google account does not match this user." });
       }
-      if (!user.googleSub && googleSub) {
-        if (user.isAdmin) {
-          return res.status(403).json({ message: "Admin accounts must sign in with email and password." });
-        }
-        user.googleSub = googleSub;
+      if (!user.googleSub && googleSub && user.isAdmin) {
+        return res.status(403).json({ message: "Admin accounts must sign in with email and password." });
+      }
+      // Google has proved this email. If the account was never verified, anyone
+      // could have created it, so clear its password and sign out other sessions.
+      const claim = await claimWithGoogle(user, googleSub, {
+        hashPassword: (plain) => bcrypt.hash(plain, 12)
+      });
+      passwordCleared = claim.passwordCleared;
+      if (claim.linked || claim.verified) {
         await user.save();
+      }
+      if (passwordCleared) {
+        console.warn(`[Auth] Google sign-in verified ${user._id}; its password was cleared and other sessions signed out.`);
       }
     } else {
       isNewUser = true;
@@ -1442,7 +1591,8 @@ router.post("/google", async (req, res) => {
         email,
         password: hashedPassword,
         googleSub: googleSub || undefined,
-        hasLocalPassword: false
+        hasLocalPassword: false,
+        isEmailVerified: true
       };
       if (acquisition) {
         newUserData.acquisition = acquisition;
@@ -1467,7 +1617,9 @@ router.post("/google", async (req, res) => {
       phone: user.phone || "",
       isAdmin: Boolean(user.isAdmin),
       token,
-      isNewUser
+      isNewUser,
+      passwordCleared,
+      isEmailVerified: true
     });
   } catch (err) {
     console.error("[Auth] Google sign-in validation error:", err?.response?.data || err.message);

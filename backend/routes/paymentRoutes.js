@@ -126,6 +126,8 @@ router.post("/create-order", paymentRateLimiter, honeypotMiddleware, protectIfOr
         shipping: req.body.shipping || {},
         couponCode: req.body.couponCode,
         userId: req.user || null,
+        signedIn: Boolean(req.user),
+        buyerEmail: req.body?.billing?.email || req.body?.shipping?.email || "",
         settings
       });
 

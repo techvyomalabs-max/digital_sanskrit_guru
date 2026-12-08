@@ -1,0 +1,101 @@
+.email-verify-card {
+  border: 1px solid #f0d9a8;
+  background: #fffaf0;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 0 0 16px;
+  color: #2b2b2b;
+}
+
+.email-verify-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.email-verify-head svg {
+  flex-shrink: 0;
+  color: #b7791f;
+  margin-top: 2px;
+}
+
+.email-verify-head strong {
+  display: block;
+  font-size: 15px;
+}
+
+.email-verify-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.email-verify-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.email-verify-form input {
+  flex: 1;
+  min-width: 0;
+  max-width: 200px;
+  padding: 9px 12px;
+  border: 1px solid #d6d6d6;
+  border-radius: 8px;
+  font-size: 16px;
+  letter-spacing: 4px;
+}
+
+.email-verify-primary {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #1a1a2e;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.email-verify-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.email-verify-error,
+.email-verify-notice {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.email-verify-error {
+  color: #b42318;
+}
+
+.email-verify-notice {
+  color: #1f5132;
+}
+
+.email-verify-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+.email-verify-links button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1a1a2e;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.email-verify-links button:disabled {
+  color: #888;
+  text-decoration: none;
+  cursor: default;
+}
