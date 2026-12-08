@@ -24,7 +24,7 @@ A tag that isn't on `main` is refused.
 
 ## One-time GitHub setup (needs admin on the repo)
 
-- [ ] **Settings → Environments → New environment** → `production`
+- [ ] **Settings → Environments → New environment** → `lightsail-production` (not `Production`: that one belongs to Vercel)
   - **Required reviewers**: the people who may approve production deploys.
   - **Deployment branches and tags** → *Selected branches and tags* → add a **tag** rule `v*`.
   - Optional: move `LIGHTSAIL_IP`, `LIGHTSAIL_USER`, `LIGHTSAIL_SSH_KEY` into this environment's secrets.
