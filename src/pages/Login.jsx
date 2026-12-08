@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, Navigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
+import { useToast } from "../hooks/useToast";
 import axios from "axios";
 import TurnstileWidget from "../components/common/TurnstileWidget";
 import "./Login.css";
@@ -9,6 +10,7 @@ import "./Login.css";
 function Login() {
   const { user, login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [alreadySignedIn] = useState(() => Boolean(user));
 
@@ -92,7 +94,14 @@ function Login() {
     setIsSubmitting(true);
     setErrorMessage("");
     try {
-      await loginWithGoogle(response.credential, rememberMe);
+      const data = await loginWithGoogle(response.credential, rememberMe);
+      if (data?.passwordCleared) {
+        showToast(
+          "Signed in with Google. For your security, the old password on this account was removed. Use \"Forgot password\" if you want to set one.",
+          "info",
+          8000
+        );
+      }
       navigate("/");
     } catch (err) {
       const msg = err?.response?.data?.message || "Google Sign-In failed. Please check credentials.";

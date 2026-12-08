@@ -44,6 +44,10 @@ async function computeOrderTotals({
   shipping = {},
   couponCode = "",
   userId = null,
+  // false when the buyer is not signed in (userId may still be the account that
+  // matches a typed email, which proves nothing); buyerEmail is that typed email
+  signedIn = Boolean(userId),
+  buyerEmail = "",
   settings,
   ownedDigitalIds = null
 }) {
@@ -188,15 +192,15 @@ async function computeOrderTotals({
       coupon = await validateCoupon({
         code: couponCode,
         userId,
+        signedIn,
+        buyerEmail,
         priced,
         orderCurrency,
         rates
       });
     } catch (couponErr) {
-      if (userId) {
-        throw new OrderTotalsError(400, couponErr.message || "Invalid coupon code.");
-      }
-      coupon = { discount: 0, appliedCouponCode: "", eligibleIds: new Set() };
+      // Tell the buyer (signed in or not) why, instead of quietly charging full price
+      throw new OrderTotalsError(400, couponErr.message || "Invalid coupon code.");
     }
   }
 

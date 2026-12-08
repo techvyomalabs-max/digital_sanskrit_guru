@@ -2,6 +2,7 @@ const { describe, it, mock, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const Coupon = require("../models/Coupon");
 const User = require("../models/User");
+const Order = require("../models/Order");
 const { validateCoupon } = require("../utils/coupons");
 
 describe("coupons utility (validateCoupon with mocks)", () => {
@@ -35,30 +36,78 @@ describe("coupons utility (validateCoupon with mocks)", () => {
     );
   });
 
-  it("throws error when usageLimitPerUser is set but user is not signed in (userId is missing)", async () => {
-    mock.method(Coupon, "findOne", () => ({
-      lean: async () => ({
-        code: "USER_LIMITED",
-        usageLimitPerUser: 1,
-        discountType: "percentage",
-        discountValue: 10
-      })
-    }));
+  const guestCoupon = (extra = {}) => ({
+    code: "WELCOME10",
+    discountType: "percentage",
+    discountValue: 10,
+    usedBy: [],
+    ...extra
+  });
+  const noAccount = () => mock.method(User, "findOne", () => ({ select: () => ({ lean: async () => null }) }));
 
+  it("refuses a coupon assigned to one customer when the buyer is not signed in, even with that email typed", async () => {
+    mock.method(Coupon, "findOne", () => ({
+      lean: async () => guestCoupon({ assignedUserEmail: "special.customer@example.com" })
+    }));
+    // Typing the right email finds that account, but a guest proves nothing
     await assert.rejects(
-      async () => {
-        await validateCoupon({
-          code: "USER_LIMITED",
-          userId: null,
-          priced: samplePricedItems
-        });
-      },
+      () => validateCoupon({
+        code: "WELCOME10",
+        userId: "victim_account",
+        signedIn: false,
+        buyerEmail: "special.customer@example.com",
+        priced: samplePricedItems
+      }),
       (err) => {
         assert.equal(err.status, 400);
-        assert.equal(err.message, "Sign in to use coupons.");
+        assert.match(err.message, /sign in/i);
         return true;
       }
     );
+  });
+
+  it("refuses a guest whose email's account already used the coupon", async () => {
+    mock.method(Coupon, "findOne", () => ({ lean: async () => guestCoupon({ usedBy: ["acc_1"] }) }));
+    mock.method(User, "findOne", () => ({ select: () => ({ lean: async () => ({ _id: "acc_1" }) }) }));
+    mock.method(Order, "exists", async () => null);
+    await assert.rejects(
+      () => validateCoupon({ code: "WELCOME10", signedIn: false, buyerEmail: "Repeat@Example.com", priced: samplePricedItems }),
+      /already been used with this email/
+    );
+  });
+
+  it("refuses a guest whose email already has a paid order with the coupon", async () => {
+    mock.method(Coupon, "findOne", () => ({ lean: async () => guestCoupon() }));
+    noAccount();
+    let query = null;
+    mock.method(Order, "exists", async (q) => {
+      query = q;
+      return { _id: "order_1" };
+    });
+    await assert.rejects(
+      () => validateCoupon({ code: "WELCOME10", signedIn: false, buyerEmail: " Guest@Example.com ", priced: samplePricedItems }),
+      /already been used with this email/
+    );
+    assert.equal(query.couponCode, "WELCOME10");
+    assert.equal(query.paymentStatus, "Paid");
+    assert.ok(query.$or[0]["billing.email"].test("guest@example.com"));
+    assert.ok(!query.$or[0]["billing.email"].test("xguest@example.com"));
+  });
+
+  it("lets a first-time guest use an open coupon", async () => {
+    mock.method(Coupon, "findOne", () => ({ lean: async () => guestCoupon() }));
+    noAccount();
+    mock.method(Order, "exists", async () => null);
+    const result = await validateCoupon({ code: "WELCOME10", signedIn: false, buyerEmail: "new@example.com", priced: samplePricedItems });
+    assert.equal(result.discount, 80);
+  });
+
+  it("checks a signed-in buyer by their account, not by a typed email", async () => {
+    mock.method(Coupon, "findOne", () => ({ lean: async () => guestCoupon() }));
+    const orderLookup = mock.method(Order, "exists", async () => ({ _id: "x" }));
+    const result = await validateCoupon({ code: "WELCOME10", userId: "user_1", buyerEmail: "other@example.com", priced: samplePricedItems });
+    assert.equal(result.discount, 80);
+    assert.equal(orderLookup.mock.callCount(), 0);
   });
 
   it("throws error when signed-in user has already used the coupon", async () => {

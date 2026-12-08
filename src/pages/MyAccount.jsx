@@ -6,6 +6,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useWishlist } from "../hooks/useWishlist";
 import { useDeliveryLocation } from "../hooks/useDeliveryLocation";
 import { useToast } from "../hooks/useToast";
+import EmailVerifyCard from "../components/common/EmailVerifyCard";
 import { reverseGeocodeCoordinates, getCurrentDevicePosition } from "../utils/geoAddress";
 import {
   COUNTRIES,
@@ -1321,6 +1322,7 @@ function MyAccount() {
 
   return (
     <div className="my-account-page">
+      <EmailVerifyCard />
       <section className="my-account-header">
         <div className="my-account-hero-content">
           <div className="my-account-hero-identity">
@@ -1337,6 +1339,10 @@ function MyAccount() {
                 {user?.isAdmin ? (
                   <span className="my-account-pill-badge admin">
                     <ShieldCheck size={12} /> Administrator
+                  </span>
+                ) : user?.isEmailVerified === false ? (
+                  <span className="my-account-pill-badge customer">
+                    <Mail size={12} /> Email not verified
                   </span>
                 ) : (
                   <span className="my-account-pill-badge customer">

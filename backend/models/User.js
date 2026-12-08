@@ -70,6 +70,11 @@ const userSchema = mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // 6-digit email code (utils/emailVerification.js). The hash is never sent out.
+  emailVerifyCodeHash: { type: String, default: null, select: false },
+  emailVerifyExpires: { type: Date, default: null },
+  emailVerifyAttempts: { type: Number, default: 0 },
+  emailVerifySentAt: { type: Date, default: null },
   isBlocked: {
     type: Boolean,
     default: false

@@ -3342,6 +3342,9 @@ router.post("/direct-buy", orderRateLimiter, honeypotMiddleware, async (req, res
         shipping,
         couponCode: req.body?.couponCode,
         userId: targetUser ? targetUser._id : null,
+        // The email was only typed in, so coupon checks treat this buyer as a guest
+        signedIn: false,
+        buyerEmail: guestEmail,
         settings,
         ownedDigitalIds: new Set()
       });

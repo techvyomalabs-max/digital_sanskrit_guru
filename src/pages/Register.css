@@ -286,3 +286,62 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Email code, entered on this page before the account is created */
+.register-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.register-verified-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #15803d;
+}
+
+.register-email-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.register-email-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.register-email-code-btn {
+  padding: 10px 14px;
+  background: var(--site-surface);
+  border: 1.5px solid var(--site-link);
+  color: var(--site-link);
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 12.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.register-email-code-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.register-field-note {
+  font-size: 12px;
+  color: #15803d;
+  font-weight: 600;
+}
+
+.register-field-error-inline {
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 600;
+  display: block;
+}
