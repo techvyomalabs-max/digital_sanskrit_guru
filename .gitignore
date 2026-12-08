@@ -58,3 +58,6 @@ mongodb_data/
 
 # Local mock catalog
 public/products.json
+
+# The release tag live on the production server (written by deploy.yml)
+DEPLOYED_VERSION

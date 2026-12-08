@@ -1,17 +1,55 @@
+# Production deploys to AWS Lightsail from a release only, after approval.
+#
+#   Create a GitHub Release with a new tag, e.g. v1.4.0 (on main)  -> tests, then waits for approval
+#   Reviewer approves in the run ("Review deployments")             -> the server checks out that tag
+#   Rollback: Actions > Deploy to AWS Lightsail > Run workflow,
+#             pick an older tag (e.g. v1.3.2) in "Use workflow from" -> approve
+#
+# Merging to main no longer deploys (ci.yml tests it).
+# GitHub settings this relies on (Settings > Environments > production):
+#   required reviewers, and deployment tags limited to v*.
 name: Deploy to AWS Lightsail
 
 on:
   push:
-    branches:
-      - main
+    tags: ['v*']
+  workflow_dispatch:   # redeploy or roll back: choose the tag in "Use workflow from"
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   test:
     name: Backend tests & frontend build
     runs-on: ubuntu-latest
-
     steps:
+      - name: Only release tags are deployed
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != tag ] || ! echo "$REF_NAME" | grep -Eq '^v[0-9A-Za-z._-]+$'; then
+            echo "::error::Deploys run from a release tag (v*). In 'Use workflow from', pick a tag, not a branch."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The tag must be on main
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$REF_NAME is not on main. Tag a commit that has been merged to main."
+            exit 1
+          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -29,48 +67,50 @@ jobs:
           npm run build
 
   deploy:
-    name: Build & Deploy to Lightsail
+    name: Deploy release to Lightsail
     runs-on: ubuntu-latest
     needs: test   # nothing is deployed unless the tests pass and the store builds
+    environment: production   # waits here for a required reviewer
 
     steps:
       - name: Deploy to Server via SSH
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          TAG: ${{ github.ref_name }}
         with:
           host: ${{ secrets.LIGHTSAIL_IP }}
           username: ${{ secrets.LIGHTSAIL_USER }}
           key: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          fingerprint: ${{ secrets.LIGHTSAIL_HOST_FINGERPRINT }}
+          envs: TAG
           script: |
             set -e
-            echo "🚀 Starting automated deployment..."
-            
-            # Go to app directory
+            echo "$TAG" | grep -Eq '^v[0-9A-Za-z._-]+$' || { echo "Not a release tag: $TAG"; exit 1; }
+            echo "🚀 Deploying $TAG ..."
+
             cd /var/www/ecommerce
-            
-            # Pull latest changes from main branch
-            echo "📥 Pulling latest changes from git..."
-            git fetch origin main
-            git checkout main
-            git reset --hard origin/main
+
+            echo "📥 Checking out $TAG ..."
+            git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+            git checkout -f --detach "$TAG"
 
             # Stop here if this server's Node.js is missing security fixes
             echo "🔒 Checking Node.js version..."
             node -e "const c = require('./backend/utils/nodeSecurity').checkNodeVersion(); console.log('Node.js', c.version); if (!c.ok) { console.error(c.message); process.exit(1); }"
-            
-            # Install dependencies and build React frontend
+
             echo "📦 Installing root & frontend dependencies..."
             npm install
-            
+
             echo "🔨 Building React production frontend..."
             npm run build
-            
-            # Install backend dependencies if updated
+
             echo "📦 Installing backend dependencies..."
             cd backend
             npm install
-            
-            # Reload backend with zero downtime
+
             echo "🔄 Reloading backend with zero downtime..."
             pm2 reload ecommerce-api --update-env || pm2 restart ecommerce-api --update-env
-            
-            echo "✅ Deployment completed successfully!"
+
+            # What is live: cat /var/www/ecommerce/DEPLOYED_VERSION (or git describe --tags)
+            echo "$TAG" > /var/www/ecommerce/DEPLOYED_VERSION
+            echo "✅ $TAG deployed"
