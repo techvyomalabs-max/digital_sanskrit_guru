@@ -125,7 +125,12 @@ async function sendEmail({ to, subject, html, type = "campaign", orderId = "", p
 
     const info = await transporterInstance.sendMail(mailOptions);
 
-    await EmailLog.create({ ...logEntry, status: "sent" });
+    // The email has gone out; a problem writing the log must not report it as failed
+    try {
+      await EmailLog.create({ ...logEntry, status: "sent" });
+    } catch (logErr) {
+      console.error("[Email] Sent, but the email log entry failed:", logErr.message);
+    }
     return { messageId: info.messageId };
   } catch (err) {
     console.error("[Email] Send failed:", err.message);
