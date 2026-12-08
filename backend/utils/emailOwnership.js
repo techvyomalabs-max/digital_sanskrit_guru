@@ -38,6 +38,8 @@ async function claimWithGoogle(user, googleSub, { hashPassword } = {}) {
   }
 
   user.isEmailVerified = true;
+  user.emailVerifyCodeHash = null; // any emailed code is no longer needed
+  user.emailVerifyExpires = null;
   result.verified = true;
   return result;
 }

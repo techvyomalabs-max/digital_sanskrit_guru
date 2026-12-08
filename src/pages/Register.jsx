@@ -40,6 +40,78 @@ function Register() {
   const [isPhoneVerified, setIsPhoneVerified] = useState(false);
   const [phoneVerificationToken, setPhoneVerificationToken] = useState("");
 
+  // Email code: sent from this page, entered here, before the account is created
+  const [emailCodeSent, setEmailCodeSent] = useState(false);
+  const [emailCode, setEmailCode] = useState("");
+  const [emailVerificationToken, setEmailVerificationToken] = useState("");
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailNotice, setEmailNotice] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [emailWait, setEmailWait] = useState(0);
+  const isEmailVerified = Boolean(emailVerificationToken);
+
+  useEffect(() => {
+    if (emailWait <= 0) return undefined;
+    const t = setTimeout(() => setEmailWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [emailWait]);
+
+  const resetEmailVerification = () => {
+    setEmailCodeSent(false);
+    setEmailCode("");
+    setEmailVerificationToken("");
+    setEmailNotice("");
+    setEmailError("");
+  };
+
+  const handleSendEmailCode = async () => {
+    setEmailError("");
+    setEmailNotice("");
+    const cleanEmail = String(email || "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setEmailError("Please enter a valid email address first.");
+      return;
+    }
+    setEmailBusy(true);
+    try {
+      const res = await axios.post("/api/auth/register/email-code", {
+        email: cleanEmail,
+        name,
+        honey_pot_field: honeyPot
+      });
+      setEmailCodeSent(true);
+      setEmailCode("");
+      setEmailNotice(res.data?.message || "We've emailed you a 6-digit code.");
+      setEmailWait(60);
+    } catch (err) {
+      const retryAfter = Number(err?.response?.data?.retryAfter || 0);
+      if (retryAfter > 0) {
+        setEmailWait(retryAfter);
+        setEmailCodeSent(true);
+      }
+      setEmailError(err?.response?.data?.message || "Couldn't send the code. Please try again.");
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
+  const handleVerifyEmailCode = async () => {
+    setEmailError("");
+    setEmailNotice("");
+    setEmailBusy(true);
+    try {
+      const res = await axios.post("/api/auth/register/email-code/verify", {
+        email: String(email || "").trim(),
+        code: emailCode
+      });
+      setEmailVerificationToken(res.data?.emailVerificationToken || "");
+    } catch (err) {
+      setEmailError(err?.response?.data?.message || "Couldn't check the code. Please try again.");
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
   useEffect(() => {
     let active = true;
     const fetchSettings = () => {
@@ -101,6 +173,15 @@ function Register() {
       return;
     }
 
+    if (!isEmailVerified) {
+      setEmailError(
+        emailCodeSent
+          ? "Please enter the 6-digit code from your email and press Verify."
+          : "Please verify your email first: press \"Send code\"."
+      );
+      return;
+    }
+
     if (isOtpRequired && !isPhoneVerified) {
       setIsOtpModalOpen(true);
       return;
@@ -141,11 +222,13 @@ function Register() {
         {
           honey_pot_field: honeyPot,
           turnstileToken,
-          phoneVerificationToken
+          phoneVerificationToken,
+          emailVerificationToken
         }
       );
       navigate("/");
     } catch (err) {
+      if (err?.response?.data?.code === "EMAIL_NOT_VERIFIED") resetEmailVerification();
       setError(err?.response?.data?.message || "Registration failed");
     } finally {
       setIsSubmitting(false);
@@ -189,15 +272,73 @@ function Register() {
               required
             />
 
-            <label htmlFor="register-email">Email</label>
-            <input
-              id="register-email"
-              type="email"
-              placeholder="Enter your email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+            <div className="register-label-row">
+              <label htmlFor="register-email">Email</label>
+              {isEmailVerified && (
+                <span className="register-verified-tag">
+                  <CheckCircle2 size={13} /> Email verified
+                </span>
+              )}
+            </div>
+            <div className="register-email-row">
+              <input
+                id="register-email"
+                type="email"
+                placeholder="Enter your email"
+                value={email}
+                className={emailError ? "invalid-input" : ""}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (emailCodeSent || isEmailVerified || emailError) resetEmailVerification();
+                }}
+                required
+              />
+              {!isEmailVerified && (
+                <button
+                  type="button"
+                  className="register-email-code-btn"
+                  onClick={handleSendEmailCode}
+                  disabled={emailBusy || emailWait > 0}
+                >
+                  {emailWait > 0 ? `Resend in ${emailWait}s` : emailCodeSent ? "Resend code" : "Send code"}
+                </button>
+              )}
+            </div>
+            {emailCodeSent && !isEmailVerified && (
+              <div className="register-email-row">
+                <input
+                  id="register-email-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="6-digit code"
+                  aria-label="6-digit code from your email"
+                  value={emailCode}
+                  onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (emailCode.length === 6 && !emailBusy) handleVerifyEmailCode();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="register-email-code-btn"
+                  onClick={handleVerifyEmailCode}
+                  disabled={emailBusy || emailCode.length !== 6}
+                >
+                  {emailBusy ? "Checking..." : "Verify"}
+                </button>
+              </div>
+            )}
+            {emailNotice && !isEmailVerified && <span className="register-field-note">{emailNotice}</span>}
+            {emailError && (
+              <span className="register-field-error register-field-error-inline">
+                <AlertTriangle size={14} className="ui-inline-icon" aria-hidden="true" />{emailError}
+              </span>
+            )}
 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <label htmlFor="register-phone" style={{ margin: 0 }}>

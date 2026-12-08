@@ -232,7 +232,9 @@ export function AuthProvider({ children }) {
       phone,
       rememberMe: nextRememberMe,
       honey_pot_field: extra?.honey_pot_field || "",
-      turnstileToken: extra?.turnstileToken || ""
+      turnstileToken: extra?.turnstileToken || "",
+      phoneVerificationToken: extra?.phoneVerificationToken || "",
+      emailVerificationToken: extra?.emailVerificationToken || ""
     };
     if (attribution) {
       reqBody.attribution = attribution;
