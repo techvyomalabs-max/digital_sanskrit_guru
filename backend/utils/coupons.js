@@ -19,22 +19,53 @@ const liveCouponFilter = (code, now = new Date()) => ({
   ]
 });
 
-async function validateCoupon({ code, userId, priced, orderCurrency = "INR", rates = {} }) {
+const normEmail = (v) => String(v || "").trim().toLowerCase();
+const escapeRegex = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Has this email already placed a paid order with this code?
+// Used for buyers who are not signed in, who have no account to record the use on.
+async function emailHasUsedCoupon(code, email, ownerId = null) {
+  if (!email) return false;
+  const exact = new RegExp(`^${escapeRegex(email)}$`, "i");
+  const who = [{ "billing.email": exact }, { "shipping.email": exact }];
+  if (ownerId) who.push({ user: ownerId });
+  const used = await Order.exists({
+    couponCode: String(code || "").trim().toUpperCase(),
+    paymentStatus: "Paid",
+    $or: who
+  });
+  return Boolean(used);
+}
+
+// `signedIn` says whether the buyer proved who they are (a logged-in session).
+// A guest only types an email, which proves nothing, so a guest:
+//   - can't use a coupon assigned to one customer (they must sign in), and
+//   - is checked by that email against the account's past uses and past orders.
+async function validateCoupon({ code, userId, signedIn = Boolean(userId), buyerEmail = "", priced, orderCurrency = "INR", rates = {} }) {
   const c = await Coupon.findOne(liveCouponFilter(code)).lean();
   if (!c) throw fail("Invalid, expired or fully used coupon code.");
 
-  if (!userId && c.usageLimitPerUser) {
-    throw fail("Sign in to use coupons.");
-  }
-
-  if (userId && (c.usedBy || []).some((u) => String(u) === String(userId))) {
-    throw fail("You have already used this coupon code.");
-  }
-
-  if (c.assignedUserEmail && userId) {
-    const u = await User.findById(userId).select("email").lean();
-    if (String(c.assignedUserEmail).toLowerCase() !== String(u?.email || "").toLowerCase()) {
-      throw fail("This coupon is assigned to another account.");
+  if (signedIn) {
+    if ((c.usedBy || []).some((u) => String(u) === String(userId))) {
+      throw fail("You have already used this coupon code.");
+    }
+    if (c.assignedUserEmail) {
+      const u = await User.findById(userId).select("email").lean();
+      if (normEmail(c.assignedUserEmail) !== normEmail(u?.email)) {
+        throw fail("This coupon is assigned to another account.");
+      }
+    }
+  } else {
+    if (c.assignedUserEmail) {
+      throw fail("This coupon is for a specific customer. Please sign in to use it.");
+    }
+    const email = normEmail(buyerEmail);
+    if (email) {
+      const owner = await User.findOne({ email }).select("_id").lean();
+      const usedByOwner = owner?._id && (c.usedBy || []).some((u) => String(u) === String(owner._id));
+      if (usedByOwner || (await emailHasUsedCoupon(c.code, email, owner?._id))) {
+        throw fail("This coupon has already been used with this email.");
+      }
     }
   }
 

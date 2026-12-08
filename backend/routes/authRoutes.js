@@ -15,6 +15,7 @@ const { requireAdminPage, requireSuperAdmin } = require("../middleware/adminMidd
 const { logAdminAction } = require("../utils/adminAudit");
 const { sendEmail } = require("../utils/email");
 const { sendPasswordResetEmail } = require("../utils/passwordReset");
+const { claimWithGoogle } = require("../utils/emailOwnership");
 const { sendWhatsAppOtp } = require("../utils/whatsapp");
 const { honeypotMiddleware, turnstileMiddleware } = require("../utils/spamFilter");
 const { parseReportRange, idRangeForDates, summarizeSignupRows } = require("../utils/signupReport");
@@ -1207,6 +1208,7 @@ router.post("/reset-password", passwordResetLimiter, honeypotMiddleware, turnsti
     user.hasLocalPassword = true;
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
+    user.isEmailVerified = true; // the link reached this inbox, so the email is theirs
     user.tokenVersion = Number(user.tokenVersion || 0) + 1; // Invalidate previous active sessions
     await user.save();
 
@@ -1410,6 +1412,7 @@ router.post("/google", async (req, res) => {
 
     let user = await User.findOne({ email });
     let isNewUser = false;
+    let passwordCleared = false;
     if (user) {
       if (user.isDeleted || user.isBlocked) {
         return res.status(403).json({ message: "This account is deactivated or blocked." });
@@ -1417,12 +1420,20 @@ router.post("/google", async (req, res) => {
       if (user.googleSub && googleSub && user.googleSub !== googleSub) {
         return res.status(401).json({ message: "Google account does not match this user." });
       }
-      if (!user.googleSub && googleSub) {
-        if (user.isAdmin) {
-          return res.status(403).json({ message: "Admin accounts must sign in with email and password." });
-        }
-        user.googleSub = googleSub;
+      if (!user.googleSub && googleSub && user.isAdmin) {
+        return res.status(403).json({ message: "Admin accounts must sign in with email and password." });
+      }
+      // Google has proved this email. If the account was never verified, anyone
+      // could have created it, so clear its password and sign out other sessions.
+      const claim = await claimWithGoogle(user, googleSub, {
+        hashPassword: (plain) => bcrypt.hash(plain, 12)
+      });
+      passwordCleared = claim.passwordCleared;
+      if (claim.linked || claim.verified) {
         await user.save();
+      }
+      if (passwordCleared) {
+        console.warn(`[Auth] Google sign-in verified ${user._id}; its password was cleared and other sessions signed out.`);
       }
     } else {
       isNewUser = true;
@@ -1442,7 +1453,8 @@ router.post("/google", async (req, res) => {
         email,
         password: hashedPassword,
         googleSub: googleSub || undefined,
-        hasLocalPassword: false
+        hasLocalPassword: false,
+        isEmailVerified: true
       };
       if (acquisition) {
         newUserData.acquisition = acquisition;
@@ -1467,7 +1479,8 @@ router.post("/google", async (req, res) => {
       phone: user.phone || "",
       isAdmin: Boolean(user.isAdmin),
       token,
-      isNewUser
+      isNewUser,
+      passwordCleared
     });
   } catch (err) {
     console.error("[Auth] Google sign-in validation error:", err?.response?.data || err.message);

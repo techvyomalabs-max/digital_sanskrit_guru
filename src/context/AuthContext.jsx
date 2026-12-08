@@ -280,6 +280,7 @@ export function AuthProvider({ children }) {
     if (res.data?.isNewUser === true) {
       trackSignUp("google");
     }
+    return res.data;
   };
 
   const logout = () => {
