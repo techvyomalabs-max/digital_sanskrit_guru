@@ -24,7 +24,8 @@ const emailLogSchema = new mongoose.Schema(
         "access-pending-admin",
         "orphan-payment-admin",
         "refund-update",
-        "return-status"
+        "return-status",
+        "email-verification"
       ],
       default: "campaign"
     },
