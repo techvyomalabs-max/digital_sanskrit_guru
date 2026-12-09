@@ -196,6 +196,9 @@ function courseSizeGb(product, device) {
 function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, products = [], selection = {}, shipping = null }) {
   const settings = normalizeOnDemandSettings(rawSettings);
   if (!settings.enabled) throw new OnDemandError(403, "OnDemand bundles are not available right now.");
+  if (text(selection?.mode) === PRINTABLE_ONLY) {
+    return pricePrintableOnly({ settings, storeSettings, products, selection, shipping });
+  }
 
   const { device, type, storage } = findSelection(settings, selection);
   const byId = new Map(products.map((p) => [String(p._id), p]));
@@ -230,12 +233,7 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
     throw new OnDemandError(400, `These courses need ${usedGb} GB, but the ${storage.label} ${type.label} holds ${storage.gb} GB. Choose a bigger size or fewer courses.`);
   }
 
-  const country = text(shipping?.country) || "India";
-  if (shipping && isInternationalCountry(country)) {
-    throw new OnDemandError(400, "OnDemand device bundles are delivered within India only for now.");
-  }
-  const warehouseState = text(storeSettings?.businessDetails?.state || storeSettings?.warehouseLocation?.state || "Karnataka").toLowerCase();
-  const isLocal = Boolean(shipping) && text(shipping.state).toLowerCase() === warehouseState;
+  const { country, isLocal } = deliveryPlace(storeSettings, shipping);
 
   const deviceName = `${type.label} ${storage.label}`;
   const lines = [];
@@ -253,6 +251,84 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
     }
   }
 
+  const device_ = {
+    key: device.key,
+    label: device.label,
+    typeKey: type.key,
+    typeLabel: type.label,
+    storage: storage.label,
+    storageGb: storage.gb,
+    usedGb,
+    price: storage.price
+  };
+  return finishQuote({ lines, device: device_, storeSettings, shipping, country, isLocal });
+}
+
+const PRINTABLE_ONLY = "printable-only";
+const MAX_PRINT_COPIES = 10;
+
+function deliveryPlace(storeSettings, shipping) {
+  const country = text(shipping?.country) || "India";
+  if (shipping && isInternationalCountry(country)) {
+    throw new OnDemandError(400, "OnDemand orders are delivered within India only for now.");
+  }
+  const warehouseState = text(storeSettings?.businessDetails?.state || storeSettings?.warehouseLocation?.state || "Karnataka").toLowerCase();
+  const isLocal = Boolean(shipping) && text(shipping.state).toLowerCase() === warehouseState;
+  return { country, isLocal };
+}
+
+/**
+ * "Printable book only": printed copies of a course's book, no device. `selection` is
+ * { mode: "printable-only", courses: [{ product, printable: "softbind" | "hardbind", quantity }] }.
+ */
+function pricePrintableOnly({ settings, storeSettings, products, selection, shipping }) {
+  if (!settings.printable.enabled) throw new OnDemandError(400, "Printed books aren't available right now.");
+  const byId = new Map(products.map((p) => [String(p._id), p]));
+  const requested = (Array.isArray(selection.courses) ? selection.courses : []).slice(0, MAX_COURSES + 1);
+  if (!requested.length) throw new OnDemandError(400, "Please choose a book.");
+  if (requested.length > MAX_COURSES) throw new OnDemandError(400, `You can choose up to ${MAX_COURSES} books.`);
+
+  const { country, isLocal } = deliveryPlace(storeSettings, shipping);
+  const lines = [];
+  const seen = new Set();
+  for (const entry of requested) {
+    const id = text(entry?.product);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const product = byId.get(id);
+    if (!product || product.active === false || product.isDeleted) {
+      throw new OnDemandError(400, "One of the chosen books is no longer available. Please review your selection.");
+    }
+    if (product.printableAvailable !== true) {
+      throw new OnDemandError(400, `A printed book isn't available for "${product.name}".`);
+    }
+    const binding = BINDINGS.includes(text(entry?.printable)) ? text(entry.printable) : "";
+    if (!binding) throw new OnDemandError(400, "Please choose softbound or hardbound.");
+    const quantity = Math.floor(Number(entry?.quantity) || 1);
+    if (quantity < 1 || quantity > MAX_PRINT_COPIES) {
+      throw new OnDemandError(400, `You can order 1 to ${MAX_PRINT_COPIES} copies.`);
+    }
+    const price = roundMoney(settings.printable[binding]);
+    lines.push({
+      kind: "printable",
+      product: product._id,
+      binding,
+      name: `${product.name}: printed book (${binding === "hardbind" ? "hardbound" : "softbound"})`,
+      image: product.image || "",
+      price,
+      quantity,
+      hsnSac: settings.printable.hsnSac,
+      gstRate: settings.printable.gstRate,
+      weightGrams: settings.printable.weightGrams * quantity,
+      tax: lineTax({ gross: price * quantity, rate: settings.printable.gstRate, isLocal })
+    });
+  }
+  if (!lines.length) throw new OnDemandError(400, "Please choose a book.");
+  return finishQuote({ lines, device: null, storeSettings, shipping, country, isLocal });
+}
+
+/** Delivery, GST and totals for priced lines (each line's tax already worked out). */
+function finishQuote({ lines, device, storeSettings, shipping, country, isLocal }) {
   // Delivery by weight, like DSG: the device plus any printed books
   const parcel = lines.filter((l) => l.weightGrams > 0).map((l) => ({ weight: l.weightGrams, quantity: 1, isDigital: false }));
   const deliveryCharge = shipping
@@ -270,16 +346,8 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
   const total = roundMoney(subtotal + delivery.gross);
 
   return {
-    device: {
-      key: device.key,
-      label: device.label,
-      typeKey: type.key,
-      typeLabel: type.label,
-      storage: storage.label,
-      storageGb: storage.gb,
-      usedGb,
-      price: storage.price
-    },
+    mode: device ? "device" : PRINTABLE_ONLY,
+    device,
     lines: lines.map(({ weightGrams, ...rest }) => rest),
     subtotal,
     deliveryCharge: delivery.gross,
@@ -295,6 +363,8 @@ module.exports = {
   DEFAULT_PRINTABLE,
   BINDINGS,
   MAX_COURSES,
+  MAX_PRINT_COPIES,
+  PRINTABLE_ONLY,
   storageGb,
   storageLabel,
   normalizeOnDemandSettings,

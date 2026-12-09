@@ -1,289 +1,226 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import axios from "axios";
-import { Check, HardDrive, Headphones, Usb, BookOpen, Search, Printer } from "lucide-react";
+import { ArrowRight, ArrowUpDown, LayoutGrid, PackageSearch, RefreshCw, SlidersHorizontal, WifiOff, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
-import {
-  BINDING_LABELS,
-  courseFitsDevice,
-  courseSize,
-  formatRupees,
-  readSelection,
-  saveSelection,
-  storageGb
-} from "../utils/onDemand";
+import { getCategoryIcon } from "../utils/categoryIcons";
+import { formatRupees, loadOnDemandCatalog, onDemandProductPath } from "../utils/onDemand";
+import "./Collection.css";
+import "../components/ProductCard.css";
 import "./OnDemand.css";
 
-const DEVICE_ICONS = { "audio-device": Headphones, pendrive: Usb, ebook: BookOpen };
+const NO_IMAGE = "/no-image.webp";
+
+function sortProducts(list, sort) {
+  const next = [...list];
+  if (sort === "priceLow") next.sort((a, b) => Number(a.price) - Number(b.price));
+  else if (sort === "priceHigh") next.sort((a, b) => Number(b.price) - Number(a.price));
+  else if (sort === "name") next.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  return next; // "featured": the order set in admin
+}
+
+/** A course card, drawn like the store's product cards. */
+function OnDemandCard({ product, printable }) {
+  const path = onDemandProductPath(product);
+  return (
+    <div className="product-card product-card-home od-card-product">
+      <Link to={path} className="product-image-wrap">
+        {product.image ? <img src={product.image} alt="" className="product-image-ambient-bg" loading="lazy" decoding="async" aria-hidden="true" /> : null}
+        <img src={product.image || NO_IMAGE} alt={product.name} className="product-image-main" width="300" height="200" loading="lazy" decoding="async" />
+      </Link>
+      <div className="product-info">
+        <p className="product-card-meta">
+          <span className="product-category">{product.category || "Course"}</span>
+          {printable && product.printableAvailable ? <span className="product-format-pill">Printed book too</span> : null}
+        </p>
+        <Link to={path} className="product-title-link" title={product.name}>
+          <h3 className="product-title">{product.name}</h3>
+        </Link>
+        <div className="price-box">
+          <span className="discount-price">{formatRupees(product.price)}</span>
+          <span className="od-card-price-note">+ device</span>
+        </div>
+        <div className="product-actions">
+          <Link to={path} className="product-cta">
+            View details
+            <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function OnDemand() {
-  useDocumentMetadata("OnDemand device bundles | Digital Sanskrit Guru", "Choose a device and the courses to load on it.");
-  const navigate = useNavigate();
+  useDocumentMetadata("OnDemand | Digital Sanskrit Guru", "Courses loaded on an audio player, pendrive or e-book device, delivered to you.");
   const [catalog, setCatalog] = useState(null);
-  const [error, setError] = useState("");
-  const [deviceKey, setDeviceKey] = useState("");
-  const [typeKey, setTypeKey] = useState("");
-  const [storage, setStorage] = useState("");
-  const [picked, setPicked] = useState({}); // productId -> "" | "softbind" | "hardbind"
-  const [query, setQuery] = useState("");
-  const [note, setNote] = useState("");
-
-  // Lets the page lift the floating chat/WhatsApp buttons above the phone total bar
-  useEffect(() => {
-    document.body.classList.add("od-mobile-bar-on");
-    return () => document.body.classList.remove("od-mobile-bar-on");
-  }, []);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [category, setCategory] = useState("All");
+  const [sort, setSort] = useState("featured");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
-    axios
-      .get("/api/ondemand/catalog")
-      .then(({ data }) => {
-        if (!active) return;
-        setCatalog(data);
-        const devices = data?.settings?.devices || [];
-        const saved = readSelection();
-        const device = devices.find((d) => d.key === saved?.deviceKey) || devices[0];
-        if (!device) return;
-        const type = device.types.find((t) => t.key === saved?.typeKey) || device.types[0];
-        const size = type.storages.find((s) => s.label === saved?.storage) || type.storages[0];
-        setDeviceKey(device.key);
-        setTypeKey(type.key);
-        setStorage(size.label);
-        if (saved && saved.deviceKey === device.key) {
-          const known = new Set((data.products || []).map((p) => p._id));
-          setPicked(Object.fromEntries(saved.courses.filter((c) => known.has(c.product)).map((c) => [c.product, c.printable || ""])));
-        }
-      })
-      .catch(() => active && setError("We couldn't load the OnDemand catalogue. Please try again."));
+    loadOnDemandCatalog(axios, { fresh: retry > 0 })
+      .then((data) => active && (setCatalog(data), setFailed(false)))
+      .catch(() => active && setFailed(true));
     return () => {
       active = false;
     };
-  }, []);
+  }, [retry]);
 
-  const settings = catalog?.settings;
-  const devices = settings?.devices || [];
-  const device = devices.find((d) => d.key === deviceKey);
-  const type = device?.types.find((t) => t.key === typeKey);
-  const size = type?.storages.find((s) => s.label === storage);
-  const capacity = storageGb(size?.label);
-
-  const products = catalog?.products || [];
-  const fitting = device ? products.filter((p) => courseFitsDevice(p, device.key)) : [];
-  const q = query.trim().toLowerCase();
-  const visible = q ? fitting.filter((p) => `${p.name} ${p.category || ""}`.toLowerCase().includes(q)) : fitting;
-
-  const chosen = fitting.filter((p) => Object.prototype.hasOwnProperty.call(picked, p._id));
-  const usedGb = Math.round(chosen.reduce((s, p) => s + courseSize(p, device), 0) * 100) / 100;
-  const coursesTotal = chosen.reduce((s, p) => s + Number(p.price || 0), 0);
-  const printTotal = chosen.reduce((s, p) => s + (picked[p._id] ? Number(settings?.printable?.[picked[p._id]] || 0) : 0), 0);
-  const devicePrice = Number(size?.price || 0);
-  const total = devicePrice + coursesTotal + printTotal;
-  const usedPercent = capacity > 0 ? Math.min(100, Math.round((usedGb / capacity) * 100)) : 0;
-
-  const chooseDevice = (next) => {
-    const d = devices.find((x) => x.key === next);
-    if (!d) return;
-    setDeviceKey(d.key);
-    setTypeKey(d.types[0].key);
-    setStorage(d.types[0].storages[0].label);
-    setPicked((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => courseFitsDevice(products.find((p) => p._id === id), d.key))));
-    setNote("");
-  };
-
-  const chooseType = (next) => {
-    const t = device?.types.find((x) => x.key === next);
-    if (!t) return;
-    setTypeKey(t.key);
-    setStorage(t.storages[0].label);
-    setNote("");
-  };
-
-  const toggleCourse = (product) => {
-    setNote("");
-    if (Object.prototype.hasOwnProperty.call(picked, product._id)) {
-      setPicked((prev) => {
-        const next = { ...prev };
-        delete next[product._id];
-        return next;
-      });
-      return;
-    }
-    if (usedGb + courseSize(product, device) > capacity) {
-      setNote(`That won't fit on ${size?.label}. Choose a bigger size or remove a course.`);
-      return;
-    }
-    setPicked((prev) => ({ ...prev, [product._id]: "" }));
-  };
-
-  const continueToCheckout = () => {
-    if (!chosen.length) {
-      setNote("Choose at least one course.");
-      return;
-    }
-    if (usedGb > capacity) {
-      setNote(`These courses need ${usedGb} GB. Choose a bigger size or remove a course.`);
-      return;
-    }
-    saveSelection({
-      deviceKey,
-      typeKey,
-      storage,
-      courses: chosen.map((p) => ({ product: p._id, printable: picked[p._id] || "" }))
+  const products = useMemo(() => catalog?.products || [], [catalog]);
+  const counts = useMemo(() => {
+    const map = { All: products.length };
+    products.forEach((p) => {
+      const c = p.category || "Course";
+      map[c] = (map[c] || 0) + 1;
     });
-    navigate("/ondemand/checkout");
+    return map;
+  }, [products]);
+  const categories = ["All", ...Object.keys(counts).filter((c) => c !== "All").sort()];
+  const visible = sortProducts(category === "All" ? products : products.filter((p) => (p.category || "Course") === category), sort);
+  const loading = !catalog && !failed;
+  const enabled = catalog?.settings?.enabled !== false;
+  const printable = catalog?.settings?.printable?.enabled !== false;
+
+  const chooseCategory = (next) => {
+    setCategory(next);
+    setFiltersOpen(false);
   };
 
-  if (error) {
-    return <div className="od-page"><p className="od-empty" role="alert">{error}</p></div>;
-  }
-  if (!catalog) {
-    return <div className="od-page"><p className="od-empty">Loading OnDemand bundles…</p></div>;
-  }
-  if (!settings?.enabled || !devices.length) {
-    return (
-      <div className="od-page">
-        <h1 className="od-title">OnDemand device bundles</h1>
-        <p className="od-empty">OnDemand bundles aren't available right now. Please check back soon.</p>
-      </div>
-    );
-  }
+  const sortSelect = (id, extraClass = "") => (
+    <div className={`collection-sort-box${extraClass}`}>
+      <label htmlFor={id} aria-label="Sort by" style={{ display: "inline-flex" }}>
+        <ArrowUpDown size={16} className="lucide-icon" style={{ color: "var(--site-text-soft)" }} />
+      </label>
+      <select id={id} value={sort} onChange={(e) => setSort(e.target.value)}>
+        <option value="featured">Featured</option>
+        <option value="priceLow">Price: Low to High</option>
+        <option value="priceHigh">Price: High to Low</option>
+        <option value="name">Name: A to Z</option>
+      </select>
+    </div>
+  );
 
   return (
-    <div className="od-page has-mobile-bar">
-      <header className="od-hero">
-        <p className="od-eyebrow">OnDemand</p>
-        <h1 className="od-title">Build your own device bundle</h1>
-        <p className="od-intro">
-          {settings.intro || "Pick a device and the courses to load on it. We prepare the device and deliver it to you."}
-        </p>
-      </header>
+    <div className="collection-page od-collection">
+      <section className="collection-shell">
+        <div className="collection-content">
+          {filtersOpen ? (
+            <button type="button" className="collection-filter-backdrop" aria-label="Close filters" onClick={() => setFiltersOpen(false)} />
+          ) : null}
 
-      <div className="od-layout">
-        <div className="od-steps">
-          <section className="od-card" aria-labelledby="od-step-device">
-            <h2 id="od-step-device"><span className="od-step-no">1</span>Choose your device</h2>
-            <div className="od-device-grid" role="radiogroup" aria-label="Device">
-              {devices.map((d) => {
-                const Icon = DEVICE_ICONS[d.key] || HardDrive;
-                const active = d.key === deviceKey;
-                return (
-                  <button key={d.key} type="button" role="radio" aria-checked={active} className={`od-device${active ? " is-active" : ""}`} onClick={() => chooseDevice(d.key)}>
-                    <Icon size={26} aria-hidden="true" />
-                    <span>{d.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {device && device.types.length > 1 && (
-              <div className="od-field">
-                <span className="od-label">Type</span>
-                <div className="od-pills" role="radiogroup" aria-label="Device type">
-                  {device.types.map((t) => (
-                    <button key={t.key} type="button" role="radio" aria-checked={t.key === typeKey} className={`od-pill${t.key === typeKey ? " is-active" : ""}`} onClick={() => chooseType(t.key)}>
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
+          <aside className={`collection-sidebar${filtersOpen ? " open" : ""}`}>
+            <div className="collection-sidebar-card">
+              <div className="collection-mobile-filter-head">
+                <h3>Filters</h3>
+                <button type="button" onClick={() => setFiltersOpen(false)} aria-label="Close filters">
+                  <X size={18} className="lucide-icon" />
+                </button>
               </div>
-            )}
-
-            {type && (
-              <div className="od-field">
-                <span className="od-label">Storage</span>
-                <div className="od-pills" role="radiogroup" aria-label="Storage size">
-                  {type.storages.map((s) => (
-                    <button key={s.label} type="button" role="radio" aria-checked={s.label === storage} className={`od-pill od-pill-storage${s.label === storage ? " is-active" : ""}`} onClick={() => { setStorage(s.label); setNote(""); }}>
-                      <strong>{s.label}</strong>
-                      <small>{Number(s.price) > 0 ? formatRupees(s.price) : "Included"}</small>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </section>
-
-          <section className="od-card" aria-labelledby="od-step-courses">
-            <h2 id="od-step-courses"><span className="od-step-no">2</span>Choose courses to load</h2>
-
-            <div className="od-capacity" aria-live="polite">
-              <div className="od-capacity-head">
-                <span>{usedGb} GB of {capacity} GB used</span>
-                <strong>{chosen.length} course{chosen.length === 1 ? "" : "s"}</strong>
-              </div>
-              <div className="od-capacity-track"><div className={`od-capacity-fill${usedPercent >= 100 ? " is-full" : ""}`} style={{ width: `${usedPercent}%` }} /></div>
-            </div>
-
-            <label className="od-search">
-              <Search size={16} aria-hidden="true" />
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search courses" aria-label="Search courses" />
-            </label>
-
-            {note && <p className="od-note" role="alert">{note}</p>}
-
-            {visible.length === 0 ? (
-              <p className="od-empty">{fitting.length ? "No courses match your search." : "No courses are available for this device yet."}</p>
-            ) : (
-              <ul className="od-course-list">
-                {visible.map((p) => {
-                  const isPicked = Object.prototype.hasOwnProperty.call(picked, p._id);
-                  const sizeGb = courseSize(p, device);
-                  const fits = isPicked || usedGb + sizeGb <= capacity;
+              <h3 className="collection-category-title">Categories</h3>
+              <div className="collection-device-row" role="list">
+                {categories.map((c) => {
+                  const Icon = c === "All" ? LayoutGrid : getCategoryIcon(c);
+                  const isActive = category === c;
                   return (
-                    <li key={p._id} className={`od-course${isPicked ? " is-picked" : ""}${fits ? "" : " is-too-big"}`}>
-                      <button type="button" className="od-course-main" onClick={() => toggleCourse(p)} aria-pressed={isPicked}>
-                        {p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="od-course-ph" aria-hidden="true"><BookOpen size={22} /></span>}
-                        <span className="od-course-text">
-                          <strong>{p.name}</strong>
-                          <small>{[p.category, `${sizeGb} GB`].filter(Boolean).join(" · ")}</small>
-                          <span className="od-course-price">{formatRupees(p.price)}</span>
-                        </span>
-                        <span className={`od-check${isPicked ? " is-on" : ""}`} aria-hidden="true">{isPicked ? <Check size={16} /> : null}</span>
-                      </button>
-                      {isPicked && p.printableAvailable && settings.printable.enabled && (
-                        <label className="od-print">
-                          <Printer size={15} aria-hidden="true" />
-                          <span>Printed book</span>
-                          <select value={picked[p._id] || ""} onChange={(e) => setPicked((prev) => ({ ...prev, [p._id]: e.target.value }))}>
-                            <option value="">No, thanks</option>
-                            <option value="softbind">{BINDING_LABELS.softbind} (+{formatRupees(settings.printable.softbind)})</option>
-                            <option value="hardbind">{BINDING_LABELS.hardbind} (+{formatRupees(settings.printable.hardbind)})</option>
-                          </select>
-                        </label>
-                      )}
-                    </li>
+                    <button key={c} type="button" role="listitem" className={isActive ? "active" : ""} aria-current={isActive ? "true" : undefined} onClick={() => chooseCategory(c)}>
+                      <span className="collection-category-icon" aria-hidden="true"><Icon size={16} /></span>
+                      <span className="collection-category-name">{c === "All" ? "All courses" : c}</span>
+                      <span className="collection-category-count">{counts[c] || 0}</span>
+                    </button>
                   );
                 })}
-              </ul>
-            )}
-          </section>
+              </div>
+              <button type="button" className="collection-mobile-reset-btn" onClick={() => chooseCategory("All")}>Reset filters</button>
+              <button type="button" className="collection-mobile-apply-btn" onClick={() => setFiltersOpen(false)}>View {visible.length} items</button>
+            </div>
+          </aside>
+
+          <div className="collection-main-col">
+            <div className="collection-head">
+              <div>
+                <span className="collection-kicker">OnDemand</span>
+                <h1>Courses on a device, delivered</h1>
+                <p>{catalog?.settings?.intro || "Choose a course, pick the device to load it on, and add more courses that fit. We prepare the device and deliver it to you."}</p>
+              </div>
+              <Link to="/ondemand/orders" className="collection-back-link">My OnDemand orders</Link>
+            </div>
+
+            <div className="collection-main">
+              <div className="collection-mobile-toolbar">
+                <button type="button" className="collection-mobile-filter-btn" onClick={() => setFiltersOpen(true)} aria-label="Filters">
+                  <SlidersHorizontal size={18} className="lucide-icon" />
+                  {category !== "All" ? <span className="filter-badge">1</span> : null}
+                </button>
+                {sortSelect("od-sort-mobile", " collection-sort-box-mobile")}
+              </div>
+
+              <div className="collection-main-head">
+                <div>
+                  <div className="collection-results-meta">
+                    Showing {visible.length} course{visible.length === 1 ? "" : "s"}
+                    {category !== "All" ? ` in ${category}` : ""}
+                  </div>
+                  {category !== "All" ? (
+                    <div className="collection-active-filters">
+                      <button type="button" className="collection-filter-chip" onClick={() => chooseCategory("All")} aria-label={`Remove ${category} filter`}>
+                        {category}
+                        <X size={14} className="ui-inline-icon-end" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="collection-head-actions">{sortSelect("od-sort")}</div>
+              </div>
+
+              <div className="collection-grid" aria-busy={loading}>
+                {loading ? (
+                  Array.from({ length: 8 }).map((_, i) => (
+                    <div key={i} className="ux-card-skeleton" aria-hidden="true">
+                      <span className="ux-skeleton" />
+                      <span className="ux-skeleton" />
+                      <span className="ux-skeleton" />
+                      <span className="ux-skeleton" />
+                    </div>
+                  ))
+                ) : failed ? (
+                  <div className="ux-state" role="alert">
+                    <span className="ux-state-icon" aria-hidden="true"><WifiOff size={32} /></span>
+                    <h2>We couldn't load the courses</h2>
+                    <p>This may be a brief connection problem. Please try again.</p>
+                    <div className="ux-state-actions">
+                      <button type="button" className="ux-btn ux-btn-primary" onClick={() => setRetry((n) => n + 1)}>
+                        <RefreshCw size={18} aria-hidden="true" />
+                        Try again
+                      </button>
+                    </div>
+                  </div>
+                ) : !enabled ? (
+                  <div className="ux-state">
+                    <span className="ux-state-icon" aria-hidden="true"><PackageSearch size={32} /></span>
+                    <h2>OnDemand isn't available right now</h2>
+                    <p>Please check back soon.</p>
+                  </div>
+                ) : visible.length ? (
+                  visible.map((p) => <OnDemandCard key={p._id} product={p} printable={printable} />)
+                ) : (
+                  <div className="ux-state">
+                    <span className="ux-state-icon" aria-hidden="true"><PackageSearch size={32} /></span>
+                    <h2>No courses found</h2>
+                    <p>Try another category.</p>
+                    <div className="ux-state-actions">
+                      <button type="button" className="ux-btn ux-btn-primary" onClick={() => chooseCategory("All")}>Show all courses</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
-
-        <aside className="od-summary" aria-label="Your bundle">
-          <h2>Your bundle</h2>
-          <dl>
-            <div><dt>{type?.label} {size?.label}</dt><dd>{devicePrice > 0 ? formatRupees(devicePrice) : "Included"}</dd></div>
-            <div><dt>{chosen.length} course{chosen.length === 1 ? "" : "s"}</dt><dd>{formatRupees(coursesTotal)}</dd></div>
-            {printTotal > 0 && <div><dt>Printed books</dt><dd>{formatRupees(printTotal)}</dd></div>}
-          </dl>
-          <p className="od-summary-total"><span>Total (incl. GST)</span><strong>{formatRupees(total)}</strong></p>
-          <p className="od-summary-hint">Delivery is added at checkout. Delivered within India.</p>
-          <button type="button" className="od-btn od-btn-primary" onClick={continueToCheckout} disabled={!chosen.length}>
-            Continue to checkout
-          </button>
-        </aside>
-      </div>
-
-      <div className="od-mobile-bar">
-        <p className="od-mobile-bar-total">
-          <span>{chosen.length} course{chosen.length === 1 ? "" : "s"} · incl. GST</span>
-          <strong>{formatRupees(total)}</strong>
-        </p>
-        <button type="button" className="od-btn od-btn-primary" onClick={continueToCheckout} disabled={!chosen.length}>
-          Continue
-        </button>
-      </div>
+      </section>
     </div>
   );
 }

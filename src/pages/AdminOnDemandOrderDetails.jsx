@@ -123,7 +123,11 @@ function AdminOnDemandOrderDetails() {
         <div className="aod-grid">
           <div>
             <section className="aod-panel">
-              <h2>{order.device?.typeLabel} {order.device?.storage} <span className="aod-muted">({order.device?.label}, {order.device?.usedGb} of {order.device?.storageGb} GB used)</span></h2>
+              {order.mode === "printable-only" ? (
+                <h2>Printed book only</h2>
+              ) : (
+                <h2>{order.device?.typeLabel} {order.device?.storage} <span className="aod-muted">({order.device?.label}, {order.device?.usedGb} of {order.device?.storageGb} GB used)</span></h2>
+              )}
               <div className="aod-table-wrap">
                 <table className="aod-table">
                   <thead>

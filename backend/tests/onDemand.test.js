@@ -157,3 +157,35 @@ describe("OnDemand orders", () => {
     assert.match(rows[1], /^OD\/2026-27\/0001,2026-12-01,OD-000000AA/);
   });
 });
+
+describe("OnDemand printable book only", () => {
+  const printOnly = (courses) => ({ mode: "printable-only", courses });
+
+  test("prices printed copies with no device, 0% GST under 4901", () => {
+    const q = priceOnDemandBundle({ settings, storeSettings, products, selection: printOnly([{ product: gita._id, printable: "hardbind", quantity: 2 }]), shipping: karnataka });
+    assert.equal(q.mode, "printable-only");
+    assert.equal(q.device, null);
+    assert.equal(q.lines.length, 1);
+    const [line] = q.lines;
+    assert.equal(line.kind, "printable");
+    assert.equal(line.quantity, 2);
+    assert.equal(line.price, 499);
+    assert.equal(line.tax.total, 998);
+    assert.equal(line.hsnSac, "4901");
+    assert.equal(line.tax.tax, 0);
+    assert.equal(q.subtotal, 998);
+  });
+
+  test("needs a binding, a book that has a print edition, and 1-10 copies", () => {
+    const run = (c) => () => priceOnDemandBundle({ settings, storeSettings, products, selection: printOnly([c]) });
+    assert.throws(run({ product: gita._id, printable: "" }), OnDemandError);
+    assert.throws(run({ product: sandhi._id, printable: "softbind" }), /printed book isn't available/);
+    assert.throws(run({ product: gita._id, printable: "softbind", quantity: 11 }), /1 to 10 copies/);
+  });
+
+  test("the device mode is unchanged and says so", () => {
+    const q = priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }]) });
+    assert.equal(q.mode, "device");
+    assert.equal(q.device.key, "pendrive");
+  });
+});

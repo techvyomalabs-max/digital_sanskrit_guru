@@ -6,7 +6,8 @@ import { useAuth } from "../hooks/useAuth";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { loadRazorpayCheckout } from "../utils/loadRazorpay";
 import { getStatesForCountry } from "../utils/locationData";
-import { clearSelection, formatRupees, readSelection } from "../utils/onDemand";
+import { PRINTABLE_ONLY, clearSelection, formatRupees, onDemandProductPath, readSelection } from "../utils/onDemand";
+import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./OnDemand.css";
 
 const EMPTY_ADDRESS = { name: "", phone: "", address: "", landmark: "", city: "", state: "", pincode: "", country: "India" };
@@ -17,6 +18,8 @@ function OnDemandCheckout() {
   const { token, user } = useAuth();
   const navigate = useNavigate();
   const [selection] = useState(readSelection);
+  const printOnly = selection?.mode === PRINTABLE_ONLY;
+  const changeLink = printOnly && selection?.sourceProduct ? onDemandProductPath(selection.sourceProduct) : printOnly ? "/ondemand" : "/ondemand/review";
   const [addresses, setAddresses] = useState([]);
   const [address, setAddress] = useState(EMPTY_ADDRESS);
   const [wantsGst, setWantsGst] = useState(false);
@@ -146,7 +149,7 @@ function OnDemandCheckout() {
         <div className="od-card">
           <h1 className="od-title">Your bundle is empty</h1>
           <p>Choose a device and courses first.</p>
-          <button type="button" className="od-btn od-btn-primary" onClick={() => navigate("/ondemand")}>Build a bundle</button>
+          <button type="button" className="od-btn od-btn-primary" onClick={() => navigate("/ondemand")}>Browse OnDemand courses</button>
         </div>
       </div>
     );
@@ -154,6 +157,7 @@ function OnDemandCheckout() {
 
   return (
     <div className="od-page">
+      <OnDemandSteps current={printOnly ? 2 : 4} printOnly={printOnly} />
       <h1 className="od-title">Checkout</h1>
       <div className="od-layout">
         <div className="od-steps">
@@ -185,7 +189,7 @@ function OnDemandCheckout() {
               </label>
               <label className="od-form-field"><span>PIN code</span><input value={address.pincode} onChange={setField("pincode")} inputMode="numeric" autoComplete="postal-code" maxLength={6} /></label>
             </div>
-            <p className="od-hint">OnDemand devices are delivered within India.</p>
+            <p className="od-hint">OnDemand orders are delivered within India.</p>
 
             <label className="od-check-row">
               <input type="checkbox" checked={wantsGst} onChange={(e) => setWantsGst(e.target.checked)} />
@@ -207,8 +211,8 @@ function OnDemandCheckout() {
               <ul className="od-lines">
                 {quote.lines.map((line, i) => (
                   <li key={`${line.kind}-${i}`}>
-                    <span>{line.name}</span>
-                    <strong>{line.price > 0 ? formatRupees(line.price) : "Included"}</strong>
+                    <span>{line.name}{Number(line.quantity) > 1 ? ` × ${line.quantity}` : ""}</span>
+                    <strong>{line.price > 0 ? formatRupees(line.price * (Number(line.quantity) || 1)) : "Included"}</strong>
                   </li>
                 ))}
               </ul>
@@ -227,7 +231,7 @@ function OnDemandCheckout() {
             {paying ? "Opening payment…" : quote && addressComplete ? `Pay ${formatRupees(quote.total)}` : "Pay"}
           </button>
           <p className="od-secure"><ShieldCheck size={15} aria-hidden="true" />Secure payment by Razorpay</p>
-          <Link className="od-back" to="/ondemand">Change bundle</Link>
+          <Link className="od-back" to={changeLink}>{printOnly ? "Change printed book" : "Change bundle"}</Link>
         </aside>
       </div>
     </div>

@@ -53,7 +53,7 @@ const ROUTE_MAP = {
   "security-logs": { label: "Security Logs", path: "/admin/security-logs", parent: { label: "Admin Console", path: "/admin" } },
   trash: { label: "Recycle Bin", path: "/admin/trash", parent: { label: "Admin Console", path: "/admin" } },
   "wp-archive": { label: "WP Archive Dashboard", path: "/admin/wp-archive", parent: { label: "Admin Console", path: "/admin" } },
-  ondemand: { label: "OnDemand bundles", path: "/ondemand" }
+  ondemand: { label: "OnDemand", path: "/ondemand" }
 };
 
 const EXCLUDED_JSONLD_PATHS = [
@@ -265,6 +265,15 @@ export default function Breadcrumb() {
       }
       if (primarySegment === "ondemand" && segments[1] === "orders") {
         items.push({ label: "My OnDemand orders", path: location.pathname });
+      }
+      if (primarySegment === "ondemand" && segments[1] === "courses") {
+        items.push({ label: "Choose courses", path: location.pathname });
+      }
+      if (primarySegment === "ondemand" && segments[1] === "review") {
+        items.push({ label: "Review bundle", path: location.pathname });
+      }
+      if (primarySegment === "ondemand" && segments[1] && !["checkout", "orders", "courses", "review"].includes(segments[1])) {
+        items.push({ label: "Course", path: location.pathname });
       }
 
       if (primarySegment === "my-library" && segments[1] === "pack") {

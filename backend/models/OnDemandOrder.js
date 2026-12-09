@@ -60,6 +60,8 @@ const lineSchema = new mongoose.Schema(
 const onDemandOrderSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    // "device": courses loaded on a device; "printable-only": printed books, no device
+    mode: { type: String, enum: ["device", "printable-only"], default: "device" },
     device: {
       key: String,
       label: String,

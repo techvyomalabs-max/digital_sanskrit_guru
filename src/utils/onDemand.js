@@ -62,3 +62,46 @@ export function statusBadgeClass(status) {
   if (status === "Placed" || status === "Awaiting payment") return "aod-badge aod-badge-warn";
   return "aod-badge";
 }
+
+export const PRINTABLE_ONLY = "printable-only";
+export const MAX_PRINT_COPIES = 10;
+
+/** Where a product's OnDemand page lives. */
+export const onDemandProductPath = (product) => `/ondemand/${product?._id || product}`;
+
+let catalogCache = null;
+
+/** The OnDemand catalogue ({ settings, products }), fetched once per page load. */
+export function loadOnDemandCatalog(axios, { fresh = false } = {}) {
+  if (!catalogCache || fresh) {
+    catalogCache = axios.get("/api/ondemand/catalog").then(({ data }) => data).catch((err) => {
+      catalogCache = null;
+      throw err;
+    });
+  }
+  return catalogCache;
+}
+
+/** Device, type and storage objects for a selection, or nulls. */
+export function resolveDevice(settings, { deviceKey, typeKey, storage } = {}) {
+  const device = (settings?.devices || []).find((d) => d.key === deviceKey) || null;
+  const type = device?.types.find((t) => t.key === typeKey) || null;
+  const size = type?.storages.find((s) => s.label === storage) || null;
+  return { device, type, size };
+}
+
+/** A price estimate for a selection; the server works out the real one at checkout. */
+export function estimateSelection(settings, products, selection) {
+  const byId = new Map((products || []).map((p) => [p._id, p]));
+  const courses = (selection?.courses || []).map((c) => ({ ...c, product: byId.get(c.product) })).filter((c) => c.product);
+  if (selection?.mode === PRINTABLE_ONLY) {
+    const total = courses.reduce((s, c) => s + Number(settings?.printable?.[c.printable] || 0) * Math.max(1, Number(c.quantity) || 1), 0);
+    return { courses, device: null, type: null, size: null, devicePrice: 0, coursesTotal: 0, printTotal: total, usedGb: 0, capacity: 0, total };
+  }
+  const { device, type, size } = resolveDevice(settings, selection);
+  const devicePrice = Number(size?.price || 0);
+  const coursesTotal = courses.reduce((s, c) => s + Number(c.product.price || 0), 0);
+  const printTotal = courses.reduce((s, c) => s + (c.printable ? Number(settings?.printable?.[c.printable] || 0) : 0), 0);
+  const usedGb = Math.round(courses.reduce((s, c) => s + courseSize(c.product, device), 0) * 100) / 100;
+  return { courses, device, type, size, devicePrice, coursesTotal, printTotal, usedGb, capacity: storageGb(size?.label), total: devicePrice + coursesTotal + printTotal };
+}

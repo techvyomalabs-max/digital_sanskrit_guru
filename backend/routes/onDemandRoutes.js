@@ -13,7 +13,7 @@ const { logAdminAction } = require("../utils/adminAudit");
 const getRazorpayClient = require("../utils/razorpay");
 const { toMinorUnits } = require("../utils/currency");
 const { verifyRazorpayPaymentForOrder } = require("../utils/paymentVerification");
-const { OnDemandError, priceOnDemandBundle, normalizeOnDemandSettings, BINDINGS } = require("../utils/onDemandPricing");
+const { OnDemandError, priceOnDemandBundle, normalizeOnDemandSettings, BINDINGS, PRINTABLE_ONLY } = require("../utils/onDemandPricing");
 const {
   loadOnDemandSettings,
   recordOnDemandPayment,
@@ -77,12 +77,14 @@ function cleanAddress(raw = {}) {
 function cleanSelection(body = {}) {
   const selection = body.selection || {};
   return {
+    mode: text(selection.mode) === PRINTABLE_ONLY ? PRINTABLE_ONLY : "device",
     deviceKey: clip(selection.deviceKey, 60),
     typeKey: clip(selection.typeKey, 60),
     storage: clip(selection.storage, 12),
     courses: (Array.isArray(selection.courses) ? selection.courses : []).slice(0, 61).map((c) => ({
       product: clip(c?.product, 24),
-      printable: BINDINGS.includes(text(c?.printable)) ? text(c.printable) : ""
+      printable: BINDINGS.includes(text(c?.printable)) ? text(c.printable) : "",
+      quantity: Math.floor(Number(c?.quantity) || 1)
     }))
   };
 }
@@ -149,7 +151,8 @@ router.post("/checkout", protect, paymentRateLimiter, async (req, res) => {
 
     const order = await OnDemandOrder.create({
       user: req.user,
-      device: priced.device,
+      mode: priced.mode,
+      device: priced.device || undefined,
       items: priced.lines,
       shipping: { ...shipping, email: shipping.email || user?.email || "" },
       billing: gstin

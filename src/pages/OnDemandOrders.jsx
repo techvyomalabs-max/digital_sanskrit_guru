@@ -66,7 +66,11 @@ function OnDemandOrders() {
                   </div>
                   <span className={`od-status od-status-${order.status.toLowerCase().replace(/\s+/g, "-")}`}>{order.paymentStatus === "Refunded" ? "Refunded" : order.status}</span>
                 </header>
-                <p className="od-order-device">{order.device?.typeLabel} {order.device?.storage} · {order.items.filter((l) => l.kind === "course").length} course(s)</p>
+                <p className="od-order-device">
+                  {order.mode === "printable-only"
+                    ? "Printed book only"
+                    : `${order.device?.typeLabel || ""} ${order.device?.storage || ""} · ${order.items.filter((l) => l.kind === "course").length} course(s)`}
+                </p>
                 <ul className="od-order-lines">
                   {order.items.filter((l) => l.kind !== "device").map((l) => <li key={l._id}>{l.name}</li>)}
                 </ul>
