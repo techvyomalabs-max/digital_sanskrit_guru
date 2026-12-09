@@ -46,7 +46,7 @@ router.post(
   "/presign",
   protect,
   admin,
-  requireAnyAdminPage("products", "add-products", "marketing", "theme", "settings"),
+  requireAnyAdminPage("products", "add-products", "marketing", "theme", "settings", "ondemand"),
   mediaRateLimiter,
   handlePresign
 );

@@ -66,6 +66,12 @@ export function statusBadgeClass(status) {
 export const PRINTABLE_ONLY = "printable-only";
 export const MAX_PRINT_COPIES = 10;
 
+/** A course's printed book price: its own when set, else the OnDemand settings' price. */
+export function printedPrice(settings, product, binding) {
+  const own = Number(product?.printablePrices?.[binding]);
+  return own > 0 ? own : Number(settings?.printable?.[binding] || 0);
+}
+
 /** Where a product's OnDemand page lives. */
 export const onDemandProductPath = (product) => `/ondemand/${product?._id || product}`;
 
@@ -95,13 +101,25 @@ export function estimateSelection(settings, products, selection) {
   const byId = new Map((products || []).map((p) => [p._id, p]));
   const courses = (selection?.courses || []).map((c) => ({ ...c, product: byId.get(c.product) })).filter((c) => c.product);
   if (selection?.mode === PRINTABLE_ONLY) {
-    const total = courses.reduce((s, c) => s + Number(settings?.printable?.[c.printable] || 0) * Math.max(1, Number(c.quantity) || 1), 0);
+    const total = courses.reduce((s, c) => s + printedPrice(settings, c.product, c.printable) * Math.max(1, Number(c.quantity) || 1), 0);
     return { courses, device: null, type: null, size: null, devicePrice: 0, coursesTotal: 0, printTotal: total, usedGb: 0, capacity: 0, total };
   }
   const { device, type, size } = resolveDevice(settings, selection);
   const devicePrice = Number(size?.price || 0);
   const coursesTotal = courses.reduce((s, c) => s + Number(c.product.price || 0), 0);
-  const printTotal = courses.reduce((s, c) => s + (c.printable ? Number(settings?.printable?.[c.printable] || 0) : 0), 0);
+  const printTotal = courses.reduce((s, c) => s + (c.printable ? printedPrice(settings, c.product, c.printable) : 0), 0);
   const usedGb = Math.round(courses.reduce((s, c) => s + courseSize(c.product, device), 0) * 100) / 100;
   return { courses, device, type, size, devicePrice, coursesTotal, printTotal, usedGb, capacity: storageGb(size?.label), total: devicePrice + coursesTotal + printTotal };
+}
+
+/** How to play a course trailer link: a YouTube/Vimeo player, a video file, or just a link. */
+export function trailerEmbed(url) {
+  const value = String(url || "").trim();
+  if (!/^https:\/\//i.test(value)) return null;
+  const yt = value.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/i);
+  if (yt) return { type: "iframe", src: `https://www.youtube-nocookie.com/embed/${yt[1]}`, thumb: `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg` };
+  const vimeo = value.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+  if (vimeo) return { type: "iframe", src: `https://player.vimeo.com/video/${vimeo[1]}`, thumb: "" };
+  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(value)) return { type: "video", src: value, thumb: "" };
+  return { type: "link", src: value, thumb: "" };
 }

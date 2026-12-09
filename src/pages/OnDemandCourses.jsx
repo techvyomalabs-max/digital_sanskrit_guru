@@ -12,6 +12,7 @@ import {
   formatRupees,
   loadOnDemandCatalog,
   onDemandProductPath,
+  printedPrice,
   readSelection,
   saveSelection
 } from "../utils/onDemand";
@@ -148,8 +149,8 @@ function OnDemandCourses() {
                           <span>Printed book</span>
                           <select value={picked[p._id] || ""} onChange={(e) => setPicked((prev) => ({ ...prev, [p._id]: e.target.value }))}>
                             <option value="">No, thanks</option>
-                            <option value="softbind">{BINDING_LABELS.softbind} (+{formatRupees(settings.printable.softbind)})</option>
-                            <option value="hardbind">{BINDING_LABELS.hardbind} (+{formatRupees(settings.printable.hardbind)})</option>
+                            <option value="softbind">{BINDING_LABELS.softbind} (+{formatRupees(printedPrice(settings, p, "softbind"))})</option>
+                            <option value="hardbind">{BINDING_LABELS.hardbind} (+{formatRupees(printedPrice(settings, p, "hardbind"))})</option>
                           </select>
                         </label>
                       ) : null}

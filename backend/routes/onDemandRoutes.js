@@ -37,7 +37,7 @@ function sendError(res, error, fallback) {
   return res.status(500).json({ message: fallback });
 }
 
-const PUBLIC_PRODUCT_FIELDS = "name description image category price sizeGb allowedDevices printableAvailable sortOrder";
+const PUBLIC_PRODUCT_FIELDS = "name description image images category price mrp teacherName level aboutPoints trailerUrl sizeGb allowedDevices printableAvailable printablePrices sortOrder";
 
 /** What the shop shows of the settings (no tax codes or weights). */
 function publicSettings(settings) {
@@ -298,6 +298,19 @@ router.put("/admin/settings", adminOnly, async (req, res) => {
 
 // ── Admin: products ──────────────────────────────────────────────────────────
 
+const LEVELS = ["", "Beginner", "Intermediate", "Advanced", "All levels"];
+const isImageLink = (v) => /^https:\/\//i.test(v) || v.startsWith("/");
+const money2 = (v) => Math.round(v * 100) / 100;
+const nonNegative = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? money2(n) : 0;
+};
+const lines = (v, max, each) =>
+  (Array.isArray(v) ? v : String(v || "").split(/\r?\n/))
+    .map((x) => clip(x, each))
+    .filter(Boolean)
+    .slice(0, max);
+
 function cleanProduct(body = {}) {
   const price = Number(body.price);
   const errors = [];
@@ -305,7 +318,14 @@ function cleanProduct(body = {}) {
   if (!name) errors.push("Enter the course name.");
   if (!Number.isFinite(price) || price < 0) errors.push("Enter a price of 0 or more.");
   const image = clip(body.image, 600);
-  if (image && !/^https:\/\//i.test(image) && !image.startsWith("/")) errors.push("The image must be an https:// link.");
+  if (image && !isImageLink(image)) errors.push("The image must be an https:// link.");
+  const images = lines(body.images, 8, 600);
+  if (images.some((i) => !isImageLink(i))) errors.push("Gallery images must be https:// links.");
+  const trailerUrl = clip(body.trailerUrl, 600);
+  if (trailerUrl && !/^https:\/\//i.test(trailerUrl)) errors.push("The trailer must be an https:// link.");
+  const mrp = nonNegative(body.mrp);
+  if (mrp && Number.isFinite(price) && mrp <= price) errors.push("The M.R.P. must be more than the price, or left empty.");
+  const level = LEVELS.includes(text(body.level)) ? text(body.level) : "";
   const sizeGb = Number(body.sizeGb);
   return {
     errors,
@@ -313,11 +333,21 @@ function cleanProduct(body = {}) {
       name,
       description: clip(body.description, 4000),
       image,
+      images: images.filter((i) => i !== image),
       category: clip(body.category, 80),
-      price: Math.round((Number.isFinite(price) ? price : 0) * 100) / 100,
-      sizeGb: Number.isFinite(sizeGb) && sizeGb > 0 ? Math.round(sizeGb * 100) / 100 : 0,
+      price: money2(Number.isFinite(price) ? price : 0),
+      mrp,
+      teacherName: clip(body.teacherName, 120),
+      level,
+      aboutPoints: lines(body.aboutPoints, 12, 300),
+      trailerUrl,
+      sizeGb: Number.isFinite(sizeGb) && sizeGb > 0 ? money2(sizeGb) : 0,
       allowedDevices: (Array.isArray(body.allowedDevices) ? body.allowedDevices : []).map((k) => clip(k, 60)).filter(Boolean).slice(0, 20),
       printableAvailable: body.printableAvailable === true,
+      printablePrices: {
+        softbind: nonNegative(body.printablePrices?.softbind),
+        hardbind: nonNegative(body.printablePrices?.hardbind)
+      },
       active: body.active !== false,
       sortOrder: Number.isFinite(Number(body.sortOrder)) ? Math.trunc(Number(body.sortOrder)) : 0
     }

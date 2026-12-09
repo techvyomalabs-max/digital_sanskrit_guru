@@ -9,6 +9,17 @@ const onDemandProductSchema = new mongoose.Schema(
     image: { type: String, default: "", trim: true },
     category: { type: String, default: "", trim: true, maxlength: 80 },
     price: { type: Number, required: true, min: 0 }, // INR, GST included
+    mrp: { type: Number, default: 0, min: 0 }, // optional crossed-out price; 0: none
+    images: { type: [String], default: [] }, // more pictures after `image`
+    teacherName: { type: String, default: "", trim: true, maxlength: 120 },
+    level: { type: String, default: "", trim: true, maxlength: 40 },
+    aboutPoints: { type: [String], default: [] }, // "About this course" bullets
+    trailerUrl: { type: String, default: "", trim: true },
+    // Printed book price for this course; 0: the OnDemand settings' price
+    printablePrices: {
+      softbind: { type: Number, default: 0, min: 0 },
+      hardbind: { type: Number, default: 0, min: 0 }
+    },
     sizeGb: { type: Number, default: 0, min: 0 }, // 0: use the device's usual size per course
     allowedDevices: { type: [String], default: [] }, // device keys; empty: every device
     printableAvailable: { type: Boolean, default: false },

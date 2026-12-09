@@ -189,3 +189,21 @@ describe("OnDemand printable book only", () => {
     assert.equal(q.device.key, "pendrive");
   });
 });
+
+describe("OnDemand printed book price per course", () => {
+  const ownPrice = { ...gita, printablePrices: { softbind: 350, hardbind: 0 } };
+  const list = [ownPrice, sandhi, big];
+
+  test("uses the course's own price when set, else the settings' price", () => {
+    const soft = priceOnDemandBundle({ settings, storeSettings, products: list, selection: select([{ product: gita._id, printable: "softbind" }]) });
+    assert.equal(soft.lines.find((l) => l.kind === "printable").price, 350);
+    const hard = priceOnDemandBundle({ settings, storeSettings, products: list, selection: select([{ product: gita._id, printable: "hardbind" }]) });
+    assert.equal(hard.lines.find((l) => l.kind === "printable").price, 499);
+  });
+
+  test("printed book only uses it too", () => {
+    const q = priceOnDemandBundle({ settings, storeSettings, products: list, selection: { mode: "printable-only", courses: [{ product: gita._id, printable: "softbind", quantity: 3 }] } });
+    assert.equal(q.lines[0].price, 350);
+    assert.equal(q.lines[0].tax.total, 1050);
+  });
+});

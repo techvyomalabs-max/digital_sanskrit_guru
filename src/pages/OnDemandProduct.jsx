@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
-import { BookOpen, Headphones, HardDrive, Minus, Package, Plus, Printer, Usb, X } from "lucide-react";
+import { BookOpen, Headphones, HardDrive, Minus, Package, PlayCircle, Plus, Printer, Usb, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import {
   BINDING_LABELS,
@@ -11,9 +11,11 @@ import {
   courseSize,
   formatRupees,
   loadOnDemandCatalog,
+  printedPrice,
   readSelection,
   saveSelection,
-  storageGb
+  storageGb,
+  trailerEmbed
 } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./Product.css";
@@ -47,6 +49,7 @@ function OnDemandProduct() {
   const [binding, setBinding] = useState("softbind");
   const [copies, setCopies] = useState(1);
   const [note, setNote] = useState("");
+  const [mediaIndex, setMediaIndex] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -185,6 +188,16 @@ function OnDemandProduct() {
   }
 
   const canBuy = devices.length > 0 || printEnabled;
+  const trailer = trailerEmbed(product.trailerUrl);
+  const media = [
+    ...[product.image, ...(product.images || [])].filter(Boolean).map((src) => ({ kind: "image", src })),
+    ...(trailer ? [{ kind: "trailer", ...trailer }] : [])
+  ];
+  if (!media.length) media.push({ kind: "image", src: NO_IMAGE });
+  const active = media[Math.min(mediaIndex, media.length - 1)];
+  const mrp = Number(product.mrp) > Number(product.price) ? Number(product.mrp) : 0;
+  const offPercent = mrp ? Math.round(((mrp - product.price) / mrp) * 100) : 0;
+  const about = Array.isArray(product.aboutPoints) ? product.aboutPoints.filter(Boolean) : [];
   const bindingCards = (
     <div className="od-binding-cards" role="radiogroup" aria-label="Binding">
       {["softbind", "hardbind"].map((b) => (
@@ -192,7 +205,7 @@ function OnDemandProduct() {
           <Printer size={18} aria-hidden="true" />
           <strong>{BINDING_LABELS[b]}</strong>
           <span>{b === "hardbind" ? "Durable hard cover" : "Flexible paperback"}</span>
-          <em>{formatRupees(settings?.printable?.[b])}</em>
+          <em>{formatRupees(printedPrice(settings, product, b))}</em>
         </button>
       ))}
     </div>
@@ -208,12 +221,40 @@ function OnDemandProduct() {
     <>
       <div className="product-container od-product-page">
         <div className="product-left">
-          <div className="image-gallery single-media">
+          <div className={`image-gallery${media.length <= 1 ? " single-media" : ""}`}>
+            {media.length > 1 ? (
+              <div className="thumbnail-column-wrapper">
+                <div className="thumbnail-column">
+                  {media.map((m, i) =>
+                    m.kind === "image" ? (
+                      <img key={`${m.src}-${i}`} src={m.src} className={`thumbnail ${i === mediaIndex ? "active" : ""}`} onClick={() => setMediaIndex(i)} alt={`${product.name} picture ${i + 1}`} width="120" height="120" loading="lazy" decoding="async" />
+                    ) : (
+                      <button key="trailer" type="button" className={`thumbnail thumbnail-video ${i === mediaIndex ? "active" : ""}`} onClick={() => setMediaIndex(i)} aria-label="Play the course trailer">
+                        {m.thumb ? <img src={m.thumb} alt="" width="120" height="120" loading="lazy" decoding="async" /> : <PlayCircle size={28} aria-hidden="true" />}
+                        <span>Trailer</span>
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+            ) : null}
             <div className="main-image-container">
-              {product.image ? (
-                <div className="product-main-ambient-bg" style={{ backgroundImage: `url("${String(product.image).replace(/"/g, "%22")}")` }} aria-hidden="true" />
-              ) : null}
-              <img src={product.image || NO_IMAGE} alt={product.name} className="product-main-image" width="800" height="800" loading="eager" decoding="async" />
+              {active.kind === "trailer" ? (
+                active.type === "iframe" ? (
+                  <iframe src={active.src} title={`${product.name} trailer`} className="product-main-video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+                ) : active.type === "video" ? (
+                  <video className="product-main-video" controls preload="metadata"><source src={active.src} /></video>
+                ) : (
+                  <a className="product-main-video-link" href={active.src} target="_blank" rel="noreferrer">Open the trailer</a>
+                )
+              ) : (
+                <>
+                  {active.src !== NO_IMAGE ? (
+                    <div className="product-main-ambient-bg" style={{ backgroundImage: `url("${String(active.src).replace(/"/g, "%22")}")` }} aria-hidden="true" />
+                  ) : null}
+                  <img src={active.src} alt={product.name} className="product-main-image" width="800" height="800" loading="eager" decoding="async" />
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -223,10 +264,19 @@ function OnDemandProduct() {
           <p className="product-category-line">
             Category: <Link to="/ondemand">{product.category || "OnDemand course"}</Link>
           </p>
+          {product.teacherName || product.level ? (
+            <p className="product-category-line od-course-meta">
+              {product.teacherName ? <span>Teacher: <strong>{product.teacherName}</strong></span> : null}
+              {product.level ? <span>Level: <strong>{product.level}</strong></span> : null}
+            </p>
+          ) : null}
           <OnDemandSteps current={1} />
           <hr />
           <div className="price-block">
             <p className="price">{formatRupees(product.price)}</p>
+            {mrp ? (
+              <p className="price-meta">M.R.P.: <span>{formatRupees(mrp)}</span> ({offPercent}% off)</p>
+            ) : null}
             <p className="tax-note">Inclusive of all taxes. Course price{devicePrice}; delivery is added at checkout.</p>
           </div>
           <p className="stock">
@@ -263,9 +313,11 @@ function OnDemandProduct() {
         <div className="product-details-description">
           <h4>About this course</h4>
           <ul className="product-about-list">
+            {about.map((point) => <li key={point}>{point.replace(/^[\s•·\u2022\-–]+/, "")}</li>)}
+            {product.teacherName ? <li>Taught by {product.teacherName}{product.level ? ` · ${product.level}` : ""}</li> : null}
             <li>Loaded on: {devices.length ? devices.map((d) => d.label).join(", ") : "not offered on a device"}</li>
             {devices[0] ? <li>Uses about {courseSize(product, devices[0])} GB of the device's storage</li> : null}
-            {printEnabled ? <li>Printed book available: softbound {formatRupees(settings?.printable?.softbind)}, hardbound {formatRupees(settings?.printable?.hardbind)}</li> : null}
+            {printEnabled ? <li>Printed book available: softbound {formatRupees(printedPrice(settings, product, "softbind"))}, hardbound {formatRupees(printedPrice(settings, product, "hardbind"))}</li> : null}
             <li>We prepare the device with your courses and deliver it within India</li>
           </ul>
         </div>
@@ -350,7 +402,7 @@ function OnDemandProduct() {
                       <button type="button" onClick={() => setCopies((n) => Math.min(MAX_PRINT_COPIES, n + 1))} disabled={copies >= MAX_PRINT_COPIES} aria-label="One copy more"><Plus size={16} /></button>
                     </div>
                   </div>
-                  <p className="od-modal-total"><span>Total (incl. GST)</span><strong>{formatRupees(Number(settings?.printable?.[binding] || 0) * copies)}</strong></p>
+                  <p className="od-modal-total"><span>Total (incl. GST)</span><strong>{formatRupees(printedPrice(settings, product, binding) * copies)}</strong></p>
                 </>
               ) : (
                 <>

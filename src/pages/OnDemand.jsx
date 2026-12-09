@@ -22,6 +22,7 @@ function sortProducts(list, sort) {
 /** A course card, drawn like the store's product cards. */
 function OnDemandCard({ product, printable }) {
   const path = onDemandProductPath(product);
+  const mrp = Number(product.mrp) > Number(product.price) ? Number(product.mrp) : 0;
   return (
     <div className="product-card product-card-home od-card-product">
       <Link to={path} className="product-image-wrap">
@@ -36,8 +37,11 @@ function OnDemandCard({ product, printable }) {
         <Link to={path} className="product-title-link" title={product.name}>
           <h3 className="product-title">{product.name}</h3>
         </Link>
+        {product.teacherName ? <p className="product-description od-card-teacher">{product.teacherName}{product.level ? ` · ${product.level}` : ""}</p> : null}
         <div className="price-box">
           <span className="discount-price">{formatRupees(product.price)}</span>
+          {mrp ? <span className="original-price">{formatRupees(mrp)}</span> : null}
+          {mrp ? <span className="product-discount-chip">-{Math.round(((mrp - product.price) / mrp) * 100)}%</span> : null}
           <span className="od-card-price-note">+ device</span>
         </div>
         <div className="product-actions">

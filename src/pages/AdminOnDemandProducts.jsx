@@ -1,28 +1,99 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { BookOpen, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useDialog } from "../hooks/useDialog";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import { formatRupees } from "../utils/onDemand";
+import { uploadImageDataUrl } from "../utils/mediaUpload";
 import "./AdminShared.css";
 import "./AdminDashboard.css";
 import "./AdminOnDemand.css";
 
-const EMPTY = { name: "", category: "", price: "", sizeGb: "", image: "", description: "", allowedDevices: [], printableAvailable: false, active: true, sortOrder: 0 };
+const LEVELS = ["", "Beginner", "Intermediate", "Advanced", "All levels"];
+const MAX_GALLERY = 8;
+
+const EMPTY = {
+  name: "",
+  category: "",
+  teacherName: "",
+  level: "",
+  price: "",
+  mrp: "",
+  sizeGb: "",
+  sortOrder: 0,
+  image: "",
+  imagesText: "",
+  description: "",
+  aboutText: "",
+  trailerUrl: "",
+  allowedDevices: [],
+  printableAvailable: false,
+  softbind: "",
+  hardbind: "",
+  active: true
+};
+
+// A saved course as the form holds it (lists as one item per line)
+function toForm(p) {
+  return {
+    ...EMPTY,
+    ...p,
+    price: String(p.price ?? ""),
+    mrp: Number(p.mrp) > 0 ? String(p.mrp) : "",
+    sizeGb: Number(p.sizeGb) > 0 ? String(p.sizeGb) : "",
+    imagesText: (p.images || []).join("\n"),
+    aboutText: (p.aboutPoints || []).join("\n"),
+    softbind: Number(p.printablePrices?.softbind) > 0 ? String(p.printablePrices.softbind) : "",
+    hardbind: Number(p.printablePrices?.hardbind) > 0 ? String(p.printablePrices.hardbind) : ""
+  };
+}
+
+const splitLines = (text) => String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Could not read the image file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+// Shrinks a picture to at most 1200 px, like the store's product images
+async function optimizeImage(file) {
+  const source = await readFileAsDataUrl(file);
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("Could not open the image."));
+    el.src = source;
+  });
+  const scale = Math.min(1200 / img.width, 1200 / img.height, 1);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.width * scale));
+  canvas.height = Math.max(1, Math.round(img.height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return source;
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const type = /^data:image\/png/.test(source) ? "image/png" : "image/jpeg";
+  return canvas.toDataURL(type, 0.8);
+}
 
 function AdminOnDemandProducts() {
   const { token } = useAuth();
   const { confirm } = useDialog();
   const [products, setProducts] = useState([]);
-  const [devices, setDevices] = useState([]);
-  const [form, setForm] = useState(null); // null: closed; { ...EMPTY, _id? }
+  const [settings, setSettings] = useState(null);
+  const [form, setForm] = useState(null); // null: closed
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
+  const devices = settings?.devices || [];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -32,7 +103,7 @@ function AdminOnDemandProducts() {
         axios.get("/api/ondemand/admin/settings", auth())
       ]);
       setProducts(Array.isArray(p.data?.products) ? p.data.products : []);
-      setDevices(Array.isArray(s.data?.settings?.devices) ? s.data.settings.devices : []);
+      setSettings(s.data?.settings || null);
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to load OnDemand courses.");
     } finally {
@@ -44,14 +115,73 @@ function AdminOnDemandProducts() {
     load();
   }, [load]);
 
+  const categories = useMemo(() => [...new Set(products.map((p) => p.category).filter(Boolean))].sort(), [products]);
   const deviceLabel = (key) => devices.find((d) => d.key === key)?.label || key;
+  const field = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const toggleDevice = (key) =>
+    setForm((prev) => ({
+      ...prev,
+      allowedDevices: prev.allowedDevices.includes(key) ? prev.allowedDevices.filter((k) => k !== key) : [...prev.allowedDevices, key]
+    }));
+
+  const gallery = form ? splitLines(form.imagesText) : [];
+
+  const upload = async (event, target) => {
+    const files = Array.from(event.target.files || []).filter((f) => String(f.type).startsWith("image/"));
+    event.target.value = "";
+    if (!files.length) {
+      setError("Please choose image files.");
+      return;
+    }
+    setUploading(target);
+    setError("");
+    try {
+      if (target === "primary") {
+        const url = await uploadImageDataUrl(await optimizeImage(files[0]), { kind: "product", token });
+        setForm((prev) => ({ ...prev, image: url }));
+      } else {
+        const room = MAX_GALLERY - gallery.length;
+        const urls = [];
+        for (const file of files.slice(0, Math.max(0, room))) {
+          urls.push(await uploadImageDataUrl(await optimizeImage(file), { kind: "product", token }));
+        }
+        setForm((prev) => ({ ...prev, imagesText: [...splitLines(prev.imagesText), ...urls].slice(0, MAX_GALLERY).join("\n") }));
+        if (files.length > room) setError(`Only ${MAX_GALLERY} gallery pictures are kept.`);
+      }
+    } catch (err) {
+      setError(err?.message || "Could not upload the image.");
+    } finally {
+      setUploading("");
+    }
+  };
+
+  const removeGalleryImage = (url) =>
+    setForm((prev) => ({ ...prev, imagesText: splitLines(prev.imagesText).filter((u) => u !== url).join("\n") }));
 
   const save = async (event) => {
     event.preventDefault();
     setSaving(true);
     setError("");
     setSuccess("");
-    const body = { ...form, price: Number(form.price), sizeGb: Number(form.sizeGb) || 0, sortOrder: Number(form.sortOrder) || 0 };
+    const body = {
+      name: form.name,
+      category: form.category,
+      teacherName: form.teacherName,
+      level: form.level,
+      price: Number(form.price),
+      mrp: Number(form.mrp) || 0,
+      sizeGb: Number(form.sizeGb) || 0,
+      sortOrder: Number(form.sortOrder) || 0,
+      image: form.image.trim(),
+      images: splitLines(form.imagesText),
+      description: form.description,
+      aboutPoints: splitLines(form.aboutText),
+      trailerUrl: form.trailerUrl.trim(),
+      allowedDevices: form.allowedDevices,
+      printableAvailable: form.printableAvailable,
+      printablePrices: { softbind: Number(form.softbind) || 0, hardbind: Number(form.hardbind) || 0 },
+      active: form.active
+    };
     try {
       if (form._id) {
         const { data } = await axios.put(`/api/ondemand/admin/products/${form._id}`, body, auth());
@@ -71,7 +201,7 @@ function AdminOnDemandProducts() {
   };
 
   const remove = async (product) => {
-    const ok = await confirm({ title: "Remove course?", message: `"${product.name}" will no longer be offered in OnDemand bundles. Past orders keep it.`, confirmText: "Remove", tone: "danger" });
+    const ok = await confirm({ title: "Remove course?", message: `"${product.name}" will no longer be offered in OnDemand. Past orders keep it.`, confirmText: "Remove", tone: "danger" });
     if (!ok) return;
     try {
       await axios.delete(`/api/ondemand/admin/products/${product._id}`, auth());
@@ -82,12 +212,12 @@ function AdminOnDemandProducts() {
     }
   };
 
-  const field = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
-  const toggleDevice = (key) =>
-    setForm((prev) => ({
-      ...prev,
-      allowedDevices: prev.allowedDevices.includes(key) ? prev.allowedDevices.filter((k) => k !== key) : [...prev.allowedDevices, key]
-    }));
+  const openForm = (value) => {
+    setForm(value);
+    setSuccess("");
+    setError("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div className="admin-layout">
@@ -99,7 +229,7 @@ function AdminOnDemandProducts() {
             <p className="admin-header-subtitle">Courses customers can load on an OnDemand device. Separate from the store's products.</p>
           </div>
           {!form && (
-            <button type="button" className="aod-btn aod-btn-primary" onClick={() => { setForm({ ...EMPTY }); setSuccess(""); }}>
+            <button type="button" className="aod-btn aod-btn-primary" onClick={() => openForm({ ...EMPTY })}>
               <Plus size={16} aria-hidden="true" />Add course
             </button>
           )}
@@ -109,29 +239,103 @@ function AdminOnDemandProducts() {
         {success && <p className="aod-success" role="status">{success}</p>}
 
         {form && (
-          <form className="aod-panel" onSubmit={save}>
+          <form className="aod-panel aod-course-form" onSubmit={save}>
             <h2>{form._id ? `Edit "${form.name}"` : "New course"}</h2>
-            <div className="aod-form-grid">
-              <label className="aod-field aod-span-all">Name<input value={form.name} onChange={field("name")} required maxLength={200} /></label>
-              <label className="aod-field">Price (₹, incl. GST)<input type="number" min="0" step="0.01" value={form.price} onChange={field("price")} required /></label>
-              <label className="aod-field">Size on device (GB)<input type="number" min="0" step="0.1" value={form.sizeGb} onChange={field("sizeGb")} placeholder="Device default" /></label>
-              <label className="aod-field">Category<input value={form.category} onChange={field("category")} maxLength={80} /></label>
-              <label className="aod-field">Sort order<input type="number" value={form.sortOrder} onChange={field("sortOrder")} /></label>
-              <label className="aod-field aod-span-all">Image link<input value={form.image} onChange={field("image")} placeholder="https://" maxLength={600} /></label>
-              <label className="aod-field aod-span-all">Description<textarea rows={3} value={form.description} onChange={field("description")} maxLength={4000} /></label>
-              <fieldset className="aod-field aod-span-all" style={{ border: 0, padding: 0, margin: 0 }}>
-                <legend style={{ marginBottom: 6 }}>Devices it can go on (none ticked: all devices)</legend>
-                <div className="aod-devices-check">
-                  {devices.map((d) => (
-                    <label key={d.key} className="aod-check"><input type="checkbox" checked={form.allowedDevices.includes(d.key)} onChange={() => toggleDevice(d.key)} />{d.label}</label>
-                  ))}
+
+            <fieldset className="aod-section">
+              <legend>Basic details</legend>
+              <div className="aod-form-grid">
+                <label className="aod-field aod-span-all">Course name *<input value={form.name} onChange={field("name")} required maxLength={200} /></label>
+                <label className="aod-field">Category
+                  <input value={form.category} onChange={field("category")} maxLength={80} list="aod-categories" placeholder="e.g. Chanting" />
+                  <datalist id="aod-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+                </label>
+                <label className="aod-field">Teacher<input value={form.teacherName} onChange={field("teacherName")} maxLength={120} /></label>
+                <label className="aod-field">Level
+                  <select value={form.level} onChange={field("level")}>
+                    {LEVELS.map((l) => <option key={l} value={l}>{l || "Not set"}</option>)}
+                  </select>
+                </label>
+                <label className="aod-field">Sort order<input type="number" value={form.sortOrder} onChange={field("sortOrder")} /></label>
+              </div>
+            </fieldset>
+
+            <fieldset className="aod-section">
+              <legend>Price and size</legend>
+              <div className="aod-form-grid">
+                <label className="aod-field">Price (₹, incl. GST) *<input type="number" min="0" step="0.01" value={form.price} onChange={field("price")} required /></label>
+                <label className="aod-field">M.R.P. (₹, optional)<input type="number" min="0" step="0.01" value={form.mrp} onChange={field("mrp")} placeholder="Shown crossed out" /></label>
+                <label className="aod-field">Size on device (GB)<input type="number" min="0" step="0.1" value={form.sizeGb} onChange={field("sizeGb")} placeholder="Device default" /></label>
+              </div>
+            </fieldset>
+
+            <fieldset className="aod-section">
+              <legend>Pictures and trailer</legend>
+              <div className="aod-form-grid">
+                <div className="aod-field aod-span-all">
+                  Main picture
+                  <div className="aod-upload-row">
+                    <input value={form.image} onChange={field("image")} placeholder="https:// link, or upload" maxLength={600} />
+                    <label className="aod-btn aod-upload-btn">
+                      <ImagePlus size={16} aria-hidden="true" />{uploading === "primary" ? "Uploading…" : "Upload"}
+                      <input type="file" accept="image/*" onChange={(e) => upload(e, "primary")} disabled={Boolean(uploading)} hidden />
+                    </label>
+                  </div>
+                  {form.image ? <img className="aod-preview-main" src={form.image} alt="" /> : null}
                 </div>
-              </fieldset>
+                <div className="aod-field aod-span-all">
+                  More pictures (up to {MAX_GALLERY}, one link per line)
+                  <div className="aod-upload-row">
+                    <textarea rows={3} value={form.imagesText} onChange={field("imagesText")} placeholder="https://…" />
+                    <label className="aod-btn aod-upload-btn">
+                      <ImagePlus size={16} aria-hidden="true" />{uploading === "gallery" ? "Uploading…" : "Upload"}
+                      <input type="file" accept="image/*" multiple onChange={(e) => upload(e, "gallery")} disabled={Boolean(uploading) || gallery.length >= MAX_GALLERY} hidden />
+                    </label>
+                  </div>
+                  {gallery.length ? (
+                    <div className="aod-gallery">
+                      {gallery.map((url) => (
+                        <span key={url} className="aod-gallery-item">
+                          <img src={url} alt="" />
+                          <button type="button" aria-label="Remove picture" onClick={() => removeGalleryImage(url)}><X size={12} /></button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <label className="aod-field aod-span-all">Trailer video link (YouTube, Vimeo or .mp4)<input value={form.trailerUrl} onChange={field("trailerUrl")} placeholder="https://www.youtube.com/watch?v=…" maxLength={600} /></label>
+              </div>
+            </fieldset>
+
+            <fieldset className="aod-section">
+              <legend>Description</legend>
+              <div className="aod-form-grid">
+                <label className="aod-field aod-span-all">Description<textarea rows={4} value={form.description} onChange={field("description")} maxLength={4000} /></label>
+                <label className="aod-field aod-span-all">About this course (one point per line)<textarea rows={4} value={form.aboutText} onChange={field("aboutText")} placeholder={"108 lessons with audio and text\nRecorded by Vyoma teachers"} /></label>
+              </div>
+            </fieldset>
+
+            <fieldset className="aod-section">
+              <legend>Devices and printed book</legend>
+              <p className="aod-muted">Devices it can go on (none ticked: all devices)</p>
+              <div className="aod-devices-check">
+                {devices.map((d) => (
+                  <label key={d.key} className="aod-check"><input type="checkbox" checked={form.allowedDevices.includes(d.key)} onChange={() => toggleDevice(d.key)} />{d.label}</label>
+                ))}
+              </div>
               <label className="aod-check"><input type="checkbox" checked={form.printableAvailable} onChange={field("printableAvailable")} />Printed book available</label>
-              <label className="aod-check"><input type="checkbox" checked={form.active} onChange={field("active")} />Show in OnDemand</label>
-            </div>
+              {form.printableAvailable ? (
+                <div className="aod-form-grid">
+                  <label className="aod-field">Softbound price (₹)<input type="number" min="0" step="0.01" value={form.softbind} onChange={field("softbind")} placeholder={`Default ${formatRupees(settings?.printable?.softbind)}`} /></label>
+                  <label className="aod-field">Hardbound price (₹)<input type="number" min="0" step="0.01" value={form.hardbind} onChange={field("hardbind")} placeholder={`Default ${formatRupees(settings?.printable?.hardbind)}`} /></label>
+                </div>
+              ) : null}
+            </fieldset>
+
+            <label className="aod-check"><input type="checkbox" checked={form.active} onChange={field("active")} />Show in OnDemand</label>
+
             <div className="aod-row-actions">
-              <button type="submit" className="aod-btn aod-btn-primary" disabled={saving}>{saving ? "Saving…" : "Save course"}</button>
+              <button type="submit" className="aod-btn aod-btn-primary" disabled={saving || Boolean(uploading)}>{saving ? "Saving…" : "Save course"}</button>
               <button type="button" className="aod-btn" onClick={() => setForm(null)}>Cancel</button>
             </div>
           </form>
@@ -151,14 +355,20 @@ function AdminOnDemandProducts() {
                 products.map((p) => (
                   <tr key={p._id}>
                     <td>{p.image ? <img className="aod-thumb" src={p.image} alt="" loading="lazy" /> : null}</td>
-                    <td><strong>{p.name}</strong>{p.category ? <div className="aod-muted">{p.category}</div> : null}</td>
-                    <td className="num">{formatRupees(p.price)}</td>
+                    <td>
+                      <strong>{p.name}</strong>
+                      <div className="aod-muted">{[p.category, p.teacherName, p.level].filter(Boolean).join(" · ")}</div>
+                    </td>
+                    <td className="num">
+                      {formatRupees(p.price)}
+                      {Number(p.mrp) > Number(p.price) ? <div className="aod-muted"><s>{formatRupees(p.mrp)}</s></div> : null}
+                    </td>
                     <td className="num">{p.sizeGb > 0 ? `${p.sizeGb} GB` : <span className="aod-muted">Default</span>}</td>
                     <td>{p.allowedDevices?.length ? p.allowedDevices.map(deviceLabel).join(", ") : <span className="aod-muted">All</span>}</td>
                     <td>{p.printableAvailable ? "Yes" : "No"}</td>
                     <td>{p.active ? <span className="aod-badge aod-badge-ok">Shown</span> : <span className="aod-badge">Hidden</span>}</td>
                     <td className="num">
-                      <button type="button" className="aod-icon-btn" aria-label={`Edit ${p.name}`} onClick={() => { setForm({ ...EMPTY, ...p, price: String(p.price), sizeGb: p.sizeGb ? String(p.sizeGb) : "" }); setSuccess(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil size={16} /></button>
+                      <button type="button" className="aod-icon-btn" aria-label={`Edit ${p.name}`} onClick={() => openForm(toForm(p))}><Pencil size={16} /></button>
                       <button type="button" className="aod-icon-btn" aria-label={`Remove ${p.name}`} onClick={() => remove(p)}><Trash2 size={16} /></button>
                     </td>
                   </tr>

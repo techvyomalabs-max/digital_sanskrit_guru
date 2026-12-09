@@ -348,3 +348,86 @@
     min-width: 680px;
   }
 }
+
+/* Course form: sections like the store's Add Product page */
+.aod-course-form .aod-section {
+  margin: 0 0 16px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 12px;
+}
+
+.aod-course-form .aod-section legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--admin-text, #0f172a);
+}
+
+.aod-course-form .aod-section > .aod-muted {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+
+.aod-upload-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.aod-upload-row input,
+.aod-upload-row textarea {
+  flex: 1;
+  min-width: 0;
+}
+
+.aod-upload-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.aod-preview-main {
+  width: 140px;
+  height: 100px;
+  margin-top: 8px;
+  object-fit: cover;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 8px;
+}
+
+.aod-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.aod-gallery-item {
+  position: relative;
+}
+
+.aod-gallery-item img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 8px;
+}
+
+.aod-gallery-item button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: #b91c1c;
+  color: #ffffff;
+  cursor: pointer;
+}

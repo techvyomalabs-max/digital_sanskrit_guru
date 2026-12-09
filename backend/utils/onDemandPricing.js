@@ -247,7 +247,7 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
     // Content loaded on the device is taxed as the device
     addLine({ kind: "course", product: product._id, name: `${product.name} (on ${deviceName})`, image: product.image || "", price: product.price, hsnSac: device.hsnSac, gstRate: device.gstRate, weightGrams: 0 });
     if (binding) {
-      addLine({ kind: "printable", product: product._id, binding, name: `${product.name}: printed book (${binding === "hardbind" ? "hardbound" : "softbound"})`, price: settings.printable[binding], hsnSac: settings.printable.hsnSac, gstRate: settings.printable.gstRate, weightGrams: settings.printable.weightGrams });
+      addLine({ kind: "printable", product: product._id, binding, name: `${product.name}: printed book (${binding === "hardbind" ? "hardbound" : "softbound"})`, price: printedPrice(settings, product, binding), hsnSac: settings.printable.hsnSac, gstRate: settings.printable.gstRate, weightGrams: settings.printable.weightGrams });
     }
   }
 
@@ -265,6 +265,12 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
 }
 
 const PRINTABLE_ONLY = "printable-only";
+
+/** A course's printed book price: its own when set, else the OnDemand settings' price. */
+function printedPrice(settings, product, binding) {
+  const own = Number(product?.printablePrices?.[binding]);
+  return Number.isFinite(own) && own > 0 ? own : Number(settings.printable[binding]) || 0;
+}
 const MAX_PRINT_COPIES = 10;
 
 function deliveryPlace(storeSettings, shipping) {
@@ -308,7 +314,7 @@ function pricePrintableOnly({ settings, storeSettings, products, selection, ship
     if (quantity < 1 || quantity > MAX_PRINT_COPIES) {
       throw new OnDemandError(400, `You can order 1 to ${MAX_PRINT_COPIES} copies.`);
     }
-    const price = roundMoney(settings.printable[binding]);
+    const price = roundMoney(printedPrice(settings, product, binding));
     lines.push({
       kind: "printable",
       product: product._id,
@@ -365,6 +371,7 @@ module.exports = {
   MAX_COURSES,
   MAX_PRINT_COPIES,
   PRINTABLE_ONLY,
+  printedPrice,
   storageGb,
   storageLabel,
   normalizeOnDemandSettings,

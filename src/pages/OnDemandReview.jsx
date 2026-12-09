@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BookOpen, HardDrive, Printer, ShieldCheck } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
-import { BINDING_LABELS, PRINTABLE_ONLY, estimateSelection, formatRupees, loadOnDemandCatalog, readSelection } from "../utils/onDemand";
+import { BINDING_LABELS, PRINTABLE_ONLY, estimateSelection, formatRupees, loadOnDemandCatalog, printedPrice, readSelection } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./OnDemand.css";
 
@@ -73,7 +73,7 @@ function OnDemandReview() {
                     {c.printable ? (
                       <>
                         {" · "}
-                        <Printer size={12} aria-hidden="true" /> {BINDING_LABELS[c.printable]} printed book +{formatRupees(settings.printable[c.printable])}
+                        <Printer size={12} aria-hidden="true" /> {BINDING_LABELS[c.printable]} printed book +{formatRupees(printedPrice(settings, c.product, c.printable))}
                       </>
                     ) : null}
                   </small>

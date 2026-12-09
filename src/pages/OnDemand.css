@@ -1297,3 +1297,14 @@ body.od-modal-open {
     min-width: 0;
   }
 }
+
+.od-course-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.od-card-teacher {
+  margin: 2px 0 6px;
+  -webkit-line-clamp: 1;
+}
