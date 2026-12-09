@@ -49,6 +49,7 @@ import {
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import PackIncludes from "../components/orders/PackIncludes";
 import ReturnPhotoPicker from "../components/orders/ReturnPhotoPicker";
+import OnDemandOrdersSection from "../components/ondemand/OnDemandOrdersSection";
 import "./MyOrders.css";
 import { creditNoteList, downloadCreditNote, downloadInvoice } from "../utils/downloadInvoice";
 
@@ -272,6 +273,22 @@ function EmptyOrdersView({
 
 function MyOrders() {
   const { token, user } = useAuth();
+  // OnDemand orders are separate orders, shown on their own tab here
+  const [ordersTab, setOrdersTab] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "ondemand" ? "ondemand" : "store"
+  );
+  const [onDemandOrders, setOnDemandOrders] = useState([]);
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    axios
+      .get("/api/ondemand/my-orders", { headers: { Authorization: `Bearer ${token}` } })
+      .then(({ data }) => active && setOnDemandOrders(Array.isArray(data?.orders) ? data.orders : []))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [token]);
   const { addToCart, cartItems = [] } = useCart();
   const { wishlist = [] } = useWishlist();
   const location = useLocation();
@@ -739,6 +756,21 @@ function MyOrders() {
         <h1>Your Orders</h1>
       </div>
 
+      {onDemandOrders.length > 0 || ordersTab === "ondemand" ? (
+        <div className="my-orders-filters od-orders-tabs" role="tablist" aria-label="Order type">
+          <button type="button" role="tab" aria-selected={ordersTab === "store"} className={ordersTab === "store" ? "my-orders-filter active" : "my-orders-filter"} onClick={() => setOrdersTab("store")}>
+            Store orders
+          </button>
+          <button type="button" role="tab" aria-selected={ordersTab === "ondemand"} className={ordersTab === "ondemand" ? "my-orders-filter active" : "my-orders-filter"} onClick={() => setOrdersTab("ondemand")}>
+            OnDemand ({onDemandOrders.length})
+          </button>
+        </div>
+      ) : null}
+
+      {ordersTab === "ondemand" ? (
+        <OnDemandOrdersSection orders={onDemandOrders} />
+      ) : (
+        <>
       {!isLoading && orders.length > 0 && (
         <div className="my-orders-filters">
           <button
@@ -1660,6 +1692,8 @@ function MyOrders() {
             Show more orders
           </button>
         </div>
+      )}
+        </>
       )}
 
       {/* ── Modal: Order Cancellation ── */}

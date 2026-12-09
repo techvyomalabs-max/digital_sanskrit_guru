@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import axios from "axios";
 import Navbar from "./components/layout/Navbar";
 import Breadcrumb from "./components/layout/Breadcrumb";
@@ -74,7 +74,6 @@ const OnDemandCheckout = lazy(() => import("./pages/OnDemandCheckout"));
 const OnDemandProduct = lazy(() => import("./pages/OnDemandProduct"));
 const OnDemandCourses = lazy(() => import("./pages/OnDemandCourses"));
 const OnDemandReview = lazy(() => import("./pages/OnDemandReview"));
-const OnDemandOrders = lazy(() => import("./pages/OnDemandOrders"));
 const AdminOnDemandOrders = lazy(() => import("./pages/AdminOnDemandOrders"));
 const AdminOnDemandOrderDetails = lazy(() => import("./pages/AdminOnDemandOrderDetails"));
 const AdminOnDemandProducts = lazy(() => import("./pages/AdminOnDemandProducts"));
@@ -586,11 +585,7 @@ function App() {
           />
           <Route
             path="/ondemand/orders"
-            element={
-              <ProtectedRoute>
-                <OnDemandOrders />
-              </ProtectedRoute>
-            }
+            element={<Navigate to="/my-orders?tab=ondemand" replace />}
           />
           <Route path="/shipping-refund-policy" element={<ShippingPolicy />} />
           <Route path="/refund-policy" element={<ShippingPolicy />} />

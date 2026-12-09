@@ -123,3 +123,9 @@ export function trailerEmbed(url) {
   if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(value)) return { type: "video", src: value, thumb: "" };
   return { type: "link", src: value, thumb: "" };
 }
+
+/** Saves a selection to the customer's cart (their account). Returns the saved bundle. */
+export async function saveBundleToCart(axios, token, selection) {
+  const { data } = await axios.post("/api/ondemand/bundles", { selection }, { headers: { Authorization: `Bearer ${token}` } });
+  return data?.bundle;
+}

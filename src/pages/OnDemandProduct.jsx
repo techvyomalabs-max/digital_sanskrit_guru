@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import { BookOpen, Headphones, HardDrive, Minus, Package, PlayCircle, Plus, Printer, Usb, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
+import { useAuth } from "../hooks/useAuth";
 import {
   BINDING_LABELS,
   MAX_PRINT_COPIES,
@@ -13,6 +14,7 @@ import {
   loadOnDemandCatalog,
   printedPrice,
   readSelection,
+  saveBundleToCart,
   saveSelection,
   storageGb,
   trailerEmbed
@@ -50,6 +52,8 @@ function OnDemandProduct() {
   const [copies, setCopies] = useState(1);
   const [note, setNote] = useState("");
   const [mediaIndex, setMediaIndex] = useState(0);
+  const { token } = useAuth();
+  const [addingToCart, setAddingToCart] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -139,6 +143,23 @@ function OnDemandProduct() {
       document.body.classList.remove("od-modal-open");
     };
   }, [open]);
+
+  // Printed books can go to the cart (paid later, on their own checkout)
+  const addPrintedToCart = async () => {
+    if (!token) {
+      navigate(`/login?redirect=${encodeURIComponent(`/ondemand/${product._id}`)}`);
+      return;
+    }
+    setAddingToCart(true);
+    setNote("");
+    try {
+      await saveBundleToCart(axios, token, { mode: PRINTABLE_ONLY, sourceProduct: product._id, courses: [{ product: product._id, printable: binding, quantity: copies }] });
+      navigate("/cart");
+    } catch (err) {
+      setNote(err?.response?.data?.message || "Could not add it to the cart. Please try again.");
+      setAddingToCart(false);
+    }
+  };
 
   const continueFlow = () => {
     if (mode === PRINTABLE_ONLY) {
@@ -470,7 +491,11 @@ function OnDemandProduct() {
             </div>
 
             <div className="od-modal-actions">
-              <button type="button" className="od-btn" onClick={() => setOpen(false)}>Cancel</button>
+              {mode === PRINTABLE_ONLY ? (
+                <button type="button" className="od-btn" onClick={addPrintedToCart} disabled={addingToCart}>{addingToCart ? "Adding…" : "Add to cart"}</button>
+              ) : (
+                <button type="button" className="od-btn" onClick={() => setOpen(false)}>Cancel</button>
+              )}
               <button type="button" className="od-btn od-btn-primary" onClick={continueFlow} disabled={mode !== PRINTABLE_ONLY && !fits}>
                 {mode === PRINTABLE_ONLY ? "Buy printed book" : "Choose courses"}
               </button>

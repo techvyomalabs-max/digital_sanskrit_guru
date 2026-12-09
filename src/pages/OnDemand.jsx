@@ -150,7 +150,7 @@ function OnDemand() {
                 <h1>Courses on a device, delivered</h1>
                 <p>{catalog?.settings?.intro || "Choose a course, pick the device to load it on, and add more courses that fit. We prepare the device and deliver it to you."}</p>
               </div>
-              <Link to="/ondemand/orders" className="collection-back-link">My OnDemand orders</Link>
+              <Link to="/my-orders?tab=ondemand" className="collection-back-link">My OnDemand orders</Link>
             </div>
 
             <div className="collection-main">

@@ -3,7 +3,8 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BookOpen, HardDrive, Printer, ShieldCheck } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
-import { BINDING_LABELS, PRINTABLE_ONLY, estimateSelection, formatRupees, loadOnDemandCatalog, printedPrice, readSelection } from "../utils/onDemand";
+import { BINDING_LABELS, PRINTABLE_ONLY, estimateSelection, formatRupees, loadOnDemandCatalog, printedPrice, readSelection, saveBundleToCart } from "../utils/onDemand";
+import { useAuth } from "../hooks/useAuth";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./OnDemand.css";
 
@@ -15,6 +16,26 @@ function OnDemandReview() {
   const [selection] = useState(readSelection);
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
+  const { token } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  // Saved to the account's cart; paid later on its own checkout
+  const saveToCart = async () => {
+    if (!token) {
+      navigate("/login?redirect=/ondemand/review");
+      return;
+    }
+    setSaving(true);
+    setSaveError("");
+    try {
+      await saveBundleToCart(axios, token, selection);
+      navigate("/cart");
+    } catch (err) {
+      setSaveError(err?.response?.data?.message || "Could not save the bundle. Please try again.");
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     document.body.classList.add("od-mobile-bar-on");
@@ -94,6 +115,8 @@ function OnDemandReview() {
           <p className="od-summary-total"><span>Total (incl. GST)</span><strong>{formatRupees(est.total)}</strong></p>
           <p className="od-summary-hint">Delivery is added at checkout, once you enter the address.</p>
           <button type="button" className="od-btn od-btn-primary" onClick={() => navigate("/ondemand/checkout")}>Continue to checkout</button>
+          <button type="button" className="od-btn od-btn-secondary-full" onClick={saveToCart} disabled={saving}>{saving ? "Saving…" : "Save bundle to cart"}</button>
+          {saveError ? <p className="od-note" role="alert">{saveError}</p> : null}
           <p className="od-secure"><ShieldCheck size={14} aria-hidden="true" /> Secure payment by Razorpay</p>
         </aside>
       </div>

@@ -1313,3 +1313,93 @@ body.od-modal-open {
 .od-checkout .od-steps-bar {
   margin-bottom: 12px;
 }
+
+.od-btn-secondary-full {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* ── OnDemand on the store's Cart page ───────────────────────────────────── */
+.od-cart-section {
+  margin-top: 16px;
+}
+
+.od-cart-note {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--site-text-soft, #64748b);
+}
+
+.od-cart-lines {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--site-text-soft, #64748b);
+}
+
+.od-cart-problem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #b91c1c;
+}
+
+.od-cart-ph {
+  display: grid;
+  place-items: center;
+  background: var(--site-surface-2, #f1f5f9);
+  color: var(--site-text-soft, #64748b);
+}
+
+.od-cart-checkout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--site-button-bg, #c9922a);
+  color: var(--site-button-text, #ffffff);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.od-cart-checkout-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── OnDemand on the store's My Orders page ──────────────────────────────── */
+.od-orders-tabs {
+  margin-bottom: 12px;
+}
+
+.od-order-invoice-no {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--site-text-soft, #64748b);
+  overflow-wrap: anywhere;
+}
+
+.od-order-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.od-order-thumb {
+  display: grid;
+  place-items: center;
+  background: var(--site-surface-2, #f1f5f9);
+  color: var(--site-text-soft, #64748b);
+}

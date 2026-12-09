@@ -38,6 +38,7 @@ import {
   AlertTriangle,
   Info
 } from "lucide-react";
+import OnDemandCartSection from "../components/ondemand/OnDemandCartSection";
 import "./Cart.css";
 import { MAX_RETAIL_QUANTITY, maxCartQuantity } from "../utils/orderQuantity";
 import { itemGstRate } from "../utils/tax";
@@ -602,6 +603,7 @@ function Cart() {
   if (cartItems.length === 0 && savedForLaterItems.length === 0) {
     return (
       <div className="cart-page">
+        <OnDemandCartSection />
         <EmptyCartView user={user} wishlist={wishlist} />
       </div>
     );
@@ -827,6 +829,8 @@ function Cart() {
               </div>
             </div>
           )}
+
+          <OnDemandCartSection />
         </div>
 
         <div className="cart-summary">

@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const OnDemandProduct = require("../models/OnDemandProduct");
 const OnDemandSettings = require("../models/OnDemandSettings");
 const OnDemandOrder = require("../models/OnDemandOrder");
+const OnDemandSavedBundle = require("../models/OnDemandSavedBundle");
 const StoreSettings = require("../models/StoreSettings");
 const User = require("../models/User");
 const protect = require("../middleware/authMiddleware");
@@ -239,6 +240,66 @@ router.post("/checkout/confirm", protect, paymentRateLimiter, async (req, res) =
     return res.json({ ok: true, orderId: order._id });
   } catch (error) {
     return sendError(res, error, "Could not confirm the payment.");
+  }
+});
+
+const MAX_SAVED_BUNDLES = 10;
+
+// A saved bundle with its price now (or why it can't be bought any more)
+async function describeSaved(saved, { settings, products }) {
+  const selection = { ...saved.selection, courses: (saved.selection?.courses || []).map((c) => ({ ...c })) };
+  try {
+    const priced = priceOnDemandBundle({ settings, products, selection });
+    return { _id: saved._id, createdAt: saved.createdAt, selection, quote: priced, problem: "" };
+  } catch (error) {
+    return { _id: saved._id, createdAt: saved.createdAt, selection, quote: null, problem: error.message || "This bundle can't be bought as it is." };
+  }
+}
+
+// GET /api/ondemand/bundles - the customer's saved bundles, priced now
+router.get("/bundles", protect, async (req, res) => {
+  try {
+    const saved = await OnDemandSavedBundle.find({ user: req.user }).sort({ createdAt: -1 }).limit(MAX_SAVED_BUNDLES).lean();
+    if (!saved.length) return res.json({ bundles: [] });
+    const ids = [...new Set(saved.flatMap((b) => (b.selection?.courses || []).map((c) => c.product)).filter(isId))];
+    const [{ saved: settings }, products] = await Promise.all([
+      loadOnDemandSettings(),
+      OnDemandProduct.find({ _id: { $in: ids }, isDeleted: { $ne: true } }).lean()
+    ]);
+    const bundles = await Promise.all(saved.map((b) => describeSaved(b, { settings: settings || {}, products })));
+    return res.json({ bundles });
+  } catch (error) {
+    return sendError(res, error, "Could not load your saved bundles.");
+  }
+});
+
+// POST /api/ondemand/bundles - save a bundle to the cart (checked by pricing it)
+router.post("/bundles", protect, async (req, res) => {
+  try {
+    const count = await OnDemandSavedBundle.countDocuments({ user: req.user });
+    if (count >= MAX_SAVED_BUNDLES) {
+      return res.status(400).json({ message: `You can keep up to ${MAX_SAVED_BUNDLES} OnDemand items in your cart.` });
+    }
+    const { priced } = await priceRequest(req.body, { withShipping: false });
+    const selection = cleanSelection(req.body);
+    const bundle = await OnDemandSavedBundle.create({
+      user: req.user,
+      selection: { ...selection, sourceProduct: clip(req.body?.selection?.sourceProduct, 24) }
+    });
+    return res.status(201).json({ bundle: { _id: bundle._id, selection: bundle.selection, quote: priced, problem: "" } });
+  } catch (error) {
+    return sendError(res, error, "Could not save the bundle.");
+  }
+});
+
+// DELETE /api/ondemand/bundles/:id
+router.delete("/bundles/:id", protect, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid bundle." });
+    await OnDemandSavedBundle.deleteOne({ _id: req.params.id, user: req.user });
+    return res.json({ ok: true });
+  } catch (error) {
+    return sendError(res, error, "Could not remove the bundle.");
   }
 });
 

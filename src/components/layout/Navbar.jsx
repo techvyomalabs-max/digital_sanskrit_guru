@@ -1647,10 +1647,6 @@ function Navbar({ bannerActive = false }) {
                 <Package size={18} className="navbar-link-icon" />
                 <span>My Orders</span>
               </NavLink>
-              <NavLink className={linkClassName} to="/ondemand/orders" onClick={handleNavClick}>
-                <Usb size={18} className="navbar-link-icon" />
-                <span>My OnDemand Orders</span>
-              </NavLink>
               <NavLink className={linkClassName} to="/my-library" onClick={handleNavClick}>
                 <BookOpen size={18} className="navbar-link-icon" />
                 <span>My Digital Library</span>

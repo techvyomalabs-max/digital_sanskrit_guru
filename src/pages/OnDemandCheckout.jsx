@@ -171,6 +171,10 @@ function OnDemandCheckout() {
               auth()
             );
             clearSelection();
+            // Bought from the cart: take it out of the cart
+            if (selection?.savedBundleId) {
+              axios.delete(`/api/ondemand/bundles/${selection.savedBundleId}`, auth()).catch(() => {});
+            }
             setPlacedId(String(data.orderId));
           } catch (err) {
             setMessage(err?.response?.data?.message || "We couldn't confirm the payment. If money was taken, it will be matched to your order shortly.");
@@ -197,7 +201,7 @@ function OnDemandCheckout() {
           <h1>Thank you! Your order is placed.</h1>
           <p>Order <strong>OD-{placedId.slice(-8).toUpperCase()}</strong>. We'll prepare it and send the tracking details when it ships.</p>
           <div className="od-done-actions">
-            <Link className="od-btn od-btn-primary" to="/ondemand/orders">View my OnDemand orders</Link>
+            <Link className="od-btn od-btn-primary" to="/my-orders?tab=ondemand">View my OnDemand orders</Link>
             <Link className="od-btn" to="/">Continue shopping</Link>
           </div>
         </div>
