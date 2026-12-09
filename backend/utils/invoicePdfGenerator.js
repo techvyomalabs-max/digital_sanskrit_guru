@@ -269,22 +269,23 @@ function draw(doc, inv) {
     doc.moveTo(left, y).lineTo(right, y).strokeColor(C.line).lineWidth(0.5).stroke();
   });
 
-  // Delivery charges as one line with their total. Behind it the fee is still split over the
-  // goods and taxed at each one's rate (books 0%, an Audio Box 18%); the tax summary below
-  // groups that by rate, so the line itself shows only the totals.
+  // Delivery charges: one line with the total and, under it, how the fee was shared over the
+  // goods delivered, each share taxed at that item's rate (books 0%, an Audio Device 18%),
+  // shown like a combo's components so finance can see where the GST on delivery comes from.
   const deliveryParts = inv.delivery?.taxed && inv.totals.deliveryGross > 0
     ? (inv.delivery.parts || []).filter((p) => (Number(p.taxable) || 0) + (Number(p.tax) || 0) > 0)
     : [];
   if (deliveryParts.length) {
-    const sum = (k) => roundTwo(deliveryParts.reduce((a, p) => a + (Number(p[k]) || 0), 0));
-    const taxable = sum("taxable");
-    const tax = sum("tax");
+    const sum = (list, k) => roundTwo(list.reduce((a, p) => a + (Number(p[k]) || 0), 0));
+    const taxable = sum(deliveryParts, "taxable");
+    const tax = sum(deliveryParts, "tax");
     const rates = [...new Set(deliveryParts.map((p) => p.rate))];
     const label = "Delivery charges";
     doc.font("Helvetica").fontSize(8);
     const h = 18;
     if (ensure(h)) header();
-    if (inv.lines.length % 2 === 1) doc.rect(left, y, width, h).fill(C.fill);
+    const shaded = inv.lines.length % 2 === 1;
+    if (shaded) doc.rect(left, y, width, h).fill(C.fill);
     const values = {
       idx: String(inv.lines.length + 1),
       name: label,
@@ -293,8 +294,7 @@ function draw(doc, inv) {
       unitPrice: "",
       discount: "-",
       taxable: num(taxable),
-      // One rate when all the goods share it; otherwise the tax summary shows the split
-      rate: rates.length === 1 && rates[0] !== null ? pct(rates[0]) : "",
+      rate: rates.length === 1 && rates[0] !== null ? pct(rates[0]) : "Mixed",
       tax: num(tax),
       total: num(roundTwo(taxable + tax))
     };
@@ -307,6 +307,46 @@ function draw(doc, inv) {
       x += c.w;
     });
     y += h;
+
+    // The shares, grouped by code and rate and named after the goods they went with
+    const goods = inv.lines.flatMap((l) => (l.parts && l.parts.length ? l.parts : [l]));
+    const groups = new Map();
+    for (const p of deliveryParts) {
+      const key = `${p.hsnSac}|${p.rate}`;
+      if (!groups.has(key)) groups.set(key, { hsnSac: p.hsnSac, rate: p.rate, parts: [] });
+      groups.get(key).parts.push(p);
+    }
+    const shareRows = groups.size > 1 ? [...groups.values()] : []; // one rate: the line says it all
+    shareRows.forEach((g) => {
+      const names = [...new Set(goods.filter((u) => u.hsnSac === g.hsnSac && u.rate === g.rate).map((u) => plain(u.name)))];
+      const shown = names.length > 2 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more` : names.join(", ");
+      const partName = plain(`- Share for ${shown || (g.hsnSac ? `goods under ${g.hsnSac}` : "the goods")}`);
+      doc.font("Helvetica").fontSize(7.5);
+      const ph = Math.max(14, doc.heightOfString(partName, { width: cols[1].w - pad * 2 - 6 }) + 6);
+      if (ensure(ph)) header();
+      if (shaded) doc.rect(left, y, width, ph).fill(C.fill);
+      const partTaxable = sum(g.parts, "taxable");
+      const partTax = sum(g.parts, "tax");
+      const partValues = {
+        idx: "",
+        name: partName,
+        hsnSac: g.hsnSac,
+        quantity: "",
+        unitPrice: "",
+        discount: "",
+        taxable: num(partTaxable),
+        rate: g.rate === null ? "" : pct(g.rate),
+        tax: num(partTax),
+        total: num(roundTwo(partTaxable + partTax))
+      };
+      let px = left;
+      cols.forEach((c) => {
+        doc.fillColor(C.muted).font("Helvetica").fontSize(7.5)
+          .text(partValues[c.key], px + pad + (c.key === "name" ? 6 : 0), y + 3, { width: c.w - pad * 2 - (c.key === "name" ? 6 : 0), align: c.align });
+        px += c.w;
+      });
+      y += ph;
+    });
     doc.moveTo(left, y).lineTo(right, y).strokeColor(C.line).lineWidth(0.5).stroke();
   }
 
@@ -318,7 +358,7 @@ function draw(doc, inv) {
       : `Amounts in ${cur}. Prices include GST; the taxable value is the price less GST.${inv.lines.some((l) => l.parts) ? " A combo is taxed by its components, its price shared in proportion to their value." : ""}`, left, y + 4, { width });
   if (deliveryParts.length) {
     doc.fillColor(C.muted).font("Helvetica").fontSize(7)
-      .text("Delivery charges are part of the taxable value and are taxed at the GST rate of the goods delivered.", left, doc.y + 1, { width });
+      .text("Delivery charges are part of the taxable value: the fee is shared over the goods delivered in proportion to their price, and each share is taxed at that item's GST rate.", left, doc.y + 1, { width });
   }
   y = doc.y + 12;
 
@@ -391,9 +431,16 @@ function draw(doc, inv) {
   };
   if (inv.delivery?.taxed) {
     // Base price + delivery + GST = total
-    totalRow("Items (taxable value)", money(t.taxable, cur));
+    totalRow("Items (before GST)", money(t.taxable, cur));
     if (t.deliveryGross > 0 || !cn) {
-      totalRow("Delivery (taxable value)", t.deliveryGross > 0 ? money(t.deliveryCharge, cur) : "Free");
+      totalRow("Delivery (before GST)", t.deliveryGross > 0 ? money(t.deliveryCharge, cur) : "Free");
+      if (t.deliveryGross > 0 && roundTwo(t.deliveryGross - t.deliveryCharge) > 0) {
+        // What was paid for delivery: its GST is in the CGST/SGST/IGST lines below, not added again
+        const note = `(paid ${money(t.deliveryGross, cur)} incl. GST ${money(roundTwo(t.deliveryGross - t.deliveryCharge), cur)})`;
+        doc.fillColor(C.muted).font("Helvetica").fontSize(7.5);
+        doc.text(note, bx + 8, by - 2, { width: bw - 8 });
+        by += doc.heightOfString(note, { width: bw - 8 }) + 2;
+      }
     }
     totalRow("Total taxable value", money(t.totalTaxable, cur));
     gstRows();
