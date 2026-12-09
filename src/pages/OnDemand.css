@@ -1308,3 +1308,8 @@ body.od-modal-open {
   margin: 2px 0 6px;
   -webkit-line-clamp: 1;
 }
+
+/* Checkout uses the store's checkout styles; only the step bar needs room */
+.od-checkout .od-steps-bar {
+  margin-bottom: 12px;
+}
