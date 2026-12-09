@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
-import { BookOpen, Headphones, HardDrive, Minus, Package, Plus, Printer, ShieldCheck, Truck, Usb, X } from "lucide-react";
+import { BookOpen, Headphones, HardDrive, Minus, Package, Plus, Printer, Usb, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import {
   BINDING_LABELS,
@@ -16,6 +16,7 @@ import {
   storageGb
 } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
+import "./Product.css";
 import "./OnDemand.css";
 
 const DEVICE_ICONS = { "audio-device": Headphones, pendrive: Usb, ebook: BookOpen };
@@ -111,10 +112,19 @@ function OnDemandProduct() {
     setOpen(true);
   };
 
+  // The slim buy bar shows while the buy box is off screen, as on the store's product page
+  const [buyBoxEl, setBuyBoxEl] = useState(null);
+  const [showBuyBar, setShowBuyBar] = useState(false);
   useEffect(() => {
-    document.body.classList.add("od-mobile-bar-on");
-    return () => document.body.classList.remove("od-mobile-bar-on");
-  }, []);
+    if (!buyBoxEl || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver(([entry]) => setShowBuyBar(!entry.isIntersecting), { threshold: 0, rootMargin: "-110px 0px 0px 0px" });
+    observer.observe(buyBoxEl);
+    return () => observer.disconnect();
+  }, [buyBoxEl]);
+  useEffect(() => {
+    document.body.classList.toggle("product-buybar-open", showBuyBar);
+    return () => document.body.classList.remove("product-buybar-open");
+  }, [showBuyBar]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -188,54 +198,124 @@ function OnDemandProduct() {
     </div>
   );
 
+  const openMode = (next) => {
+    setMode(next);
+    openPurchase();
+  };
+  const devicePrice = cheapestDevice > 0 ? ` · device from ${formatRupees(cheapestDevice)}` : "";
+
   return (
-    <div className="od-page has-mobile-bar">
-      <OnDemandSteps current={1} />
-      <div className="od-product">
-        <div className="od-product-media">
-          <img src={product.image || NO_IMAGE} alt={product.name} />
+    <>
+      <div className="product-container od-product-page">
+        <div className="product-left">
+          <div className="image-gallery single-media">
+            <div className="main-image-container">
+              {product.image ? (
+                <div className="product-main-ambient-bg" style={{ backgroundImage: `url("${String(product.image).replace(/"/g, "%22")}")` }} aria-hidden="true" />
+              ) : null}
+              <img src={product.image || NO_IMAGE} alt={product.name} className="product-main-image" width="800" height="800" loading="eager" decoding="async" />
+            </div>
+          </div>
         </div>
 
-        <div className="od-product-info">
-          <p className="od-eyebrow">{product.category || "OnDemand course"}</p>
-          <h1 className="od-product-title">{product.name}</h1>
-          <p className="od-product-price">{formatRupees(product.price)} <span>course price, incl. GST</span></p>
-          {cheapestDevice > 0 ? <p className="od-product-sub">Device from {formatRupees(cheapestDevice)}, chosen in the next step</p> : null}
-          {product.description ? <p className="od-product-desc">{product.description}</p> : null}
+        <div className="product-center">
+          <h1 className="product-title product-detail-title">{product.name}</h1>
+          <p className="product-category-line">
+            Category: <Link to="/ondemand">{product.category || "OnDemand course"}</Link>
+          </p>
+          <OnDemandSteps current={1} />
+          <hr />
+          <div className="price-block">
+            <p className="price">{formatRupees(product.price)}</p>
+            <p className="tax-note">Inclusive of all taxes. Course price{devicePrice}; delivery is added at checkout.</p>
+          </div>
+          <p className="stock">
+            {canBuy ? <span className="in-stock">Available on {devices.map((d) => d.label).join(", ") || "printed book"}</span> : <span className="out-stock">Not available right now</span>}
+          </p>
+        </div>
 
-          <ul className="od-product-points">
-            <li><Package size={16} aria-hidden="true" />Loaded on {devices.length ? devices.map((d) => d.label).join(", ") : "a device"}</li>
-            <li><HardDrive size={16} aria-hidden="true" />Uses about {devices[0] ? courseSize(product, devices[0]) : 1} GB of storage</li>
-            {printEnabled ? <li><Printer size={16} aria-hidden="true" />Printed book available (softbound or hardbound)</li> : null}
-            <li><Truck size={16} aria-hidden="true" />Delivered within India</li>
+        <div className="product-right">
+          <div className="buy-box" ref={setBuyBoxEl}>
+            <p className="buy-price">{formatRupees(product.price)}</p>
+            <p className="buy-box-note">Choose the device, type and storage next, then add more courses that fit.</p>
+            {devices.length ? (
+              <button type="button" className="add-cart-btn" onClick={() => openMode("device")}>
+                Buy on a device
+              </button>
+            ) : null}
+            {printEnabled ? (
+              <button type="button" className="buy-now-btn" onClick={() => openMode(PRINTABLE_ONLY)}>
+                Printed book only
+              </button>
+            ) : null}
+            {!canBuy ? <button type="button" className="add-cart-btn" disabled>Not available</button> : null}
+          </div>
+          {product.description ? <div className="description product-right-description">{product.description}</div> : null}
+        </div>
+      </div>
+
+      <div className="product-details-section" id="product-details">
+        <div className="product-details-head">
+          <h3>Product Details</h3>
+          <p>Key information about this course before you place your order.</p>
+        </div>
+
+        <div className="product-details-description">
+          <h4>About this course</h4>
+          <ul className="product-about-list">
+            <li>Loaded on: {devices.length ? devices.map((d) => d.label).join(", ") : "not offered on a device"}</li>
+            {devices[0] ? <li>Uses about {courseSize(product, devices[0])} GB of the device's storage</li> : null}
+            {printEnabled ? <li>Printed book available: softbound {formatRupees(settings?.printable?.softbind)}, hardbound {formatRupees(settings?.printable?.hardbind)}</li> : null}
+            <li>We prepare the device with your courses and deliver it within India</li>
           </ul>
         </div>
 
-        <aside className="od-buy-box" aria-label="Buy">
-          <p className="od-label">How it works</p>
-          <ol className="od-how">
-            <li>Choose the device, type and storage</li>
-            <li>Add more courses that fit</li>
-            <li>Review and pay</li>
-          </ol>
-          <p className="od-buy-price">{formatRupees(product.price)}</p>
-          <p className="od-summary-hint">Device and delivery are added in the next steps.</p>
-          <button type="button" className="od-btn od-btn-primary" onClick={openPurchase} disabled={!canBuy}>
-            {canBuy ? "Continue to purchase" : "Not available right now"}
-          </button>
-          <p className="od-secure"><ShieldCheck size={14} aria-hidden="true" /> Secure payment by Razorpay</p>
-        </aside>
+        <div className="product-details-description">
+          <h4>How OnDemand works</h4>
+          <ul className="product-about-list">
+            <li>Choose the device, its type and storage size</li>
+            <li>Add more courses that fit on it</li>
+            <li>Review your bundle and pay; we prepare and ship the device</li>
+          </ul>
+        </div>
+
+        <div className="product-details-description product-seller-info">
+          <h4>Seller &amp; policies</h4>
+          <dl className="product-seller-list">
+            <dt>Price</dt>
+            <dd>Prices include all taxes (GST). Delivery is charged by weight and shown before you pay.</dd>
+            <dt>Delivery</dt>
+            <dd>Within India. We email you when your order is on its way.</dd>
+            <dt>Returns &amp; refunds</dt>
+            <dd><Link to="/shipping-refund-policy">Read the shipping, cancellation, returns and refund policy</Link></dd>
+            <dt>Customer care</dt>
+            <dd><Link to="/contact">Contact us</Link> · <Link to="/faq">Frequently asked questions</Link></dd>
+          </dl>
+        </div>
       </div>
 
-      <div className="od-mobile-bar">
-        <p className="od-mobile-bar-total">
-          <span>Course price · incl. GST</span>
-          <strong>{formatRupees(product.price)}</strong>
-        </p>
-        <button type="button" className="od-btn od-btn-primary" onClick={openPurchase} disabled={!canBuy}>
-          {canBuy ? "Continue" : "Not available"}
-        </button>
-      </div>
+      {/* Slim buy bar, like the store's product page */}
+      {canBuy ? (
+        <div className={`product-buybar${showBuyBar ? " is-visible" : ""}`} aria-hidden={!showBuyBar} role="region" aria-label="Quick buy">
+          <div className="product-buybar-inner">
+            {product.image ? <img src={product.image} alt="" className="product-buybar-img" /> : null}
+            <div className="product-buybar-info">
+              <strong className="product-buybar-name">{product.name}</strong>
+              <span className="product-buybar-meta">
+                <span className="product-buybar-price">{formatRupees(product.price)}</span>
+              </span>
+            </div>
+            <div className="product-buybar-actions">
+              {devices.length ? (
+                <button type="button" className="add-cart-btn" tabIndex={showBuyBar ? 0 : -1} onClick={() => openMode("device")}>Buy on a device</button>
+              ) : null}
+              {printEnabled ? (
+                <button type="button" className="buy-now-btn" tabIndex={showBuyBar ? 0 : -1} onClick={() => openMode(PRINTABLE_ONLY)}>Printed book</button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {open ? (
         <div className="od-modal-backdrop" role="presentation" onClick={() => setOpen(false)}>
@@ -346,7 +426,7 @@ function OnDemandProduct() {
           </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
