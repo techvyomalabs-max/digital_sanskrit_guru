@@ -342,6 +342,10 @@
 .od-print select,
 .od-form-field input,
 .od-form-field select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 8px 10px;
   border: 1px solid var(--site-border, #e2e8f0);
   border-radius: 8px;
@@ -627,8 +631,9 @@
 }
 
 @media (max-width: 900px) {
+  /* minmax(0, ...) so a long saved address in a select can't push the page wider */
   .od-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .od-summary {
@@ -639,6 +644,25 @@
 @media (max-width: 560px) {
   .od-page {
     padding: 16px 12px 96px;
+  }
+
+  /* All three devices on one row */
+  .od-device-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .od-device {
+    padding: 12px 6px;
+    font-size: 13px;
+  }
+
+  /* 16px stops phones zooming into the field */
+  .od-form-field input,
+  .od-form-field select,
+  .od-search input,
+  .od-print select {
+    font-size: 16px;
   }
 
   .od-card,
@@ -660,5 +684,74 @@
 
   .od-track {
     font-size: 10.5px;
+  }
+}
+
+/* Phones and small tablets: total and Continue stay in view while picking courses */
+.od-mobile-bar {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .od-mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 999;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--site-surface, #ffffff);
+    border-top: 1px solid var(--site-border, #e2e8f0);
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.08);
+  }
+
+  .od-mobile-bar-total {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--site-muted, #64748b);
+  }
+
+  .od-mobile-bar-total strong {
+    font-size: 18px;
+    color: var(--site-text, #0f172a);
+  }
+
+  .od-mobile-bar .od-btn-primary {
+    width: auto;
+    flex: 1;
+    max-width: 240px;
+    margin-left: auto;
+  }
+
+  .od-page.has-mobile-bar {
+    padding-bottom: 120px;
+  }
+
+  /* Lift the floating chat and WhatsApp buttons above the bar */
+  body.od-mobile-bar-on .whatsapp-float-container,
+  body.od-mobile-bar-on .chat-launcher-wrap {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Above the store's bottom navigation bar */
+  .od-mobile-bar {
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 10px;
+  }
+
+  .od-page.has-mobile-bar {
+    padding-bottom: 170px;
+  }
+
+  body.od-mobile-bar-on .whatsapp-float-container,
+  body.od-mobile-bar-on .chat-launcher-wrap {
+    bottom: calc(142px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }

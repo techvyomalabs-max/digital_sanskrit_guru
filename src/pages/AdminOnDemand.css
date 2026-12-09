@@ -54,9 +54,10 @@
   cursor: pointer;
 }
 
+/* Same orange as the store's admin buttons (Export CSV, Save) */
 .aod-btn-primary {
   border-color: transparent;
-  background: #2563eb;
+  background: linear-gradient(135deg, var(--admin-primary, #d97706), var(--admin-primary-2, #b45309));
   color: #ffffff;
 }
 
@@ -89,9 +90,9 @@
 }
 
 .aod-tab.is-active {
-  border-color: #2563eb;
-  background: #2563eb;
-  color: #ffffff;
+  border-color: var(--admin-primary, #d97706);
+  background: color-mix(in srgb, var(--admin-primary, #d97706) 12%, var(--admin-surface, #ffffff));
+  color: var(--admin-primary, #d97706);
 }
 
 .aod-panel {
@@ -114,7 +115,10 @@
   border-radius: 12px;
 }
 
+/* The store's global table rule makes tables display:block; this one should fill
+   its panel, and .aod-table-wrap scrolls it on small screens */
 .aod-table {
+  display: table;
   width: 100%;
   border-collapse: collapse;
   font-size: 14px;
@@ -335,5 +339,12 @@
 @media (max-width: 960px) {
   .aod-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Phones: keep columns readable and let the table scroll sideways */
+@media (max-width: 760px) {
+  .aod-table {
+    min-width: 680px;
   }
 }

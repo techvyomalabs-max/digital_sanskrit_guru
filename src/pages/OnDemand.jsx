@@ -28,6 +28,12 @@ function OnDemand() {
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
 
+  // Lets the page lift the floating chat/WhatsApp buttons above the phone total bar
+  useEffect(() => {
+    document.body.classList.add("od-mobile-bar-on");
+    return () => document.body.classList.remove("od-mobile-bar-on");
+  }, []);
+
   useEffect(() => {
     let active = true;
     axios
@@ -144,7 +150,7 @@ function OnDemand() {
   }
 
   return (
-    <div className="od-page">
+    <div className="od-page has-mobile-bar">
       <header className="od-hero">
         <p className="od-eyebrow">OnDemand</p>
         <h1 className="od-title">Build your own device bundle</h1>
@@ -267,6 +273,16 @@ function OnDemand() {
             Continue to checkout
           </button>
         </aside>
+      </div>
+
+      <div className="od-mobile-bar">
+        <p className="od-mobile-bar-total">
+          <span>{chosen.length} course{chosen.length === 1 ? "" : "s"} · incl. GST</span>
+          <strong>{formatRupees(total)}</strong>
+        </p>
+        <button type="button" className="od-btn od-btn-primary" onClick={continueToCheckout} disabled={!chosen.length}>
+          Continue
+        </button>
       </div>
     </div>
   );
