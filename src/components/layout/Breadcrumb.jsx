@@ -175,7 +175,7 @@ export default function Breadcrumb() {
       }
 
       if (subSegment === "ondemand") {
-        const labels = { orders: "OnDemand Orders", products: "OnDemand Courses", settings: "OnDemand Settings" };
+        const labels = { orders: "OnDemand Orders", products: "OnDemand Products", settings: "OnDemand Settings" };
         const section = labels[segments[2]] ? segments[2] : "orders";
         items.push({ label: labels[section], path: `/admin/ondemand/${section}` });
         if (section === "orders" && segments[3]) {
@@ -267,13 +267,13 @@ export default function Breadcrumb() {
         items.push({ label: "My OnDemand orders", path: location.pathname });
       }
       if (primarySegment === "ondemand" && segments[1] === "courses") {
-        items.push({ label: "Choose courses", path: location.pathname });
+        items.push({ label: "Choose products", path: location.pathname });
       }
       if (primarySegment === "ondemand" && segments[1] === "review") {
         items.push({ label: "Review bundle", path: location.pathname });
       }
       if (primarySegment === "ondemand" && segments[1] && !["checkout", "orders", "courses", "review"].includes(segments[1])) {
-        items.push({ label: "Course", path: location.pathname });
+        items.push({ label: "Product", path: location.pathname });
       }
 
       if (primarySegment === "my-library" && segments[1] === "pack") {

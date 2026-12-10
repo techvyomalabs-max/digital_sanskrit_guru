@@ -204,8 +204,8 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
   const byId = new Map(products.map((p) => [String(p._id), p]));
 
   const requested = (Array.isArray(selection.courses) ? selection.courses : []).slice(0, MAX_COURSES + 1);
-  if (!requested.length) throw new OnDemandError(400, "Please choose at least one course.");
-  if (requested.length > MAX_COURSES) throw new OnDemandError(400, `You can choose up to ${MAX_COURSES} courses.`);
+  if (!requested.length) throw new OnDemandError(400, "Please choose at least one product.");
+  if (requested.length > MAX_COURSES) throw new OnDemandError(400, `You can choose up to ${MAX_COURSES} products.`);
 
   const seen = new Set();
   const courses = [];
@@ -215,7 +215,7 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
     seen.add(id);
     const product = byId.get(id);
     if (!product || product.active === false || product.isDeleted) {
-      throw new OnDemandError(400, "One of the chosen courses is no longer available. Please review your selection.");
+      throw new OnDemandError(400, "One of the chosen products is no longer available. Please review your selection.");
     }
     if (!courseFitsDevice(product, device.key)) {
       throw new OnDemandError(400, `"${product.name}" can't be loaded on a ${device.label}.`);
@@ -226,11 +226,11 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
     }
     courses.push({ product, binding });
   }
-  if (!courses.length) throw new OnDemandError(400, "Please choose at least one course.");
+  if (!courses.length) throw new OnDemandError(400, "Please choose at least one product.");
 
   const usedGb = roundMoney(courses.reduce((sum, c) => sum + courseSizeGb(c.product, device), 0));
   if (usedGb > storage.gb) {
-    throw new OnDemandError(400, `These courses need ${usedGb} GB, but the ${storage.label} ${type.label} holds ${storage.gb} GB. Choose a bigger size or fewer courses.`);
+    throw new OnDemandError(400, `These products need ${usedGb} GB, but the ${storage.label} ${type.label} holds ${storage.gb} GB. Choose a bigger size or fewer products.`);
   }
 
   const { country, isLocal } = deliveryPlace(storeSettings, shipping);

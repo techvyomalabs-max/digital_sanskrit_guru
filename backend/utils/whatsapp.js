@@ -136,11 +136,11 @@ async function sendTemplate(ws, { to, name, bodyParams = [], document = null }) 
  * Send a template with the order's invoice attached. If the invoice can't be built or
  * uploaded, or the template has no document header, the message is sent without it.
  */
-async function sendTemplateWithInvoice(ws, order, user, { to, name, bodyParams }) {
+async function sendTemplateWithInvoice(ws, order, user, { to, name, bodyParams, buildPdf = buildInvoicePdf }) {
   let document = null;
   if (order?.invoiceNumber) {
     try {
-      const { buffer, filename } = await buildInvoicePdf(order, user);
+      const { buffer, filename } = await buildPdf(order, user);
       const id = await uploadPdf(ws, buffer, filename);
       if (id) document = { id, filename };
     } catch (err) {
@@ -237,6 +237,42 @@ function sendWhatsAppOrderStatus(order, user, status) {
 }
 
 /**
+ * OnDemand orders use the same approved templates and the same on/off switch as store
+ * orders. Their code is "OD-XXXXXXXX" and the shipped message carries the OnDemand invoice.
+ */
+function sendWhatsAppOnDemandUpdate(order, user, status) {
+  const code = `OD-${orderCode(order)}`;
+  const name = customerName(order, user);
+  const label = (what) => `OnDemand ${what}`;
+  if (status === "Placed") {
+    return dispatch(label("order confirmation"), order, user, (ws, to) =>
+      sendTemplate(ws, { to, name: TEMPLATES.orderConfirmation, bodyParams: [name, code, formatAmount(order)] })
+    );
+  }
+  if (status === "Shipped") {
+    const { onDemandInvoicePdf } = require("./onDemandOrders");
+    const buildPdf = async (o, u) => ({
+      buffer: await onDemandInvoicePdf(o, u),
+      filename: `${String(o.invoiceNumber).replace(/[^A-Za-z0-9-]+/g, "-")}.pdf`
+    });
+    return dispatch(label("shipped update"), order, user, (ws, to) =>
+      sendTemplateWithInvoice(ws, order, user, {
+        to,
+        name: TEMPLATES.orderShipped,
+        bodyParams: [name, code, order?.courier || "our courier partner", order?.trackingNumber || "will be shared soon"],
+        buildPdf
+      })
+    );
+  }
+  if (status === "Delivered" || status === "Cancelled") {
+    return dispatch(label(`${status.toLowerCase()} update`), order, user, (ws, to) =>
+      sendTemplate(ws, { to, name: status === "Delivered" ? TEMPLATES.orderDelivered : TEMPLATES.orderCancelled, bodyParams: [name, code] })
+    );
+  }
+  return Promise.resolve({ skipped: true, reason: `No WhatsApp template for status ${status}` });
+}
+
+/**
  * Send WhatsApp OTP Verification Code via Meta Cloud API
  * @param {string} phone - Recipient phone number
  * @param {string} otp - 6-digit OTP code
@@ -298,6 +334,7 @@ module.exports = {
   sendWhatsAppOrderConfirmation,
   sendWhatsAppOrderStatus,
   sendWhatsAppDigitalAccess,
+  sendWhatsAppOnDemandUpdate,
   sendWhatsAppOtp,
   formatWhatsAppNumber,
   TEMPLATES

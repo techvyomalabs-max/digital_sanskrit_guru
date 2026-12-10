@@ -4,6 +4,8 @@ const OnDemandProduct = require("../models/OnDemandProduct");
 const OnDemandSettings = require("../models/OnDemandSettings");
 const OnDemandOrder = require("../models/OnDemandOrder");
 const OnDemandSavedBundle = require("../models/OnDemandSavedBundle");
+const OnDemandWishlist = require("../models/OnDemandWishlist");
+const { notifyOnDemandOrder } = require("../utils/onDemandMessages");
 const StoreSettings = require("../models/StoreSettings");
 const User = require("../models/User");
 const protect = require("../middleware/authMiddleware");
@@ -243,6 +245,55 @@ router.post("/checkout/confirm", protect, paymentRateLimiter, async (req, res) =
   }
 });
 
+const MAX_WISHLIST = 100;
+
+// The customer's OnDemand wishlist, with the products still on offer
+async function wishlistProducts(userId) {
+  const doc = await OnDemandWishlist.findOne({ user: userId }).lean();
+  const ids = (doc?.products || []).map(String);
+  if (!ids.length) return [];
+  const found = await OnDemandProduct.find({ _id: { $in: ids }, active: true, isDeleted: { $ne: true } }).select(PUBLIC_PRODUCT_FIELDS).lean();
+  const byId = new Map(found.map((p) => [String(p._id), p]));
+  return ids.map((id) => byId.get(id)).filter(Boolean);
+}
+
+// GET /api/ondemand/wishlist
+router.get("/wishlist", protect, async (req, res) => {
+  try {
+    return res.json({ products: await wishlistProducts(req.user) });
+  } catch (error) {
+    return sendError(res, error, "Could not load your wishlist.");
+  }
+});
+
+// POST /api/ondemand/wishlist/:id - add a product
+router.post("/wishlist/:id", protect, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
+    const exists = await OnDemandProduct.exists({ _id: req.params.id, active: true, isDeleted: { $ne: true } });
+    if (!exists) return res.status(404).json({ message: "Product not found." });
+    const doc = await OnDemandWishlist.findOne({ user: req.user }).lean();
+    if ((doc?.products || []).length >= MAX_WISHLIST && !(doc.products || []).some((p) => String(p) === req.params.id)) {
+      return res.status(400).json({ message: `Your OnDemand wishlist can hold up to ${MAX_WISHLIST} products.` });
+    }
+    await OnDemandWishlist.updateOne({ user: req.user }, { $addToSet: { products: req.params.id } }, { upsert: true });
+    return res.json({ products: await wishlistProducts(req.user) });
+  } catch (error) {
+    return sendError(res, error, "Could not add it to your wishlist.");
+  }
+});
+
+// DELETE /api/ondemand/wishlist/:id - remove a product
+router.delete("/wishlist/:id", protect, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
+    await OnDemandWishlist.updateOne({ user: req.user }, { $pull: { products: req.params.id } });
+    return res.json({ products: await wishlistProducts(req.user) });
+  } catch (error) {
+    return sendError(res, error, "Could not remove it from your wishlist.");
+  }
+});
+
 const MAX_SAVED_BUNDLES = 10;
 
 // A saved bundle with its price now (or why it can't be bought any more)
@@ -376,7 +427,7 @@ function cleanProduct(body = {}) {
   const price = Number(body.price);
   const errors = [];
   const name = clip(body.name, 200);
-  if (!name) errors.push("Enter the course name.");
+  if (!name) errors.push("Enter the product name.");
   if (!Number.isFinite(price) || price < 0) errors.push("Enter a price of 0 or more.");
   const image = clip(body.image, 600);
   if (image && !isImageLink(image)) errors.push("The image must be an https:// link.");
@@ -420,7 +471,7 @@ router.get("/admin/products", adminOnly, async (req, res) => {
     const products = await OnDemandProduct.find({ isDeleted: { $ne: true } }).sort({ sortOrder: 1, name: 1 }).limit(1000).lean();
     return res.json({ products });
   } catch (error) {
-    return sendError(res, error, "Could not load the OnDemand courses.");
+    return sendError(res, error, "Could not load the OnDemand products.");
   }
 });
 
@@ -429,36 +480,36 @@ router.post("/admin/products", adminOnly, async (req, res) => {
     const { errors, value } = cleanProduct(req.body);
     if (errors.length) return res.status(400).json({ message: errors[0], errors });
     const product = await OnDemandProduct.create(value);
-    await logAdminAction({ req, action: "ondemand.product.create", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand course added" });
+    await logAdminAction({ req, action: "ondemand.product.create", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product added" });
     return res.status(201).json({ product });
   } catch (error) {
-    return sendError(res, error, "Could not add the course.");
+    return sendError(res, error, "Could not add the product.");
   }
 });
 
 router.put("/admin/products/:id", adminOnly, async (req, res) => {
   try {
-    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid course." });
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
     const { errors, value } = cleanProduct(req.body);
     if (errors.length) return res.status(400).json({ message: errors[0], errors });
     const product = await OnDemandProduct.findOneAndUpdate({ _id: req.params.id, isDeleted: { $ne: true } }, { $set: value }, { returnDocument: "after" }).lean();
-    if (!product) return res.status(404).json({ message: "Course not found." });
-    await logAdminAction({ req, action: "ondemand.product.update", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand course updated" });
+    if (!product) return res.status(404).json({ message: "Product not found." });
+    await logAdminAction({ req, action: "ondemand.product.update", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product updated" });
     return res.json({ product });
   } catch (error) {
-    return sendError(res, error, "Could not save the course.");
+    return sendError(res, error, "Could not save the product.");
   }
 });
 
 router.delete("/admin/products/:id", adminOnly, async (req, res) => {
   try {
-    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid course." });
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
     const product = await OnDemandProduct.findOneAndUpdate({ _id: req.params.id, isDeleted: { $ne: true } }, { $set: { isDeleted: true, deletedAt: new Date(), active: false } }, { returnDocument: "after" }).lean();
-    if (!product) return res.status(404).json({ message: "Course not found." });
-    await logAdminAction({ req, action: "ondemand.product.delete", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand course removed" });
+    if (!product) return res.status(404).json({ message: "Product not found." });
+    await logAdminAction({ req, action: "ondemand.product.delete", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product removed" });
     return res.json({ ok: true });
   } catch (error) {
-    return sendError(res, error, "Could not remove the course.");
+    return sendError(res, error, "Could not remove the product.");
   }
 });
 
@@ -542,6 +593,7 @@ router.patch("/admin/orders/:id", adminOnly, async (req, res) => {
 
     const body = req.body || {};
     const changes = [];
+    let newStatus = "";
     if (body.status !== undefined && body.status !== order.status) {
       const status = text(body.status);
       if (!STATUSES.includes(status) || status === "Awaiting payment") return res.status(400).json({ message: "Choose a valid status." });
@@ -559,6 +611,7 @@ router.patch("/admin/orders/:id", adminOnly, async (req, res) => {
       if (status === "Cancelled") order.cancelledAt = now;
       order.statusHistory.push({ status, at: now, by: "admin", note: clip(body.statusNote, 200) });
       changes.push(`status ${status}`);
+      newStatus = status;
     }
     for (const [field, max] of [["courier", 80], ["trackingNumber", 80], ["trackingUrl", 500], ["adminNote", 1000]]) {
       if (body[field] !== undefined && clip(body[field], max) !== order[field]) {
@@ -582,6 +635,11 @@ router.patch("/admin/orders/:id", adminOnly, async (req, res) => {
     await order.save();
     await logAdminAction({ req, action: "ondemand.order.update", entityType: "ondemand_order", entityId: String(order._id), entityLabel: `OD-${String(order._id).slice(-8).toUpperCase()}`, summary: `OnDemand order: ${changes.join(", ")}` });
     const fresh = await OnDemandOrder.findById(order._id).populate("user", "name email phone").lean();
+    // Tell the customer: shipped (with the invoice), delivered or cancelled
+    // (not for an order that was never paid, or a move back to "Placed")
+    if (["Shipped", "Delivered", "Cancelled"].includes(newStatus) && ["Paid", "Refunded"].includes(fresh.paymentStatus)) {
+      await notifyOnDemandOrder(fresh, newStatus);
+    }
     return res.json({ order: fresh });
   } catch (error) {
     return sendError(res, error, "Could not update the order.");

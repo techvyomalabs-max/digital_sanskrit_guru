@@ -21,7 +21,7 @@ import "./OnDemand.css";
 
 // Step 2: the device is already chosen on the course page; add the other courses that fit.
 function OnDemandCourses() {
-  useDocumentMetadata("Choose courses | OnDemand | Digital Sanskrit Guru");
+  useDocumentMetadata("Choose products | OnDemand | Digital Sanskrit Guru");
   const navigate = useNavigate();
   const [saved] = useState(readSelection);
   const [catalog, setCatalog] = useState(null);
@@ -61,7 +61,7 @@ function OnDemandCourses() {
   const chosenCount = est.courses.length;
 
   if (!saved || saved.mode === PRINTABLE_ONLY) return <Navigate to="/ondemand" replace />;
-  if (failed) return <div className="od-page"><p className="od-empty" role="alert">We couldn't load the courses. Please try again.</p></div>;
+  if (failed) return <div className="od-page"><p className="od-empty" role="alert">We couldn't load the products. Please try again.</p></div>;
   if (!catalog) return <div className="od-page"><p className="od-empty">Loading…</p></div>;
   if (!device || !type || !size) return <Navigate to="/ondemand" replace />;
 
@@ -76,7 +76,7 @@ function OnDemandCourses() {
       return;
     }
     if (usedGb + courseSize(p, device) > capacity) {
-      setNote(`That won't fit on ${size.label}. Remove a course, or go back and choose a bigger size.`);
+      setNote(`That won't fit on ${size.label}. Remove a product, or go back and choose a bigger size.`);
       return;
     }
     setPicked((prev) => ({ ...prev, [p._id]: "" }));
@@ -84,7 +84,7 @@ function OnDemandCourses() {
 
   const review = () => {
     if (!chosenCount) {
-      setNote("Choose at least one course.");
+      setNote("Choose at least one product.");
       return;
     }
     saveSelection(selection);
@@ -98,7 +98,7 @@ function OnDemandCourses() {
       <OnDemandSteps current={2} />
       <header className="od-flow-head">
         <div>
-          <h1 className="od-title">Choose courses for your device</h1>
+          <h1 className="od-title">Choose products for your device</h1>
           <p className="od-intro">
             {device.label} · {type.label} · <strong>{size.label}</strong>
           </p>
@@ -108,24 +108,24 @@ function OnDemandCourses() {
 
       <div className="od-layout">
         <div className="od-steps">
-          <section className="od-card" aria-label="Courses">
+          <section className="od-card" aria-label="Products">
             <div className="od-capacity" aria-live="polite">
               <div className="od-capacity-head">
                 <span>{usedGb} GB of {capacity} GB used</span>
-                <strong>{chosenCount} course{chosenCount === 1 ? "" : "s"}</strong>
+                <strong>{chosenCount} product{chosenCount === 1 ? "" : "s"}</strong>
               </div>
               <div className="od-capacity-track"><div className={`od-capacity-fill${usedPercent >= 100 ? " is-full" : ""}`} style={{ width: `${usedPercent}%` }} /></div>
             </div>
 
             <label className="od-search">
               <Search size={16} aria-hidden="true" />
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search courses" aria-label="Search courses" />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search products" aria-label="Search products" />
             </label>
 
             {note ? <p className="od-note" role="alert">{note}</p> : null}
 
             {visible.length === 0 ? (
-              <p className="od-empty">{fitting.length ? "No courses match your search." : "No courses are available for this device yet."}</p>
+              <p className="od-empty">{fitting.length ? "No products match your search." : "No products are available for this device yet."}</p>
             ) : (
               <ul className="od-course-list">
                 {visible.map((p) => {
@@ -166,7 +166,7 @@ function OnDemandCourses() {
           <h2>Your bundle</h2>
           <dl>
             <div><dt>{type.label} {size.label}</dt><dd>{est.devicePrice > 0 ? formatRupees(est.devicePrice) : "Included"}</dd></div>
-            <div><dt>{chosenCount} course{chosenCount === 1 ? "" : "s"}</dt><dd>{formatRupees(est.coursesTotal)}</dd></div>
+            <div><dt>{chosenCount} product{chosenCount === 1 ? "" : "s"}</dt><dd>{formatRupees(est.coursesTotal)}</dd></div>
             {est.printTotal > 0 ? <div><dt>Printed books</dt><dd>{formatRupees(est.printTotal)}</dd></div> : null}
           </dl>
           <p className="od-summary-total"><span>Total (incl. GST)</span><strong>{formatRupees(total)}</strong></p>
@@ -177,7 +177,7 @@ function OnDemandCourses() {
 
       <div className="od-mobile-bar">
         <p className="od-mobile-bar-total">
-          <span>{chosenCount} course{chosenCount === 1 ? "" : "s"} · incl. GST</span>
+          <span>{chosenCount} product{chosenCount === 1 ? "" : "s"} · incl. GST</span>
           <strong>{formatRupees(total)}</strong>
         </p>
         <button type="button" className="od-btn od-btn-primary" onClick={review} disabled={!chosenCount}>Review</button>

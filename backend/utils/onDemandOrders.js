@@ -37,7 +37,10 @@ async function recordOnDemandPayment(order, payment, { by = "checkout" } = {}) {
     },
     { returnDocument: "after" }
   );
-  return Boolean(updated);
+  if (!updated) return false;
+  // Order confirmed: email and WhatsApp, once (only the call that recorded the payment)
+  await require("./onDemandMessages").notifyOnDemandOrder(updated, "Placed");
+  return true;
 }
 
 /**

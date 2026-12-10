@@ -47,6 +47,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
 import { useWishlist } from "../../hooks/useWishlist";
 import { Usb } from "lucide-react";
+import { useOnDemandWishlist } from "../../utils/onDemandWishlist";
 import { useDeliveryLocation } from "../../hooks/useDeliveryLocation";
 import { useToast } from "../../hooks/useToast";
 import { CategoryIcon, getCategoryIcon } from "../../utils/categoryIcons";
@@ -114,6 +115,9 @@ function Navbar({ bannerActive = false }) {
   const { user, logout } = useAuth();
   const { cartItems } = useCart();
   const { wishlist } = useWishlist();
+  const onDemandWishlist = useOnDemandWishlist();
+  // Store items plus OnDemand products, as on the Wishlist page
+  const wishlistCount = wishlist.length + onDemandWishlist.products.length;
   const {
     selectedAddress,
     addresses,
@@ -1562,8 +1566,8 @@ function Navbar({ bannerActive = false }) {
             <span className="mobile-bottom-icon">
               {renderIcon("wishlist", storeIcons.wishlist)}
             </span>
-            {wishlist.length > 0 ? (
-              <span className="mobile-bottom-badge">{wishlist.length}</span>
+            {wishlistCount > 0 ? (
+              <span className="mobile-bottom-badge">{wishlistCount}</span>
             ) : null}
           </div>
           <span className="mobile-bottom-label">Wishlist</span>
@@ -1639,7 +1643,7 @@ function Navbar({ bannerActive = false }) {
           <NavLink className={linkClassName} to="/wishlist" onClick={handleNavClick}>
             <Heart size={18} className="navbar-link-icon" />
             <span>Wishlist</span>
-            <span className="navbar-inline-count">{wishlist.length}</span>
+            <span className="navbar-inline-count">{wishlistCount}</span>
           </NavLink>
           {user && (
             <>

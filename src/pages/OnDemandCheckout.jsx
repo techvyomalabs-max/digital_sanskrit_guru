@@ -214,8 +214,8 @@ function OnDemandCheckout() {
       <div className="od-page od-narrow">
         <div className="od-card">
           <h1 className="od-title">Your bundle is empty</h1>
-          <p>Choose a course and a device first.</p>
-          <button type="button" className="od-btn od-btn-primary" onClick={() => navigate("/ondemand")}>Browse OnDemand courses</button>
+          <p>Choose a product and a device first.</p>
+          <button type="button" className="od-btn od-btn-primary" onClick={() => navigate("/ondemand")}>Browse OnDemand products</button>
         </div>
       </div>
     );
@@ -239,7 +239,7 @@ function OnDemandCheckout() {
         <div className="checkout-heading-right">
           <Link to={backLink} className="checkout-back-link">
             <ArrowLeft size={15} />
-            <span>{printOnly ? "Back to the course" : "Back to your bundle"}</span>
+            <span>{printOnly ? "Back to the product" : "Back to your bundle"}</span>
           </Link>
         </div>
       </div>

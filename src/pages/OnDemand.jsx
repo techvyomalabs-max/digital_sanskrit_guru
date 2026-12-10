@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { ArrowRight, ArrowUpDown, LayoutGrid, PackageSearch, RefreshCw, SlidersHorizontal, WifiOff, X } from "lucide-react";
+import { ArrowRight, ArrowUpDown, Heart, LayoutGrid, PackageSearch, RefreshCw, SlidersHorizontal, WifiOff, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { formatRupees, loadOnDemandCatalog, onDemandProductPath } from "../utils/onDemand";
+import { useOnDemandWishlist } from "../utils/onDemandWishlist";
+import { useToast } from "../hooks/useToast";
 import "./Collection.css";
 import "../components/ProductCard.css";
 import "./OnDemand.css";
@@ -22,16 +24,39 @@ function sortProducts(list, sort) {
 /** A course card, drawn like the store's product cards. */
 function OnDemandCard({ product, printable }) {
   const path = onDemandProductPath(product);
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const wishlist = useOnDemandWishlist();
+  const isWishlisted = wishlist.has(product._id);
+  const toggleWishlist = async (event) => {
+    event.preventDefault();
+    try {
+      const result = await wishlist.toggle(product);
+      if (result === "login") navigate(`/login?redirect=${encodeURIComponent("/ondemand")}`);
+      else showToast(result === "added" ? "Added to wishlist" : "Removed from wishlist");
+    } catch {
+      showToast("Couldn't update your wishlist. Please try again.", "error");
+    }
+  };
   const mrp = Number(product.mrp) > Number(product.price) ? Number(product.mrp) : 0;
   return (
     <div className="product-card product-card-home od-card-product">
+      <button
+        type="button"
+        className={`wishlist-heart-btn ${isWishlisted ? "active" : ""}`}
+        onClick={toggleWishlist}
+        aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
+        style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+      >
+        <Heart size={15} strokeWidth={2.5} fill={isWishlisted ? "currentColor" : "none"} />
+      </button>
       <Link to={path} className="product-image-wrap">
         {product.image ? <img src={product.image} alt="" className="product-image-ambient-bg" loading="lazy" decoding="async" aria-hidden="true" /> : null}
         <img src={product.image || NO_IMAGE} alt={product.name} className="product-image-main" width="300" height="200" loading="lazy" decoding="async" />
       </Link>
       <div className="product-info">
         <p className="product-card-meta">
-          <span className="product-category">{product.category || "Course"}</span>
+          <span className="product-category">{product.category || "Product"}</span>
           {printable && product.printableAvailable ? <span className="product-format-pill">Printed book too</span> : null}
         </p>
         <Link to={path} className="product-title-link" title={product.name}>
@@ -56,7 +81,7 @@ function OnDemandCard({ product, printable }) {
 }
 
 function OnDemand() {
-  useDocumentMetadata("OnDemand | Digital Sanskrit Guru", "Courses loaded on an audio player, pendrive or e-book device, delivered to you.");
+  useDocumentMetadata("OnDemand | Digital Sanskrit Guru", "Products loaded on an audio player, pendrive or e-book device, delivered to you.");
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -78,13 +103,13 @@ function OnDemand() {
   const counts = useMemo(() => {
     const map = { All: products.length };
     products.forEach((p) => {
-      const c = p.category || "Course";
+      const c = p.category || "Product";
       map[c] = (map[c] || 0) + 1;
     });
     return map;
   }, [products]);
   const categories = ["All", ...Object.keys(counts).filter((c) => c !== "All").sort()];
-  const visible = sortProducts(category === "All" ? products : products.filter((p) => (p.category || "Course") === category), sort);
+  const visible = sortProducts(category === "All" ? products : products.filter((p) => (p.category || "Product") === category), sort);
   const loading = !catalog && !failed;
   const enabled = catalog?.settings?.enabled !== false;
   const printable = catalog?.settings?.printable?.enabled !== false;
@@ -132,7 +157,7 @@ function OnDemand() {
                   return (
                     <button key={c} type="button" role="listitem" className={isActive ? "active" : ""} aria-current={isActive ? "true" : undefined} onClick={() => chooseCategory(c)}>
                       <span className="collection-category-icon" aria-hidden="true"><Icon size={16} /></span>
-                      <span className="collection-category-name">{c === "All" ? "All courses" : c}</span>
+                      <span className="collection-category-name">{c === "All" ? "All products" : c}</span>
                       <span className="collection-category-count">{counts[c] || 0}</span>
                     </button>
                   );
@@ -147,8 +172,8 @@ function OnDemand() {
             <div className="collection-head">
               <div>
                 <span className="collection-kicker">OnDemand</span>
-                <h1>Courses on a device, delivered</h1>
-                <p>{catalog?.settings?.intro || "Choose a course, pick the device to load it on, and add more courses that fit. We prepare the device and deliver it to you."}</p>
+                <h1>Products on a device, delivered</h1>
+                <p>{catalog?.settings?.intro || "Choose a product, pick the device to load it on, and add more products that fit. We prepare the device and deliver it to you."}</p>
               </div>
               <Link to="/my-orders?tab=ondemand" className="collection-back-link">My OnDemand orders</Link>
             </div>
@@ -165,7 +190,7 @@ function OnDemand() {
               <div className="collection-main-head">
                 <div>
                   <div className="collection-results-meta">
-                    Showing {visible.length} course{visible.length === 1 ? "" : "s"}
+                    Showing {visible.length} product{visible.length === 1 ? "" : "s"}
                     {category !== "All" ? ` in ${category}` : ""}
                   </div>
                   {category !== "All" ? (
@@ -193,7 +218,7 @@ function OnDemand() {
                 ) : failed ? (
                   <div className="ux-state" role="alert">
                     <span className="ux-state-icon" aria-hidden="true"><WifiOff size={32} /></span>
-                    <h2>We couldn't load the courses</h2>
+                    <h2>We couldn't load the products</h2>
                     <p>This may be a brief connection problem. Please try again.</p>
                     <div className="ux-state-actions">
                       <button type="button" className="ux-btn ux-btn-primary" onClick={() => setRetry((n) => n + 1)}>
@@ -213,10 +238,10 @@ function OnDemand() {
                 ) : (
                   <div className="ux-state">
                     <span className="ux-state-icon" aria-hidden="true"><PackageSearch size={32} /></span>
-                    <h2>No courses found</h2>
+                    <h2>No products found</h2>
                     <p>Try another category.</p>
                     <div className="ux-state-actions">
-                      <button type="button" className="ux-btn ux-btn-primary" onClick={() => chooseCategory("All")}>Show all courses</button>
+                      <button type="button" className="ux-btn ux-btn-primary" onClick={() => chooseCategory("All")}>Show all products</button>
                     </div>
                   </div>
                 )}

@@ -68,9 +68,9 @@ function OnDemandReview() {
       <header className="od-flow-head">
         <div>
           <h1 className="od-title">Review your bundle</h1>
-          <p className="od-intro">Check the device and courses, then continue to checkout.</p>
+          <p className="od-intro">Check the device and products, then continue to checkout.</p>
         </div>
-        <Link to="/ondemand/courses" className="od-btn">Back to courses</Link>
+        <Link to="/ondemand/courses" className="od-btn">Back to products</Link>
       </header>
 
       <div className="od-layout">
@@ -109,7 +109,7 @@ function OnDemandReview() {
           <h2>Bundle summary</h2>
           <dl>
             <div><dt>Device</dt><dd>{est.devicePrice > 0 ? formatRupees(est.devicePrice) : "Included"}</dd></div>
-            <div><dt>{est.courses.length} course{est.courses.length === 1 ? "" : "s"}</dt><dd>{formatRupees(est.coursesTotal)}</dd></div>
+            <div><dt>{est.courses.length} product{est.courses.length === 1 ? "" : "s"}</dt><dd>{formatRupees(est.coursesTotal)}</dd></div>
             {est.printTotal > 0 ? <div><dt>Printed books</dt><dd>{formatRupees(est.printTotal)}</dd></div> : null}
           </dl>
           <p className="od-summary-total"><span>Total (incl. GST)</span><strong>{formatRupees(est.total)}</strong></p>

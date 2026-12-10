@@ -132,7 +132,7 @@ const onDemandOrderSchema = new mongoose.Schema(
       email: { type: String, default: "" }
     }
   },
-  { timestamps: true }
+  { timestamps: true, collection: "ondemand.orders" }
 );
 
 onDemandOrderSchema.index({ invoiceNumber: 1 }, { unique: true, sparse: true });

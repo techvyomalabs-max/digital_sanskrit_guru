@@ -43,7 +43,7 @@ function OnDemandOrdersSection({ orders }) {
         <div className="my-order-card-body">
           <div className="my-order-items">
             <h3>No OnDemand orders yet</h3>
-            <p className="my-order-items-empty">Courses loaded on a device, or printed books, appear here once ordered.</p>
+            <p className="my-order-items-empty">Products loaded on a device, or printed books, appear here once ordered.</p>
             <Link to="/ondemand" className="my-order-continue-btn">Browse OnDemand</Link>
           </div>
         </div>

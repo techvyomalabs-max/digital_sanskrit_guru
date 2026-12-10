@@ -47,7 +47,7 @@ const onDemandSettingsSchema = new mongoose.Schema(
       weightGrams: { type: Number, default: 400, min: 0 }
     }
   },
-  { timestamps: true }
+  { timestamps: true, collection: "ondemand.settings" }
 );
 
 module.exports = mongoose.model("OnDemandSettings", onDemandSettingsSchema);

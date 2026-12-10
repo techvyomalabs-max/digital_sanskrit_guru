@@ -54,7 +54,7 @@ const adminNavSections = [
     title: "ONDEMAND",
     items: [
       { to: "/admin/ondemand/orders", label: "OnDemand Orders", icon: <Usb size={17} />, pageKey: "ondemand" },
-      { to: "/admin/ondemand/products", label: "OnDemand Courses", icon: <BookOpen size={17} />, pageKey: "ondemand" },
+      { to: "/admin/ondemand/products", label: "OnDemand Products", icon: <BookOpen size={17} />, pageKey: "ondemand" },
       { to: "/admin/ondemand/settings", label: "OnDemand Settings", icon: <Settings2 size={17} />, pageKey: "ondemand" }
     ]
   },

@@ -93,7 +93,7 @@ describe("OnDemand pricing", () => {
     refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: "64a0000000000000000000ff" }]) }), /no longer available/);
     refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }], { storage: "128 GB" }) }), /storage size/);
     refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }], { deviceKey: "floppy" }) }), /choose a device/);
-    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([]) }), /at least one course/);
+    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([]) }), /at least one product/);
     refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }]), shipping: { ...karnataka, country: "Singapore" } }), /within India only/);
   });
 
@@ -205,5 +205,45 @@ describe("OnDemand printed book price per course", () => {
     const q = priceOnDemandBundle({ settings, storeSettings, products: list, selection: { mode: "printable-only", courses: [{ product: gita._id, printable: "softbind", quantity: 3 }] } });
     assert.equal(q.lines[0].price, 350);
     assert.equal(q.lines[0].tax.total, 1050);
+  });
+});
+
+describe("OnDemand order emails", () => {
+  const { buildOnDemandEmail } = require("../utils/onDemandMessages");
+  const order = {
+    _id: "64b0000000000000000000ab",
+    mode: "device",
+    device: { label: "Pendrive", storage: "8 GB" },
+    items: [
+      { kind: "device", name: "Pendrive", price: 236, quantity: 1 },
+      { kind: "printable", name: "Gita <printed>", binding: "softbind", price: 299, quantity: 2 }
+    ],
+    shipping: { name: "Asha", address: "1 Road", city: "Mysuru", state: "Karnataka", pincode: "570017" },
+    subtotal: 834, gstAmount: 36, deliveryCharge: 40, total: 874,
+    paymentStatus: "Paid",
+    courier: "Delhivery", trackingNumber: "TRK123", invoiceNumber: "OD/2026-27/0001"
+  };
+
+  test("confirmation lists the device, items and total with the OD order code, escaped", () => {
+    const { subject, body } = buildOnDemandEmail(order, { name: "Asha" }, "Placed");
+    assert.match(subject, /OD-000000AB/);
+    assert.match(body, /Pendrive, 8 GB/);
+    assert.match(body, /Gita &lt;printed&gt;/);
+    assert.doesNotMatch(body, /<printed>/);
+    assert.match(body, /₹598\.00/, "price × copies");
+    assert.match(body, /₹874\.00/);
+    assert.match(body, /my-orders\?tab=ondemand/);
+  });
+
+  test("shipped has the courier, tracking number and mentions the invoice; delivered and cancelled have their own text", () => {
+    const shipped = buildOnDemandEmail(order, null, "Shipped");
+    assert.match(shipped.subject, /has shipped/);
+    assert.match(shipped.body, /TRK123/);
+    assert.match(shipped.body, /Delhivery/);
+    assert.match(shipped.body, /invoice is attached/);
+    assert.match(buildOnDemandEmail(order, null, "Delivered").subject, /was delivered/);
+    const cancelled = buildOnDemandEmail(order, null, "Cancelled");
+    assert.match(cancelled.subject, /was cancelled/);
+    assert.match(cancelled.body, /refund/);
   });
 });

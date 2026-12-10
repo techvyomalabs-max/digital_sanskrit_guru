@@ -118,7 +118,7 @@ function AdminOnDemandOrders() {
                 <th>Order</th>
                 <th>Customer</th>
                 <th>Device</th>
-                <th className="num">Courses</th>
+                <th className="num">Products</th>
                 <th className="num">Total</th>
                 <th>Status</th>
                 <th>Invoice</th>

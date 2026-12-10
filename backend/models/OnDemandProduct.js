@@ -28,7 +28,7 @@ const onDemandProductSchema = new mongoose.Schema(
     isDeleted: { type: Boolean, default: false },
     deletedAt: { type: Date, default: null }
   },
-  { timestamps: true }
+  { timestamps: true, collection: "ondemand.products" }
 );
 
 onDemandProductSchema.index({ isDeleted: 1, active: 1, sortOrder: 1, name: 1 });

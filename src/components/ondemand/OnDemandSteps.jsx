@@ -1,5 +1,5 @@
 // The OnDemand purchase steps, shown at the top of each page of the flow.
-const DEVICE_STEPS = ["Device", "Courses", "Review", "Checkout"];
+const DEVICE_STEPS = ["Device", "Products", "Review", "Checkout"];
 const PRINT_STEPS = ["Printed book", "Checkout"];
 
 function OnDemandSteps({ current = 1, printOnly = false }) {

@@ -111,7 +111,7 @@ function AdminOnDemandSettings() {
                 <label className="aod-field">HSN/SAC<input value={d.hsnSac} onChange={(e) => update((s) => { s.devices[di].hsnSac = e.target.value; })} maxLength={8} /></label>
                 <label className="aod-field">GST %<input type="number" min="0" max="28" value={d.gstRate} onChange={(e) => update((s) => { s.devices[di].gstRate = Number(e.target.value); })} /></label>
                 <label className="aod-field">Weight (g)<input type="number" min="0" value={d.weightGrams} onChange={(e) => update((s) => { s.devices[di].weightGrams = Number(e.target.value); })} /></label>
-                <label className="aod-field">Space per course (GB)<input type="number" min="0.1" step="0.1" value={d.courseSizeGb} onChange={(e) => update((s) => { s.devices[di].courseSizeGb = Number(e.target.value); })} /></label>
+                <label className="aod-field">Space per product (GB)<input type="number" min="0.1" step="0.1" value={d.courseSizeGb} onChange={(e) => update((s) => { s.devices[di].courseSizeGb = Number(e.target.value); })} /></label>
               </div>
               {d.types.map((t, ti) => (
                 <div key={ti} className="aod-type">
@@ -160,7 +160,7 @@ function AdminOnDemandSettings() {
 
         <section className="aod-panel">
           <h2>Printed book option</h2>
-          <label className="aod-check"><input type="checkbox" checked={settings.printable.enabled} onChange={(e) => update((s) => { s.printable.enabled = e.target.checked; })} />Offer a printed book with courses that have one</label>
+          <label className="aod-check"><input type="checkbox" checked={settings.printable.enabled} onChange={(e) => update((s) => { s.printable.enabled = e.target.checked; })} />Offer a printed book with products that have one</label>
           <div className="aod-form-grid" style={{ marginTop: 12 }}>
             <label className="aod-field">Softbound (₹)<input type="number" min="0" value={settings.printable.softbind} onChange={(e) => update((s) => { s.printable.softbind = Number(e.target.value); })} /></label>
             <label className="aod-field">Hardbound (₹)<input type="number" min="0" value={settings.printable.hardbind} onChange={(e) => update((s) => { s.printable.hardbind = Number(e.target.value); })} /></label>

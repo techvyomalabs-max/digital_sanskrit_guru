@@ -26,7 +26,7 @@ const savedBundleSchema = new mongoose.Schema(
       }
     }
   },
-  { timestamps: true }
+  { timestamps: true, collection: "ondemand.cart" }
 );
 
 module.exports = mongoose.model("OnDemandSavedBundle", savedBundleSchema);

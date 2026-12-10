@@ -105,7 +105,7 @@ function AdminOnDemandProducts() {
       setProducts(Array.isArray(p.data?.products) ? p.data.products : []);
       setSettings(s.data?.settings || null);
     } catch (err) {
-      setError(err?.response?.data?.message || "Failed to load OnDemand courses.");
+      setError(err?.response?.data?.message || "Failed to load OnDemand products.");
     } finally {
       setLoading(false);
     }
@@ -194,21 +194,21 @@ function AdminOnDemandProducts() {
       }
       setForm(null);
     } catch (err) {
-      setError(err?.response?.data?.message || "Could not save the course.");
+      setError(err?.response?.data?.message || "Could not save the product.");
     } finally {
       setSaving(false);
     }
   };
 
   const remove = async (product) => {
-    const ok = await confirm({ title: "Remove course?", message: `"${product.name}" will no longer be offered in OnDemand. Past orders keep it.`, confirmText: "Remove", tone: "danger" });
+    const ok = await confirm({ title: "Remove product?", message: `"${product.name}" will no longer be offered in OnDemand. Past orders keep it.`, confirmText: "Remove", tone: "danger" });
     if (!ok) return;
     try {
       await axios.delete(`/api/ondemand/admin/products/${product._id}`, auth());
       setProducts((prev) => prev.filter((p) => p._id !== product._id));
       setSuccess(`Removed "${product.name}".`);
     } catch (err) {
-      setError(err?.response?.data?.message || "Could not remove the course.");
+      setError(err?.response?.data?.message || "Could not remove the product.");
     }
   };
 
@@ -225,12 +225,12 @@ function AdminOnDemandProducts() {
       <div className="admin-main">
         <div className="admin-header">
           <div>
-            <h1><BookOpen size={24} className="ui-inline-icon" aria-hidden="true" />OnDemand Courses</h1>
-            <p className="admin-header-subtitle">Courses customers can load on an OnDemand device. Separate from the store's products.</p>
+            <h1><BookOpen size={24} className="ui-inline-icon" aria-hidden="true" />OnDemand Products</h1>
+            <p className="admin-header-subtitle">Products customers can load on an OnDemand device. Separate from the store's products.</p>
           </div>
           {!form && (
             <button type="button" className="aod-btn aod-btn-primary" onClick={() => openForm({ ...EMPTY })}>
-              <Plus size={16} aria-hidden="true" />Add course
+              <Plus size={16} aria-hidden="true" />Add product
             </button>
           )}
         </div>
@@ -240,12 +240,12 @@ function AdminOnDemandProducts() {
 
         {form && (
           <form className="aod-panel aod-course-form" onSubmit={save}>
-            <h2>{form._id ? `Edit "${form.name}"` : "New course"}</h2>
+            <h2>{form._id ? `Edit "${form.name}"` : "New product"}</h2>
 
             <fieldset className="aod-section">
               <legend>Basic details</legend>
               <div className="aod-form-grid">
-                <label className="aod-field aod-span-all">Course name *<input value={form.name} onChange={field("name")} required maxLength={200} /></label>
+                <label className="aod-field aod-span-all">Product name *<input value={form.name} onChange={field("name")} required maxLength={200} /></label>
                 <label className="aod-field">Category
                   <input value={form.category} onChange={field("category")} maxLength={80} list="aod-categories" placeholder="e.g. Chanting" />
                   <datalist id="aod-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
@@ -311,7 +311,7 @@ function AdminOnDemandProducts() {
               <legend>Description</legend>
               <div className="aod-form-grid">
                 <label className="aod-field aod-span-all">Description<textarea rows={4} value={form.description} onChange={field("description")} maxLength={4000} /></label>
-                <label className="aod-field aod-span-all">About this course (one point per line)<textarea rows={4} value={form.aboutText} onChange={field("aboutText")} placeholder={"108 lessons with audio and text\nRecorded by Vyoma teachers"} /></label>
+                <label className="aod-field aod-span-all">About this product (one point per line)<textarea rows={4} value={form.aboutText} onChange={field("aboutText")} placeholder={"108 lessons with audio and text\nRecorded by Vyoma teachers"} /></label>
               </div>
             </fieldset>
 
@@ -335,7 +335,7 @@ function AdminOnDemandProducts() {
             <label className="aod-check"><input type="checkbox" checked={form.active} onChange={field("active")} />Show in OnDemand</label>
 
             <div className="aod-row-actions">
-              <button type="submit" className="aod-btn aod-btn-primary" disabled={saving || Boolean(uploading)}>{saving ? "Saving…" : "Save course"}</button>
+              <button type="submit" className="aod-btn aod-btn-primary" disabled={saving || Boolean(uploading)}>{saving ? "Saving…" : "Save product"}</button>
               <button type="button" className="aod-btn" onClick={() => setForm(null)}>Cancel</button>
             </div>
           </form>
@@ -344,13 +344,13 @@ function AdminOnDemandProducts() {
         <div className="aod-table-wrap">
           <table className="aod-table">
             <thead>
-              <tr><th /><th>Course</th><th className="num">Price</th><th className="num">Size</th><th>Devices</th><th>Printed book</th><th>Shown</th><th /></tr>
+              <tr><th /><th>Product</th><th className="num">Price</th><th className="num">Size</th><th>Devices</th><th>Printed book</th><th>Shown</th><th /></tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr><td colSpan={8} className="aod-muted">Loading…</td></tr>
               ) : products.length === 0 ? (
-                <tr><td colSpan={8} className="aod-muted">No courses yet. Add the first one.</td></tr>
+                <tr><td colSpan={8} className="aod-muted">No products yet. Add the first one.</td></tr>
               ) : (
                 products.map((p) => (
                   <tr key={p._id}>

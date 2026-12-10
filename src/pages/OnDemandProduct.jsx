@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
-import { BookOpen, Headphones, HardDrive, Minus, Package, PlayCircle, Plus, Printer, Usb, X } from "lucide-react";
+import { BookOpen, Headphones, Heart, HardDrive, Minus, Package, PlayCircle, Plus, Printer, Usb, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { useAuth } from "../hooks/useAuth";
+import { useToast } from "../hooks/useToast";
+import { useOnDemandWishlist } from "../utils/onDemandWishlist";
 import {
   BINDING_LABELS,
   MAX_PRINT_COPIES,
@@ -54,6 +56,8 @@ function OnDemandProduct() {
   const [mediaIndex, setMediaIndex] = useState(0);
   const { token } = useAuth();
   const [addingToCart, setAddingToCart] = useState(false);
+  const { showToast } = useToast();
+  const wishlist = useOnDemandWishlist();
 
   useEffect(() => {
     let active = true;
@@ -172,7 +176,7 @@ function OnDemandProduct() {
       return;
     }
     if (!fits) {
-      setNote(`This course needs ${thisSize} GB. Choose a bigger storage size.`);
+      setNote(`This product needs ${thisSize} GB. Choose a bigger storage size.`);
       return;
     }
     // Keep other courses already picked for the same device and size
@@ -191,7 +195,7 @@ function OnDemandProduct() {
   };
 
   if (failed) {
-    return <div className="od-page"><p className="od-empty" role="alert">We couldn't load this course. Please try again.</p></div>;
+    return <div className="od-page"><p className="od-empty" role="alert">We couldn't load this product. Please try again.</p></div>;
   }
   if (!catalog) {
     return <div className="od-page"><p className="od-empty">Loading…</p></div>;
@@ -200,9 +204,9 @@ function OnDemandProduct() {
     return (
       <div className="od-page od-narrow">
         <div className="od-card">
-          <h1 className="od-title">Course not found</h1>
+          <h1 className="od-title">Product not found</h1>
           <p className="od-empty">It may have been removed from OnDemand.</p>
-          <Link className="od-btn od-btn-primary" to="/ondemand">See all OnDemand courses</Link>
+          <Link className="od-btn od-btn-primary" to="/ondemand">See all OnDemand products</Link>
         </div>
       </div>
     );
@@ -218,6 +222,16 @@ function OnDemandProduct() {
   const active = media[Math.min(mediaIndex, media.length - 1)];
   const mrp = Number(product.mrp) > Number(product.price) ? Number(product.mrp) : 0;
   const offPercent = mrp ? Math.round(((mrp - product.price) / mrp) * 100) : 0;
+  const isWishlisted = wishlist.has(product._id);
+  const toggleWishlist = async () => {
+    try {
+      const result = await wishlist.toggle(product);
+      if (result === "login") navigate(`/login?redirect=${encodeURIComponent(`/ondemand/${product._id}`)}`);
+      else showToast(result === "added" ? "Added to wishlist" : "Removed from wishlist");
+    } catch {
+      showToast("Couldn't update your wishlist. Please try again.", "error");
+    }
+  };
   const about = Array.isArray(product.aboutPoints) ? product.aboutPoints.filter(Boolean) : [];
   const bindingCards = (
     <div className="od-binding-cards" role="radiogroup" aria-label="Binding">
@@ -250,7 +264,7 @@ function OnDemandProduct() {
                     m.kind === "image" ? (
                       <img key={`${m.src}-${i}`} src={m.src} className={`thumbnail ${i === mediaIndex ? "active" : ""}`} onClick={() => setMediaIndex(i)} alt={`${product.name} picture ${i + 1}`} width="120" height="120" loading="lazy" decoding="async" />
                     ) : (
-                      <button key="trailer" type="button" className={`thumbnail thumbnail-video ${i === mediaIndex ? "active" : ""}`} onClick={() => setMediaIndex(i)} aria-label="Play the course trailer">
+                      <button key="trailer" type="button" className={`thumbnail thumbnail-video ${i === mediaIndex ? "active" : ""}`} onClick={() => setMediaIndex(i)} aria-label="Play the product trailer">
                         {m.thumb ? <img src={m.thumb} alt="" width="120" height="120" loading="lazy" decoding="async" /> : <PlayCircle size={28} aria-hidden="true" />}
                         <span>Trailer</span>
                       </button>
@@ -260,6 +274,16 @@ function OnDemandProduct() {
               </div>
             ) : null}
             <div className="main-image-container">
+              <div className="product-image-actions">
+                <button
+                  type="button"
+                  className={`product-image-action-btn fav-btn ${isWishlisted ? "active" : ""}`}
+                  onClick={toggleWishlist}
+                  aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
+                >
+                  <Heart size={20} strokeWidth={2} fill={isWishlisted ? "currentColor" : "none"} aria-hidden="true" />
+                </button>
+              </div>
               {active.kind === "trailer" ? (
                 active.type === "iframe" ? (
                   <iframe src={active.src} title={`${product.name} trailer`} className="product-main-video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
@@ -283,7 +307,7 @@ function OnDemandProduct() {
         <div className="product-center">
           <h1 className="product-title product-detail-title">{product.name}</h1>
           <p className="product-category-line">
-            Category: <Link to="/ondemand">{product.category || "OnDemand course"}</Link>
+            Category: <Link to="/ondemand">{product.category || "OnDemand product"}</Link>
           </p>
           {product.teacherName || product.level ? (
             <p className="product-category-line od-course-meta">
@@ -298,7 +322,7 @@ function OnDemandProduct() {
             {mrp ? (
               <p className="price-meta">M.R.P.: <span>{formatRupees(mrp)}</span> ({offPercent}% off)</p>
             ) : null}
-            <p className="tax-note">Inclusive of all taxes. Course price{devicePrice}; delivery is added at checkout.</p>
+            <p className="tax-note">Inclusive of all taxes. Product price{devicePrice}; delivery is added at checkout.</p>
           </div>
           <p className="stock">
             {canBuy ? <span className="in-stock">Available on {devices.map((d) => d.label).join(", ") || "printed book"}</span> : <span className="out-stock">Not available right now</span>}
@@ -308,7 +332,7 @@ function OnDemandProduct() {
         <div className="product-right">
           <div className="buy-box" ref={setBuyBoxEl}>
             <p className="buy-price">{formatRupees(product.price)}</p>
-            <p className="buy-box-note">Choose the device, type and storage next, then add more courses that fit.</p>
+            <p className="buy-box-note">Choose the device, type and storage next, then add more products that fit.</p>
             {devices.length ? (
               <button type="button" className="add-cart-btn" onClick={() => openMode("device")}>
                 Buy on a device
@@ -328,18 +352,18 @@ function OnDemandProduct() {
       <div className="product-details-section" id="product-details">
         <div className="product-details-head">
           <h3>Product Details</h3>
-          <p>Key information about this course before you place your order.</p>
+          <p>Key information about this product before you place your order.</p>
         </div>
 
         <div className="product-details-description">
-          <h4>About this course</h4>
+          <h4>About this product</h4>
           <ul className="product-about-list">
             {about.map((point) => <li key={point}>{point.replace(/^[\s•·\u2022\-–]+/, "")}</li>)}
             {product.teacherName ? <li>Taught by {product.teacherName}{product.level ? ` · ${product.level}` : ""}</li> : null}
             <li>Loaded on: {devices.length ? devices.map((d) => d.label).join(", ") : "not offered on a device"}</li>
             {devices[0] ? <li>Uses about {courseSize(product, devices[0])} GB of the device's storage</li> : null}
             {printEnabled ? <li>Printed book available: softbound {formatRupees(printedPrice(settings, product, "softbind"))}, hardbound {formatRupees(printedPrice(settings, product, "hardbind"))}</li> : null}
-            <li>We prepare the device with your courses and deliver it within India</li>
+            <li>We prepare the device with your products and deliver it within India</li>
           </ul>
         </div>
 
@@ -347,7 +371,7 @@ function OnDemandProduct() {
           <h4>How OnDemand works</h4>
           <ul className="product-about-list">
             <li>Choose the device, its type and storage size</li>
-            <li>Add more courses that fit on it</li>
+            <li>Add more products that fit on it</li>
             <li>Review your bundle and pay; we prepare and ship the device</li>
           </ul>
         </div>
@@ -412,7 +436,7 @@ function OnDemandProduct() {
 
               {mode === PRINTABLE_ONLY ? (
                 <>
-                  <p className="od-modal-note">The printed book of this course, no device.</p>
+                  <p className="od-modal-note">The printed book of this product, no device.</p>
                   <p className="od-label">Binding</p>
                   {bindingCards}
                   <div className="od-qty-row">
@@ -457,7 +481,7 @@ function OnDemandProduct() {
                         {type?.storages.map((s) => {
                           const tooSmall = thisSize > storageGb(s.label);
                           return (
-                            <button key={s.label} type="button" role="radio" aria-checked={s.label === storage} disabled={tooSmall} title={tooSmall ? "Too small for this course" : undefined} className={`od-pill od-pill-storage${s.label === storage ? " is-active" : ""}`} onClick={() => { setStorage(s.label); setNote(""); }}>
+                            <button key={s.label} type="button" role="radio" aria-checked={s.label === storage} disabled={tooSmall} title={tooSmall ? "Too small for this product" : undefined} className={`od-pill od-pill-storage${s.label === storage ? " is-active" : ""}`} onClick={() => { setStorage(s.label); setNote(""); }}>
                               <strong>{s.label}</strong>
                               <small>{Number(s.price) > 0 ? formatRupees(s.price) : "Included"}</small>
                             </button>
@@ -467,9 +491,9 @@ function OnDemandProduct() {
 
                       {size ? (
                         <div className="od-capacity-info">
-                          <p><span>This course</span><strong>{thisSize} GB</strong></p>
+                          <p><span>This product</span><strong>{thisSize} GB</strong></p>
                           <p><span>Space left</span><strong>{leftGb} GB</strong></p>
-                          <p><span>Room for</span><strong>about {roomFor} more course{roomFor === 1 ? "" : "s"}</strong></p>
+                          <p><span>Room for</span><strong>about {roomFor} more product{roomFor === 1 ? "" : "s"}</strong></p>
                         </div>
                       ) : null}
 
@@ -477,7 +501,7 @@ function OnDemandProduct() {
                         <div className="od-addon">
                           <label className="od-checkline">
                             <input type="checkbox" checked={addPrint} onChange={(e) => setAddPrint(e.target.checked)} />
-                            <span>Add the printed book of this course</span>
+                            <span>Add the printed book of this product</span>
                           </label>
                           {addPrint ? bindingCards : null}
                         </div>
@@ -497,7 +521,7 @@ function OnDemandProduct() {
                 <button type="button" className="od-btn" onClick={() => setOpen(false)}>Cancel</button>
               )}
               <button type="button" className="od-btn od-btn-primary" onClick={continueFlow} disabled={mode !== PRINTABLE_ONLY && !fits}>
-                {mode === PRINTABLE_ONLY ? "Buy printed book" : "Choose courses"}
+                {mode === PRINTABLE_ONLY ? "Buy printed book" : "Choose products"}
               </button>
             </div>
           </div>
