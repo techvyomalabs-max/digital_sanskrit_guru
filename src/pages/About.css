@@ -260,6 +260,91 @@
   transform: translateY(-1px);
 }
 
+/* PrimeReact Card parts: no PrimeReact theme is loaded, so only spacing needs fixing */
+.about-page .p-card-title > h2,
+.about-page .p-card-title > h3 {
+  margin-top: 0;
+}
+
+/* Our Community */
+.about-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.about-community {
+  margin-bottom: var(--space-10);
+}
+
+.about-community-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 var(--space-5);
+  color: var(--site-text);
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+/* Hairlines either side of the heading */
+.about-community-title::before,
+.about-community-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--site-border);
+}
+
+.about-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-6);
+}
+
+.about-stat-card {
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--site-button-bg) 14%, transparent) 0, transparent 60%),
+    var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--premium-shadow-sm);
+  text-align: center;
+}
+
+.about-stat-card .p-card-content {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: var(--space-6);
+}
+
+.about-stat-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--site-surface-muted);
+  color: var(--site-link);
+}
+
+.about-stat-value {
+  color: var(--site-text);
+  font-size: clamp(2.2rem, 4vw, 3rem);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.about-stat-label {
+  color: var(--site-text-soft);
+  font-size: 1.05rem;
+}
+
 /* Responsiveness */
 @media (max-width: 768px) {
   .about-hero {
