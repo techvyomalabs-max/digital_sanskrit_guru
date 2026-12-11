@@ -777,3 +777,10 @@
   font-size: 13.5px;
   line-height: 1.5;
 }
+
+.mkt-sponsor-visibility {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 10px;
+}

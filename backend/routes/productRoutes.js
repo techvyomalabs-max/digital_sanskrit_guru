@@ -415,6 +415,7 @@ const buildHomePayload = (products = [], settings = {}) => {
     .filter((product) => isFestiveOfferProduct(product))
     .slice(0, 8);
   const catalogPreviewProducts = products.slice(0, 8);
+  const showSponsorsSection = settings?.homeSectionVisibility?.sponsors !== false;
 
   return {
     heroBanners: Array.isArray(settings?.heroBanners) ? settings.heroBanners : [],
@@ -426,7 +427,8 @@ const buildHomePayload = (products = [], settings = {}) => {
     bundleProducts,
     festiveOfferProducts,
     catalogPreviewProducts,
-    sponsors: Array.isArray(settings?.sponsors) ? settings.sponsors : []
+    showSponsorsSection,
+    sponsors: showSponsorsSection && Array.isArray(settings?.sponsors) ? settings.sponsors : []
   };
 };
 

@@ -17,8 +17,10 @@ import { productPath } from "../utils/productLink";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { useSliderEdges } from "../hooks/useSliderEdges";
 
-// PrimeReact is only needed for the stats cards, so they load in their own chunk.
+// PrimeReact is only needed for the sponsor strip and the stats cards, so they load
+// in their own chunks.
 const HomeStats = lazy(() => import("../components/HomeStats"));
+const HomeSponsorCarousel = lazy(() => import("../components/HomeSponsorCarousel"));
 
 // Shortcuts under the banner. Names match the store's categories (the Collection page also
 // resolves close spellings), so each tile opens that category.
@@ -85,10 +87,7 @@ function getDisplayPrice(product, country) {
 
 // Shown in the Sponsors & Partners section; each opens the Support us form with that option chosen
 const SUPPORT_WAYS = [
-  { type: "sponsor", icon: BookOpen, title: "Sponsor", text: "Fund a book, course or learning tool" },
-  { type: "institution", icon: Building2, title: "Partner", text: "Schools, universities and organisations" },
-  { type: "donate", icon: HandCoins, title: "Donate", text: "Keep Sanskrit learning accessible" },
-  { type: "volunteer", icon: HeartHandshake, title: "Volunteer", text: "Teach, review, translate or build" }
+  { type: "institution", icon: Building2, title: "Partner", text: "Schools, universities and organisations" }
 ];
 
 function Home() {
@@ -109,6 +108,7 @@ function Home() {
   const [showFestiveOffersSection, setShowFestiveOffersSection] = useState(true);
   const [activeHeroBannerIndex, setActiveHeroBannerIndex] = useState(0);
   const [showSecondarySections, setShowSecondarySections] = useState(false);
+  const [sponsorsList, setSponsorsList] = useState([]);
   const spotlightRef = useRef(null);
   const festiveRef = useRef(null);
   const bundleRef = useRef(null);
@@ -174,6 +174,7 @@ function Home() {
         setCatalogPreviewProducts(
           Array.isArray(response.data?.catalogPreviewProducts) ? response.data.catalogPreviewProducts : []
         );
+        setSponsorsList(Array.isArray(response.data?.sponsors) ? response.data.sponsors : []);
       } catch {
         if (!active) return;
         setHomeLoadFailed(true);
@@ -186,6 +187,7 @@ function Home() {
         setBundleProducts([]);
         setFestiveOfferProducts([]);
         setCatalogPreviewProducts([]);
+        setSponsorsList([]);
       } finally {
         if (!active) return;
         setIsRetryingHomeData(false);
@@ -938,7 +940,10 @@ function Home() {
       </DeferredHomeSection>
 
       <DeferredHomeSection isReady={showSecondarySections} skeletonCount={2} label="Loading support section">
-        <section className="home-section home-deferred-section home-support-section" aria-labelledby="home-support-title">
+        <section
+          className={`home-section home-deferred-section home-support-section${sponsorsList.length ? " has-backers" : ""}`}
+          aria-labelledby="home-support-title"
+        >
           <div className="home-support-copy">
             <span className="home-section-kicker">Sponsors & Partners</span>
             <h2 id="home-support-title">
@@ -946,31 +951,40 @@ function Home() {
               Support Digital Sanskrit Guru
             </h2>
             <p>
-              We are looking for sponsors, institutions and volunteers who share our love for Sanskrit.
-              If you would like to help, we would love to hear from you.
+              We are looking for schools, universities and organisations who share our love for Sanskrit.
+              If you would like to partner with us, we would love to hear from you.
             </p>
-            <Link to="/support-us" className="home-support-cta-btn">
-              Support us
+            <Link to="/support-us?type=institution" className="home-support-cta-btn">
+              Partner with us
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
 
-          <ul className="home-support-ways" aria-label="Ways to support">
-            {SUPPORT_WAYS.map((way) => {
-              const Icon = way.icon;
-              return (
-                <li key={way.type}>
-                  <Link to={`/support-us?type=${way.type}`} className="home-support-way">
-                    <span className="home-support-way-icon" aria-hidden="true"><Icon size={22} /></span>
-                    <span className="home-support-way-text">
-                      <strong>{way.title}</strong>
-                      <span>{way.text}</span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          {sponsorsList.length > 0 ? (
+            <div className="home-support-backers" aria-labelledby="home-support-backers-title">
+              <h3 id="home-support-backers-title" className="home-sponsors-title">Supported by</h3>
+              <Suspense fallback={<div className="home-sponsor-carousel-fallback" aria-hidden="true" />}>
+                <HomeSponsorCarousel sponsors={sponsorsList} compact />
+              </Suspense>
+            </div>
+          ) : (
+            <ul className="home-support-ways" aria-label="Ways to support">
+              {SUPPORT_WAYS.map((way) => {
+                const Icon = way.icon;
+                return (
+                  <li key={way.type}>
+                    <Link to={`/support-us?type=${way.type}`} className="home-support-way">
+                      <span className="home-support-way-icon" aria-hidden="true"><Icon size={22} /></span>
+                      <span className="home-support-way-text">
+                        <strong>{way.title}</strong>
+                        <span>{way.text}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       </DeferredHomeSection>
     </div>
