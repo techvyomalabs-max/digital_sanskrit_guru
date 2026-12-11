@@ -16,6 +16,7 @@ import LoadingSpinner from "../components/common/LoadingSpinner";
 import { productPath } from "../utils/productLink";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { useSliderEdges } from "../hooks/useSliderEdges";
+import { formatCount, LEARNERS_WORLDWIDE, SANSKRIT_COURSES, VYOMA_FOUNDED_YEAR, yearsSinceFounding } from "../data/communityStats";
 
 // Shortcuts under the banner. Names match the store's categories (the Collection page also
 // resolves close spellings), so each tile opens that category.
@@ -935,8 +936,8 @@ function Home() {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                 </svg>
               </div>
-              <strong className="home-stat-number">135,236</strong>
-              <span className="home-stat-title">Learners Served</span>
+              <strong className="home-stat-number">{formatCount(LEARNERS_WORLDWIDE)}+</strong>
+              <span className="home-stat-title">Learners Worldwide</span>
               <span className="home-stat-desc">Sanskrit enthusiasts and students worldwide studying courses and using digital tools.</span>
             </div>
 
@@ -946,9 +947,9 @@ function Home() {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                 </svg>
               </div>
-              <strong className="home-stat-number">500+</strong>
-              <span className="home-stat-title">Products Available</span>
-              <span className="home-stat-desc">Interactive e-books, multimedia resources, and premium web/kindle learning editions.</span>
+              <strong className="home-stat-number">{formatCount(SANSKRIT_COURSES)}+</strong>
+              <span className="home-stat-title">Sanskrit Courses</span>
+              <span className="home-stat-desc">Structured courses, from first lessons in the language to advanced grammar and literature.</span>
             </div>
 
             <div className="home-stat-card">
@@ -957,9 +958,9 @@ function Home() {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
-              <strong className="home-stat-number">15+ Years</strong>
+              <strong className="home-stat-number">{yearsSinceFounding()}+ Years</strong>
               <span className="home-stat-title">Operating History</span>
-              <span className="home-stat-desc">Promoting and preserving Sanskrit through modern digital education technologies since 2011.</span>
+              <span className="home-stat-desc">Promoting and preserving Sanskrit through modern digital education technologies since {VYOMA_FOUNDED_YEAR}.</span>
             </div>
           </div>
         </section>

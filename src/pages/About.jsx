@@ -3,15 +3,13 @@ import { Link } from "react-router-dom";
 import { Card } from "primereact/card";
 import { ArrowRight, BookOpen, Compass, Cpu, Eye, Sparkles, Target, Users } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
+import { formatCount, LEARNERS_WORLDWIDE, SANSKRIT_COURSES, VYOMA_FOUNDED_YEAR } from "../data/communityStats";
 import "./About.css";
 
-// Figures confirmed by the manager (Dec 2026)
 const COMMUNITY_STATS = [
-  { value: 165000, suffix: "+", label: "learners worldwide", icon: Users },
-  { value: 500, suffix: "+", label: "structured Sanskrit courses", icon: BookOpen }
+  { value: LEARNERS_WORLDWIDE, suffix: "+", label: "learners worldwide", icon: Users },
+  { value: SANSKRIT_COURSES, suffix: "+", label: "structured Sanskrit courses", icon: BookOpen }
 ];
-
-const formatCount = (value) => Math.round(value).toLocaleString("en-IN");
 
 // Counts up from 0 the first time the number scrolls into view. Shows the final number
 // straight away with reduced motion or without IntersectionObserver.
@@ -100,7 +98,7 @@ function About() {
             title={<h3>Why We Exist</h3>}
           >
             <p>
-              Sanskrit is more than a language. It is a living tradition of knowledge, wisdom and values. Since 2012,
+              Sanskrit is more than a language. It is a living tradition of knowledge, wisdom and values. Since {VYOMA_FOUNDED_YEAR},
               Vyoma has been striving to make this rich tradition accessible to everyone who seeks to learn and
               experience it, wherever they are.
             </p>
