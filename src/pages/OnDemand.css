@@ -799,7 +799,8 @@
 }
 
 .od-steps-bar li.is-current {
-  border-color: var(--site-link, #0f62b3);
+  border-color: var(--site-accent, #c9922a);
+  box-shadow: 0 0 0 1px var(--site-accent, #c9922a) inset;
   color: var(--site-text, #0f172a);
 }
 
@@ -807,6 +808,47 @@
 .od-steps-bar li.is-done .od-steps-no {
   background: var(--site-accent, #c9922a);
   color: #ffffff;
+}
+
+/* Finished steps: ticked and clickable to go back */
+.od-steps-bar li.is-done {
+  padding: 0;
+  color: var(--site-text, #0f172a);
+}
+
+.od-steps-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.od-steps-link:hover,
+.od-steps-link:focus-visible {
+  background: var(--site-surface-2, #f1f5f9);
+  color: var(--site-accent, #c9922a);
+}
+
+.od-steps-link:hover .od-steps-label {
+  text-decoration: underline;
+}
+
+/* Steps still ahead */
+.od-steps-bar li.is-upcoming {
+  border-style: dashed;
+  opacity: 0.65;
+}
+
+.od-steps-bar .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* Page heads sit on a card so they stay readable on every theme background */

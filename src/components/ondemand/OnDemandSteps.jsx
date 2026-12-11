@@ -1,6 +1,23 @@
+import { Link } from "react-router-dom";
+import { Check } from "lucide-react";
+import { onDemandProductPath, readSelection } from "../../utils/onDemand";
+
 // The OnDemand purchase steps, shown at the top of each page of the flow.
-const DEVICE_STEPS = ["Device", "Products", "Review", "Checkout"];
-const PRINT_STEPS = ["Printed book", "Checkout"];
+// Finished steps get a tick and link back so the customer can change them;
+// steps still ahead are greyed out.
+const DEVICE_STEPS = ["Choose device", "Add products", "Review", "Pay"];
+const PRINT_STEPS = ["Choose books", "Pay"];
+
+function stepLink(n, printOnly) {
+  if (n === 1) {
+    const source = readSelection()?.sourceProduct;
+    return source ? onDemandProductPath(source) : "/ondemand";
+  }
+  if (printOnly) return "";
+  if (n === 2) return "/ondemand/courses";
+  if (n === 3) return "/ondemand/review";
+  return "";
+}
 
 function OnDemandSteps({ current = 1, printOnly = false }) {
   const steps = printOnly ? PRINT_STEPS : DEVICE_STEPS;
@@ -8,11 +25,31 @@ function OnDemandSteps({ current = 1, printOnly = false }) {
     <ol className="od-steps-bar" aria-label="Purchase steps">
       {steps.map((label, i) => {
         const n = i + 1;
-        const state = n < current ? "is-done" : n === current ? "is-current" : "";
-        return (
-          <li key={label} className={state} aria-current={n === current ? "step" : undefined}>
-            <span className="od-steps-no">{n}</span>
+        const done = n < current;
+        const isCurrent = n === current;
+        const to = done ? stepLink(n, printOnly) : "";
+        const content = (
+          <>
+            <span className="od-steps-no" aria-hidden="true">
+              {done ? <Check size={14} strokeWidth={3} /> : n}
+            </span>
             <span className="od-steps-label">{label}</span>
+            {done ? <span className="sr-only"> (done)</span> : null}
+          </>
+        );
+        return (
+          <li
+            key={label}
+            className={done ? "is-done" : isCurrent ? "is-current" : "is-upcoming"}
+            aria-current={isCurrent ? "step" : undefined}
+          >
+            {to ? (
+              <Link to={to} className="od-steps-link" title={`Go back to: ${label}`}>
+                {content}
+              </Link>
+            ) : (
+              content
+            )}
           </li>
         );
       })}
