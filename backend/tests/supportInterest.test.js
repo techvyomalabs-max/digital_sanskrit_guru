@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   SUPPORT_TYPES,
+  supportTypeLabel,
   validateSupportInterest,
   validateSupportInterestUpdate
 } = require("../utils/supportInterest");
@@ -68,4 +69,15 @@ test("admin updates allow only a known status and a note", () => {
   assert.equal(validateSupportInterestUpdate({}).ok, false);
   assert.equal(validateSupportInterestUpdate({ adminNote: "x".repeat(1001) }).ok, false);
   assert.deepEqual(validateSupportInterestUpdate({ adminNote: " Called back " }).update, { adminNote: "Called back" });
+});
+
+test("only Partner and Something else can be chosen for new requests", () => {
+  for (const supportType of ["sponsor", "donate", "volunteer"]) {
+    const result = validateSupportInterest({ ...valid, supportType });
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.supportType);
+  }
+  assert.equal(validateSupportInterest({ ...valid, supportType: "other" }).ok, true);
+  // Older requests keep their label in the admin list
+  assert.equal(supportTypeLabel("donate"), "Make a donation");
 });

@@ -85,10 +85,7 @@ function getDisplayPrice(product, country) {
 
 // Shown in the Sponsors & Partners section; each opens the Support us form with that option chosen
 const SUPPORT_WAYS = [
-  { type: "sponsor", icon: BookOpen, title: "Sponsor", text: "Fund a book, course or learning tool" },
-  { type: "institution", icon: Building2, title: "Partner", text: "Schools, universities and organisations" },
-  { type: "donate", icon: HandCoins, title: "Donate", text: "Keep Sanskrit learning accessible" },
-  { type: "volunteer", icon: HeartHandshake, title: "Volunteer", text: "Teach, review, translate or build" }
+  { type: "institution", icon: Building2, title: "Partner", text: "Schools, universities and organisations" }
 ];
 
 function Home() {
@@ -980,10 +977,10 @@ function Home() {
               Support Digital Sanskrit Guru
             </h2>
             <p>
-              We are looking for sponsors, institutions and volunteers who share our love for Sanskrit.
-              If you would like to help, we would love to hear from you.
+              We are looking for schools, universities and organisations who share our love for Sanskrit.
+              If you would like to partner with us, we would love to hear from you.
             </p>
-            <Link to="/support-us" className="home-support-cta-btn">
+            <Link to="/support-us?type=institution" className="home-support-cta-btn">
               Support us
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
