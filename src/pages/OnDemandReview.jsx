@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BookOpen, HardDrive, Printer, ShieldCheck } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
-import { BINDING_LABELS, PRINTABLE_ONLY, estimateSelection, formatRupees, loadOnDemandCatalog, printedPrice, readSelection, saveBundleToCart } from "../utils/onDemand";
+import { BINDING_LABELS, PRINTABLE_ONLY, estimateSelection, formatRupees, loadOnDemandCatalog, printedPrice, readSelection, saveBundleToCart, setPendingAction, takePendingAction } from "../utils/onDemand";
 import { useAuth } from "../hooks/useAuth";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./OnDemand.css";
@@ -23,6 +23,7 @@ function OnDemandReview() {
   // Saved to the account's cart; paid later on its own checkout
   const saveToCart = async () => {
     if (!token) {
+      setPendingAction({ type: "cart", from: "review" });
       navigate("/login?redirect=/ondemand/review");
       return;
     }
@@ -51,6 +52,18 @@ function OnDemandReview() {
       active = false;
     };
   }, []);
+
+  // Back from logging in after "Save bundle to cart" as a guest: save it now
+  useEffect(() => {
+    if (!token || !selection || selection.mode === PRINTABLE_ONLY) return;
+    if (!takePendingAction("cart", (a) => a.from === "review")) return;
+    saveBundleToCart(axios, token, selection)
+      .then(() => navigate("/cart"))
+      .catch((err) => {
+        setSaveError(err?.response?.data?.message || "Could not save the bundle. Please try again.");
+        setSaving(false);
+      });
+  }, [token, selection, navigate]);
 
   const settings = catalog?.settings;
   const est = useMemo(() => estimateSelection(settings, catalog?.products, selection), [settings, catalog, selection]);

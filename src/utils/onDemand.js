@@ -125,6 +125,32 @@ export function trailerEmbed(url) {
 }
 
 /** Saves a selection to the customer's cart (their account). Returns the saved bundle. */
+// What a guest was doing when we sent them to log in (heart a product, add to cart),
+// finished for them once they're signed in. Kept for this tab only, for 30 minutes.
+const PENDING_KEY = "dsg_ondemand_pending";
+const PENDING_MAX_AGE = 30 * 60 * 1000;
+
+export function setPendingAction(action) {
+  try {
+    window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...action, at: Date.now() }));
+  } catch {
+    /* storage unavailable: the customer just repeats the click */
+  }
+}
+
+// Returns the waiting action of this type (and forgets it), or null.
+// `matches` narrows it further, e.g. to the page the customer came back to.
+export function takePendingAction(type, matches = () => true) {
+  try {
+    const action = JSON.parse(window.sessionStorage.getItem(PENDING_KEY) || "null");
+    if (!action || action.type !== type || !matches(action)) return null;
+    window.sessionStorage.removeItem(PENDING_KEY);
+    return Date.now() - Number(action.at || 0) <= PENDING_MAX_AGE ? action : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function saveBundleToCart(axios, token, selection) {
   const { data } = await axios.post("/api/ondemand/bundles", { selection }, { headers: { Authorization: `Bearer ${token}` } });
   return data?.bundle;

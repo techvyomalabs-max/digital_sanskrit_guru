@@ -19,8 +19,7 @@ import {
   saveBundleToCart,
   saveSelection,
   storageGb,
-  trailerEmbed
-} from "../utils/onDemand";
+  trailerEmbed, setPendingAction, takePendingAction } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./Product.css";
 import "./OnDemand.css";
@@ -151,6 +150,7 @@ function OnDemandProduct() {
   // Printed books can go to the cart (paid later, on their own checkout)
   const addPrintedToCart = async () => {
     if (!token) {
+      setPendingAction({ type: "cart", from: "product", productId: product._id, binding, copies });
       navigate(`/login?redirect=${encodeURIComponent(`/ondemand/${product._id}`)}`);
       return;
     }
@@ -193,6 +193,24 @@ function OnDemandProduct() {
     });
     navigate("/ondemand/courses");
   };
+
+  // Back from logging in after "Add to cart" as a guest: finish adding it
+  useEffect(() => {
+    if (!token || !product) return;
+    const pending = takePendingAction("cart", (a) => a.from === "product" && a.productId === product._id);
+    if (!pending) return;
+    const quantity = Math.min(Math.max(Number(pending.copies) || 1, 1), 10);
+    saveBundleToCart(axios, token, {
+      mode: PRINTABLE_ONLY,
+      sourceProduct: product._id,
+      courses: [{ product: product._id, printable: pending.binding === "hardbind" ? "hardbind" : "softbind", quantity }]
+    })
+      .then(() => {
+        showToast("Added to your cart");
+        navigate("/cart");
+      })
+      .catch((err) => showToast(err?.response?.data?.message || "Could not add it to the cart. Please try again.", "error"));
+  }, [token, product, navigate, showToast]);
 
   if (failed) {
     return <div className="od-page"><p className="od-empty" role="alert">We couldn't load this product. Please try again.</p></div>;
