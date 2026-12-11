@@ -480,3 +480,13 @@ html.banner-active body {
   vertical-align: -0.1em;
   margin-inline-start: 0.3em;
 }
+
+/* Screen-reader-only text for CountUp (src/components/common/CountUp.jsx) */
+.count-up-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
