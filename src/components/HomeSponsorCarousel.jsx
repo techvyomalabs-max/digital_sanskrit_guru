@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Carousel } from "primereact/carousel";
+import { resolveLogoUrl, resolveWebsiteUrl } from "../utils/sponsorLinks";
 import "./HomeSponsorCarousel.css";
 
 const DESKTOP_VISIBLE = 5;
@@ -8,8 +9,6 @@ const RESPONSIVE_OPTIONS = [
   { breakpoint: "900px", numVisible: 3, numScroll: 1 },
   { breakpoint: "640px", numVisible: 2, numScroll: 1 }
 ];
-
-const isSafeUrl = (value) => /^https?:\/\//i.test(value) || /^\/(?!\/)/.test(value);
 
 function usePrefersReducedMotion() {
   const query = "(prefers-reduced-motion: reduce)";
@@ -26,15 +25,23 @@ function usePrefersReducedMotion() {
   return reduced;
 }
 
-function SponsorTile(sponsor) {
+function SponsorTile({ sponsor }) {
   const name = String(sponsor?.name || "").trim();
   const description = String(sponsor?.description || "").trim();
-  const logoUrl = String(sponsor?.logoUrl || "").trim();
-  const websiteUrl = String(sponsor?.websiteUrl || "").trim();
-  const hasLogo = Boolean(logoUrl) && isSafeUrl(logoUrl);
+  const logoUrl = resolveLogoUrl(sponsor?.logoUrl);
+  const websiteUrl = resolveWebsiteUrl(sponsor?.websiteUrl);
+  const [failedLogo, setFailedLogo] = useState("");
+  const hasLogo = Boolean(logoUrl) && failedLogo !== logoUrl;
 
   const content = hasLogo ? (
-    <img src={logoUrl} alt={name} loading="lazy" className="home-sponsor-tile-logo" />
+    <img
+      src={logoUrl}
+      alt={name}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      className="home-sponsor-tile-logo"
+      onError={() => setFailedLogo(logoUrl)}
+    />
   ) : (
     <span className="home-sponsor-tile-name">
       <strong>{name}</strong>
@@ -42,7 +49,7 @@ function SponsorTile(sponsor) {
     </span>
   );
 
-  if (/^https?:\/\//i.test(websiteUrl)) {
+  if (websiteUrl) {
     return (
       <a
         className="home-sponsor-tile"
@@ -64,6 +71,8 @@ function SponsorTile(sponsor) {
   );
 }
 
+const renderTile = (sponsor) => <SponsorTile sponsor={sponsor} />;
+
 function HomeSponsorCarousel({ sponsors }) {
   const reducedMotion = usePrefersReducedMotion();
   const [paused, setPaused] = useState(false);
@@ -76,7 +85,9 @@ function HomeSponsorCarousel({ sponsors }) {
     return (
       <ul className="home-sponsor-static" aria-label="Our sponsors and partners">
         {valid.map((sponsor, index) => (
-          <li key={sponsor._id || `${sponsor.name}-${index}`}>{SponsorTile(sponsor)}</li>
+          <li key={sponsor._id || `${sponsor.name}-${index}`}>
+            <SponsorTile sponsor={sponsor} />
+          </li>
         ))}
       </ul>
     );
@@ -96,7 +107,7 @@ function HomeSponsorCarousel({ sponsors }) {
     >
       <Carousel
         value={valid}
-        itemTemplate={SponsorTile}
+        itemTemplate={renderTile}
         numVisible={DESKTOP_VISIBLE}
         numScroll={1}
         responsiveOptions={RESPONSIVE_OPTIONS}

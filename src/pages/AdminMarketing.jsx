@@ -7,6 +7,7 @@ import MailmodoPanel from "../components/admin/MailmodoPanel";
 import MailmodoCampaignPanel from "../components/admin/MailmodoCampaignPanel";
 import { useAuth } from "../hooks/useAuth";
 import { uploadImageDataUrl } from "../utils/mediaUpload";
+import { resolveLogoUrl } from "../utils/sponsorLinks";
 import "./AdminMarketing.css";
 import "./AdminShared.css";
 
@@ -1636,8 +1637,13 @@ function AdminMarketing() {
                     {sponsors.map((sponsor, idx) => (
                       <div key={sponsor._id || idx} className="mkt-sponsor-item">
                         <div className="mkt-sponsor-item-info">
-                          {sponsor.logoUrl ? (
-                            <img src={sponsor.logoUrl} alt={sponsor.name} className="mkt-sponsor-item-logo" />
+                          {resolveLogoUrl(sponsor.logoUrl) ? (
+                            <img
+                              src={resolveLogoUrl(sponsor.logoUrl)}
+                              alt={sponsor.name}
+                              className="mkt-sponsor-item-logo"
+                              referrerPolicy="no-referrer"
+                            />
                           ) : (
                             <span className="mkt-sponsor-item-logo-placeholder">SVG</span>
                           )}
