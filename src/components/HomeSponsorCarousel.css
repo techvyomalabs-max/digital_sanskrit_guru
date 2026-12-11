@@ -99,3 +99,23 @@ a.home-sponsor-tile:focus-visible {
   color: var(--site-text, #2c2c2a);
   cursor: pointer;
 }
+
+/* Compact: inside the Support section's "Supported by" panel */
+.home-sponsor-static.is-compact {
+  gap: 12px;
+}
+
+.home-sponsor-static.is-compact > li {
+  flex: 0 1 220px;
+  width: auto;
+  min-width: 0;
+}
+
+.is-compact .home-sponsor-tile {
+  height: 108px;
+  padding: 14px 18px;
+}
+
+.home-sponsor-carousel.is-compact .p-carousel-item {
+  padding: 4px 6px;
+}

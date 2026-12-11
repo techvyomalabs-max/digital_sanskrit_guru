@@ -3,12 +3,21 @@ import { Carousel } from "primereact/carousel";
 import { resolveLogoUrl, resolveWebsiteUrl } from "../utils/sponsorLinks";
 import "./HomeSponsorCarousel.css";
 
-const DESKTOP_VISIBLE = 5;
-const RESPONSIVE_OPTIONS = [
-  { breakpoint: "1199px", numVisible: 4, numScroll: 1 },
-  { breakpoint: "900px", numVisible: 3, numScroll: 1 },
-  { breakpoint: "640px", numVisible: 2, numScroll: 1 }
-];
+// Full width: 5 tiles on desktop. Compact (half of the Support section): 3.
+const LAYOUTS = {
+  wide: {
+    visible: 5,
+    responsive: [
+      { breakpoint: "1199px", numVisible: 4, numScroll: 1 },
+      { breakpoint: "900px", numVisible: 3, numScroll: 1 },
+      { breakpoint: "640px", numVisible: 2, numScroll: 1 }
+    ]
+  },
+  compact: {
+    visible: 3,
+    responsive: [{ breakpoint: "640px", numVisible: 2, numScroll: 1 }]
+  }
+};
 
 function usePrefersReducedMotion() {
   const query = "(prefers-reduced-motion: reduce)";
@@ -73,7 +82,8 @@ function SponsorTile({ sponsor }) {
 
 const renderTile = (sponsor) => <SponsorTile sponsor={sponsor} />;
 
-function HomeSponsorCarousel({ sponsors }) {
+function HomeSponsorCarousel({ sponsors, compact = false }) {
+  const layout = compact ? LAYOUTS.compact : LAYOUTS.wide;
   const reducedMotion = usePrefersReducedMotion();
   const [paused, setPaused] = useState(false);
 
@@ -81,9 +91,9 @@ function HomeSponsorCarousel({ sponsors }) {
   if (!valid.length) return null;
 
   // Too few sponsors to fill a row: show them centred instead of scrolling the same logos round.
-  if (valid.length < DESKTOP_VISIBLE) {
+  if (valid.length < layout.visible) {
     return (
-      <ul className="home-sponsor-static" aria-label="Our sponsors and partners">
+      <ul className={`home-sponsor-static${compact ? " is-compact" : ""}`} aria-label="Our sponsors and partners">
         {valid.map((sponsor, index) => (
           <li key={sponsor._id || `${sponsor.name}-${index}`}>
             <SponsorTile sponsor={sponsor} />
@@ -95,7 +105,7 @@ function HomeSponsorCarousel({ sponsors }) {
 
   return (
     <div
-      className="home-sponsor-carousel"
+      className={`home-sponsor-carousel${compact ? " is-compact" : ""}`}
       role="region"
       aria-label="Our sponsors and partners"
       onMouseEnter={() => setPaused(true)}
@@ -108,9 +118,9 @@ function HomeSponsorCarousel({ sponsors }) {
       <Carousel
         value={valid}
         itemTemplate={renderTile}
-        numVisible={DESKTOP_VISIBLE}
+        numVisible={layout.visible}
         numScroll={1}
-        responsiveOptions={RESPONSIVE_OPTIONS}
+        responsiveOptions={layout.responsive}
         circular
         autoplayInterval={reducedMotion || paused ? 0 : 2500}
         showIndicators={false}

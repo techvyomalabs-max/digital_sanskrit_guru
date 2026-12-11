@@ -969,7 +969,10 @@ function Home() {
       </DeferredHomeSection>
 
       <DeferredHomeSection isReady={showSecondarySections} skeletonCount={2} label="Loading support section">
-        <section className="home-section home-deferred-section home-support-section" aria-labelledby="home-support-title">
+        <section
+          className={`home-section home-deferred-section home-support-section${sponsorsList.length ? " has-backers" : ""}`}
+          aria-labelledby="home-support-title"
+        >
           <div className="home-support-copy">
             <span className="home-section-kicker">Sponsors & Partners</span>
             <h2 id="home-support-title">
@@ -981,40 +984,38 @@ function Home() {
               If you would like to partner with us, we would love to hear from you.
             </p>
             <Link to="/support-us?type=institution" className="home-support-cta-btn">
-              Support us
+              Partner with us
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
 
-          <ul className="home-support-ways" aria-label="Ways to support">
-            {SUPPORT_WAYS.map((way) => {
-              const Icon = way.icon;
-              return (
-                <li key={way.type}>
-                  <Link to={`/support-us?type=${way.type}`} className="home-support-way">
-                    <span className="home-support-way-icon" aria-hidden="true"><Icon size={22} /></span>
-                    <span className="home-support-way-text">
-                      <strong>{way.title}</strong>
-                      <span>{way.text}</span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          {sponsorsList.length > 0 ? (
+            <div className="home-support-backers" aria-labelledby="home-support-backers-title">
+              <h3 id="home-support-backers-title" className="home-sponsors-title">Supported by</h3>
+              <Suspense fallback={<div className="home-sponsor-carousel-fallback" aria-hidden="true" />}>
+                <HomeSponsorCarousel sponsors={sponsorsList} compact />
+              </Suspense>
+            </div>
+          ) : (
+            <ul className="home-support-ways" aria-label="Ways to support">
+              {SUPPORT_WAYS.map((way) => {
+                const Icon = way.icon;
+                return (
+                  <li key={way.type}>
+                    <Link to={`/support-us?type=${way.type}`} className="home-support-way">
+                      <span className="home-support-way-icon" aria-hidden="true"><Icon size={22} /></span>
+                      <span className="home-support-way-text">
+                        <strong>{way.title}</strong>
+                        <span>{way.text}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       </DeferredHomeSection>
-
-      {sponsorsList.length > 0 && (
-        <DeferredHomeSection isReady={showSecondarySections} skeletonCount={1} label="Loading sponsors">
-          <section className="home-section home-deferred-section home-sponsors-section" aria-labelledby="home-sponsors-title">
-            <h2 id="home-sponsors-title" className="home-sponsors-title">Supported by</h2>
-            <Suspense fallback={<div className="home-sponsor-carousel-fallback" aria-hidden="true" />}>
-              <HomeSponsorCarousel sponsors={sponsorsList} />
-            </Suspense>
-          </section>
-        </DeferredHomeSection>
-      )}
     </div>
   );
 }
