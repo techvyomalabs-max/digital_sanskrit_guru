@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import { ArrowRight, BookOpen, Building2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, HandCoins, HandHeart, HeartHandshake, ShieldCheck, Truck, Zap } from "lucide-react";
@@ -16,6 +16,9 @@ import LoadingSpinner from "../components/common/LoadingSpinner";
 import { productPath } from "../utils/productLink";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { useSliderEdges } from "../hooks/useSliderEdges";
+
+// PrimeReact is only needed for the sponsor strip, so it loads in its own chunk.
+const HomeSponsorCarousel = lazy(() => import("../components/HomeSponsorCarousel"));
 
 // Shortcuts under the banner. Names match the store's categories (the Collection page also
 // resolves close spellings), so each tile opens that category.
@@ -106,6 +109,7 @@ function Home() {
   const [showFestiveOffersSection, setShowFestiveOffersSection] = useState(true);
   const [activeHeroBannerIndex, setActiveHeroBannerIndex] = useState(0);
   const [showSecondarySections, setShowSecondarySections] = useState(false);
+  const [sponsorsList, setSponsorsList] = useState([]);
   const spotlightRef = useRef(null);
   const festiveRef = useRef(null);
   const bundleRef = useRef(null);
@@ -171,6 +175,7 @@ function Home() {
         setCatalogPreviewProducts(
           Array.isArray(response.data?.catalogPreviewProducts) ? response.data.catalogPreviewProducts : []
         );
+        setSponsorsList(Array.isArray(response.data?.sponsors) ? response.data.sponsors : []);
       } catch {
         if (!active) return;
         setHomeLoadFailed(true);
@@ -183,6 +188,7 @@ function Home() {
         setBundleProducts([]);
         setFestiveOfferProducts([]);
         setCatalogPreviewProducts([]);
+        setSponsorsList([]);
       } finally {
         if (!active) return;
         setIsRetryingHomeData(false);
@@ -967,6 +973,18 @@ function Home() {
 
       <DeferredHomeSection isReady={showSecondarySections} skeletonCount={2} label="Loading support section">
         <section className="home-section home-deferred-section home-support-section" aria-labelledby="home-support-title">
+          {sponsorsList.length > 0 && (
+            <div className="home-support-sponsors">
+              <div className="home-support-sponsors-head">
+                <span className="home-section-kicker">Supported by</span>
+                <p>Institutions that keep Digital Sanskrit Guru going</p>
+              </div>
+              <Suspense fallback={<div className="home-sponsor-carousel-fallback" aria-hidden="true" />}>
+                <HomeSponsorCarousel sponsors={sponsorsList} />
+              </Suspense>
+            </div>
+          )}
+
           <div className="home-support-copy">
             <span className="home-section-kicker">Sponsors & Partners</span>
             <h2 id="home-support-title">
