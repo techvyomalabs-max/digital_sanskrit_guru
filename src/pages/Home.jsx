@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import { ArrowRight, BookOpen, Building2, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, HandCoins, HandHeart, HeartHandshake, ShieldCheck, Truck, Zap } from "lucide-react";
@@ -16,6 +16,11 @@ import LoadingSpinner from "../components/common/LoadingSpinner";
 import { productPath } from "../utils/productLink";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { useSliderEdges } from "../hooks/useSliderEdges";
+
+// PrimeReact is only needed for the sponsor strip and the stats cards, so they load
+// in their own chunks.
+const HomeStats = lazy(() => import("../components/HomeStats"));
+const HomeSponsorCarousel = lazy(() => import("../components/HomeSponsorCarousel"));
 
 // Shortcuts under the banner. Names match the store's categories (the Collection page also
 // resolves close spellings), so each tile opens that category.
@@ -82,10 +87,7 @@ function getDisplayPrice(product, country) {
 
 // Shown in the Sponsors & Partners section; each opens the Support us form with that option chosen
 const SUPPORT_WAYS = [
-  { type: "sponsor", icon: BookOpen, title: "Sponsor", text: "Fund a book, course or learning tool" },
-  { type: "institution", icon: Building2, title: "Partner", text: "Schools, universities and organisations" },
-  { type: "donate", icon: HandCoins, title: "Donate", text: "Keep Sanskrit learning accessible" },
-  { type: "volunteer", icon: HeartHandshake, title: "Volunteer", text: "Teach, review, translate or build" }
+  { type: "institution", icon: Building2, title: "Partner", text: "Schools, universities and organisations" }
 ];
 
 function Home() {
@@ -106,6 +108,7 @@ function Home() {
   const [showFestiveOffersSection, setShowFestiveOffersSection] = useState(true);
   const [activeHeroBannerIndex, setActiveHeroBannerIndex] = useState(0);
   const [showSecondarySections, setShowSecondarySections] = useState(false);
+  const [sponsorsList, setSponsorsList] = useState([]);
   const spotlightRef = useRef(null);
   const festiveRef = useRef(null);
   const bundleRef = useRef(null);
@@ -171,6 +174,7 @@ function Home() {
         setCatalogPreviewProducts(
           Array.isArray(response.data?.catalogPreviewProducts) ? response.data.catalogPreviewProducts : []
         );
+        setSponsorsList(Array.isArray(response.data?.sponsors) ? response.data.sponsors : []);
       } catch {
         if (!active) return;
         setHomeLoadFailed(true);
@@ -183,6 +187,7 @@ function Home() {
         setBundleProducts([]);
         setFestiveOfferProducts([]);
         setCatalogPreviewProducts([]);
+        setSponsorsList([]);
       } finally {
         if (!active) return;
         setIsRetryingHomeData(false);
@@ -928,45 +933,17 @@ function Home() {
             </div>
           </div>
 
-          <div className="home-stats-grid">
-            <div className="home-stat-card">
-              <div className="home-stat-icon-wrapper">
-                <svg width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
-              </div>
-              <strong className="home-stat-number">135,236</strong>
-              <span className="home-stat-title">Learners Served</span>
-              <span className="home-stat-desc">Sanskrit enthusiasts and students worldwide studying courses and using digital tools.</span>
-            </div>
-
-            <div className="home-stat-card">
-              <div className="home-stat-icon-wrapper">
-                <svg width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                </svg>
-              </div>
-              <strong className="home-stat-number">500+</strong>
-              <span className="home-stat-title">Products Available</span>
-              <span className="home-stat-desc">Interactive e-books, multimedia resources, and premium web/kindle learning editions.</span>
-            </div>
-
-            <div className="home-stat-card">
-              <div className="home-stat-icon-wrapper">
-                <svg width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <strong className="home-stat-number">15+ Years</strong>
-              <span className="home-stat-title">Operating History</span>
-              <span className="home-stat-desc">Promoting and preserving Sanskrit through modern digital education technologies since 2011.</span>
-            </div>
-          </div>
+          <Suspense fallback={<div className="home-stats-fallback" aria-hidden="true" />}>
+            <HomeStats />
+          </Suspense>
         </section>
       </DeferredHomeSection>
 
       <DeferredHomeSection isReady={showSecondarySections} skeletonCount={2} label="Loading support section">
-        <section className="home-section home-deferred-section home-support-section" aria-labelledby="home-support-title">
+        <section
+          className={`home-section home-deferred-section home-support-section${sponsorsList.length ? " has-backers" : ""}`}
+          aria-labelledby="home-support-title"
+        >
           <div className="home-support-copy">
             <span className="home-section-kicker">Sponsors & Partners</span>
             <h2 id="home-support-title">
@@ -974,31 +951,40 @@ function Home() {
               Support Digital Sanskrit Guru
             </h2>
             <p>
-              We are looking for sponsors, institutions and volunteers who share our love for Sanskrit.
-              If you would like to help, we would love to hear from you.
+              We are looking for schools, universities and organisations who share our love for Sanskrit.
+              If you would like to partner with us, we would love to hear from you.
             </p>
-            <Link to="/support-us" className="home-support-cta-btn">
-              Support us
+            <Link to="/support-us?type=institution" className="home-support-cta-btn">
+              Partner with us
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
 
-          <ul className="home-support-ways" aria-label="Ways to support">
-            {SUPPORT_WAYS.map((way) => {
-              const Icon = way.icon;
-              return (
-                <li key={way.type}>
-                  <Link to={`/support-us?type=${way.type}`} className="home-support-way">
-                    <span className="home-support-way-icon" aria-hidden="true"><Icon size={22} /></span>
-                    <span className="home-support-way-text">
-                      <strong>{way.title}</strong>
-                      <span>{way.text}</span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          {sponsorsList.length > 0 ? (
+            <div className="home-support-backers" aria-labelledby="home-support-backers-title">
+              <h3 id="home-support-backers-title" className="home-sponsors-title">Supported by</h3>
+              <Suspense fallback={<div className="home-sponsor-carousel-fallback" aria-hidden="true" />}>
+                <HomeSponsorCarousel sponsors={sponsorsList} compact />
+              </Suspense>
+            </div>
+          ) : (
+            <ul className="home-support-ways" aria-label="Ways to support">
+              {SUPPORT_WAYS.map((way) => {
+                const Icon = way.icon;
+                return (
+                  <li key={way.type}>
+                    <Link to={`/support-us?type=${way.type}`} className="home-support-way">
+                      <span className="home-support-way-icon" aria-hidden="true"><Icon size={22} /></span>
+                      <span className="home-support-way-text">
+                        <strong>{way.title}</strong>
+                        <span>{way.text}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       </DeferredHomeSection>
     </div>

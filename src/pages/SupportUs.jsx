@@ -1,18 +1,15 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import axios from "axios";
-import { BookOpen, Building2, CheckCircle2, HandCoins, HandHeart, HeartHandshake, MessageSquare, SendHorizontal } from "lucide-react";
+import { Building2, CheckCircle2, HandHeart, MessageSquare, SendHorizontal } from "lucide-react";
 import TurnstileWidget from "../components/common/TurnstileWidget";
 import { useAuth } from "../hooks/useAuth";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import "./SupportUs.css";
 
-// Mirrors SUPPORT_TYPES in backend/utils/supportInterest.js, which validates the choice
+// Mirrors OPEN_SUPPORT_TYPES in backend/utils/supportInterest.js, which validates the choice
 const SUPPORT_TYPES = [
-  { value: "sponsor", label: "Sponsor a product or course", icon: BookOpen, hint: "Help us create and share more learning material." },
   { value: "institution", label: "Partner as an institution", icon: Building2, hint: "Schools, universities and organisations working with us." },
-  { value: "donate", label: "Make a donation", icon: HandCoins, hint: "Support the work of keeping Sanskrit learning accessible." },
-  { value: "volunteer", label: "Volunteer my time or skills", icon: HeartHandshake, hint: "Teaching, reviewing, translating, design or technology." },
   { value: "other", label: "Something else", icon: MessageSquare, hint: "Have another idea? Tell us about it." }
 ];
 
@@ -42,7 +39,7 @@ function SupportUs() {
 
   useDocumentMetadata(
     "Support Us",
-    "Sponsor, partner with, donate to or volunteer for Digital Sanskrit Guru, and help keep Sanskrit learning accessible."
+    "Partner with Digital Sanskrit Guru as a school, university or organisation, and help keep Sanskrit learning accessible."
   );
 
   const update = (field) => (event) => {
@@ -124,8 +121,8 @@ function SupportUs() {
         </span>
         <h1>Support Digital Sanskrit Guru</h1>
         <p>
-          Our books, courses and learning tools exist to make Sanskrit easier to learn for everyone. If you would like
-          to sponsor, partner with us, donate or volunteer, tell us a little about yourself and we will get in touch.
+          Our books, courses and learning tools exist to make Sanskrit easier to learn for everyone. If your school,
+          university or organisation would like to partner with us, tell us a little about yourself and we will get in touch.
         </p>
       </section>
 
@@ -221,7 +218,7 @@ function SupportUs() {
               maxLength={MESSAGE_MAX}
               value={form.message}
               onChange={update("message")}
-              placeholder="For example: which product or course you would like to sponsor, or the skills you can offer."
+              placeholder="For example: your organisation, and how you would like to work with us."
               {...fieldProps("message")}
             />
             <span className="support-char-count">{form.message.length} / {MESSAGE_MAX}</span>

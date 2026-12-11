@@ -1,0 +1,121 @@
+.home-sponsor-carousel {
+  min-width: 0;
+}
+
+.home-sponsor-row {
+  min-width: 0;
+}
+
+/* Fade the tiles out at both edges */
+.home-sponsor-row .p-carousel-items-content {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+.home-sponsor-row .p-carousel-item {
+  padding: 6px 10px;
+  box-sizing: border-box;
+}
+
+.home-sponsor-static {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+
+.home-sponsor-static > li {
+  width: min(260px, 100%);
+}
+
+.home-sponsor-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 128px;
+  padding: 18px 22px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 16px;
+  background: #ffffff;
+  color: var(--site-text, #2c2c2a);
+  text-align: center;
+  text-decoration: none;
+  box-sizing: border-box;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+a.home-sponsor-tile:hover,
+a.home-sponsor-tile:focus-visible {
+  border-color: color-mix(in srgb, var(--site-button-bg, #c9922a) 55%, var(--site-border, #e2e8f0));
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+}
+
+.home-sponsor-tile-logo {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.home-sponsor-tile-name {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.home-sponsor-tile-name strong {
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.home-sponsor-tile-name span {
+  color: var(--site-text-soft, #57574f);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .home-sponsor-tile {
+    height: 104px;
+    padding: 14px;
+  }
+
+  .home-sponsor-tile-name strong {
+    font-size: 15px;
+  }
+}
+
+/* Prev / next buttons, shown only when reduced motion is on */
+.home-sponsor-row .p-carousel-prev,
+.home-sponsor-row .p-carousel-next {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--site-surface, #ffffff);
+  color: var(--site-text, #2c2c2a);
+  cursor: pointer;
+}
+
+/* Compact: inside the Support section's "Supported by" panel */
+.home-sponsor-static.is-compact {
+  gap: 12px;
+}
+
+.home-sponsor-static.is-compact > li {
+  flex: 0 1 220px;
+  width: auto;
+  min-width: 0;
+}
+
+.is-compact .home-sponsor-tile {
+  height: 108px;
+  padding: 14px 18px;
+}
+
+.home-sponsor-carousel.is-compact .p-carousel-item {
+  padding: 4px 6px;
+}
