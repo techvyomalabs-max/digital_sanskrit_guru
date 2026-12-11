@@ -1,0 +1,189 @@
+/* Scale & Experience cards (PrimeReact Card, ProgressBar and Tag; no PrimeReact theme) */
+.home-stats-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6, 24px);
+  margin-top: var(--space-4, 16px);
+}
+
+.home-stats-card {
+  --stat-accent: var(--site-link, #2563eb);
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--stat-accent) 12%, transparent) 0, transparent 55%),
+    var(--site-surface, #ffffff);
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: var(--radius-lg, 14px);
+  box-shadow: var(--premium-shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.08));
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.home-stats-card--courses {
+  --stat-accent: var(--site-button-bg, #d97706);
+}
+
+.home-stats-card--years {
+  --stat-accent: color-mix(in srgb, var(--site-link, #2563eb) 55%, var(--site-button-bg, #d97706));
+}
+
+/* Accent strip along the top */
+.home-stats-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--stat-accent);
+}
+
+.home-stats-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--stat-accent) 45%, var(--site-border, #e2e8f0));
+  box-shadow: var(--premium-shadow-md, 0 10px 24px rgba(15, 23, 42, 0.1));
+}
+
+.home-stats-card .p-card-body,
+.home-stats-card .p-card-content {
+  height: 100%;
+}
+
+.home-stats-card .p-card-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-6, 24px) var(--space-5, 20px);
+  box-sizing: border-box;
+}
+
+.home-stats-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--space-3, 12px);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--stat-accent) 12%, var(--site-surface, #ffffff));
+  color: var(--stat-accent);
+  transition: transform 0.25s ease;
+}
+
+.home-stats-card:hover .home-stats-icon {
+  transform: rotate(-6deg) scale(1.08);
+}
+
+.home-stats-number {
+  color: var(--site-text, #1f2937);
+  font-size: clamp(30px, 3.2vw, 40px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-stats-title {
+  margin: 8px 0 6px;
+  color: var(--site-text, #1f2937);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.home-stats-desc {
+  margin: 0;
+  color: var(--site-text-soft, #57574f);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* Learners: progress towards the 1 million mission */
+.home-stats-goal {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: var(--space-4, 16px);
+}
+
+.home-stats-goal-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--site-text-soft, #57574f);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.home-stats-progress.p-progressbar {
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--stat-accent) 12%, var(--site-surface-muted, #f1f5f9));
+}
+
+.home-stats-progress .p-progressbar-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--stat-accent), var(--site-button-bg, #d97706)) !important;
+  transition-duration: 1.4s;
+}
+
+/* Tags */
+.home-stats-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: var(--space-4, 16px);
+}
+
+.home-stats-tag.p-tag {
+  padding: 3px 12px;
+  border: 1px solid color-mix(in srgb, var(--stat-accent) 30%, transparent);
+  background: color-mix(in srgb, var(--stat-accent) 10%, var(--site-surface, #ffffff));
+  color: color-mix(in srgb, var(--stat-accent) 80%, #000000);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.home-stats-tag--strong.p-tag {
+  background: var(--stat-accent);
+  border-color: var(--stat-accent);
+  color: #ffffff;
+}
+
+@media (max-width: 900px) {
+  .home-stats-cards {
+    grid-template-columns: 1fr;
+    gap: var(--space-4, 16px);
+  }
+}
+
+/* Phones: shorter cards, the description is left out (as before) */
+@media (max-width: 640px) {
+  .home-stats-card .p-card-content {
+    padding: var(--space-4, 16px);
+  }
+
+  .home-stats-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  .home-stats-desc {
+    display: none;
+  }
+
+  .home-stats-tags,
+  .home-stats-goal {
+    padding-top: var(--space-3, 12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-stats-card,
+  .home-stats-icon,
+  .home-stats-progress .p-progressbar-value {
+    transition: none;
+  }
+}

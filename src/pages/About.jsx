@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card } from "primereact/card";
 import { ArrowRight, BookOpen, Compass, Cpu, Eye, Sparkles, Target, Users } from "lucide-react";
+import CountUp from "../components/common/CountUp";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { formatCount, LEARNERS_WORLDWIDE, SANSKRIT_COURSES, VYOMA_FOUNDED_YEAR } from "../data/communityStats";
 import "./About.css";
@@ -13,50 +13,6 @@ const COMMUNITY_STATS = [
 
 // Counts up from 0 the first time the number scrolls into view. Shows the final number
 // straight away with reduced motion or without IntersectionObserver.
-const canAnimateCount = () =>
-  typeof window !== "undefined" &&
-  typeof IntersectionObserver !== "undefined" &&
-  !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-function CountUp({ value, suffix = "" }) {
-  const ref = useRef(null);
-  const [animate] = useState(canAnimateCount);
-  const [shown, setShown] = useState(() => (animate ? 0 : value));
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || !animate) return undefined;
-
-    let frame = 0;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        const start = performance.now();
-        const tick = (now) => {
-          const progress = Math.min((now - start) / 1400, 1);
-          setShown(value * (1 - Math.pow(1 - progress, 3)));
-          if (progress < 1) frame = requestAnimationFrame(tick);
-        };
-        frame = requestAnimationFrame(tick);
-      },
-      { threshold: 0.4 }
-    );
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, [animate, value]);
-
-  return (
-    <span ref={ref} className="about-stat-value">
-      <span aria-hidden="true">{formatCount(shown)}{suffix}</span>
-      <span className="about-sr-only">{formatCount(value)}{suffix}</span>
-    </span>
-  );
-}
-
 function About() {
   useDocumentMetadata(
     "About Us",
@@ -155,7 +111,7 @@ function About() {
               return (
                 <Card key={stat.label} className="about-stat-card">
                   <span className="about-stat-icon" aria-hidden="true"><Icon size={24} /></span>
-                  <CountUp value={stat.value} suffix={stat.suffix} />
+                  <CountUp value={stat.value} suffix={stat.suffix} format={formatCount} className="about-stat-value" />
                   <span className="about-stat-label">{stat.label}</span>
                 </Card>
               );
