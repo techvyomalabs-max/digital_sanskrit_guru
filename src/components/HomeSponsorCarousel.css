@@ -1,6 +1,4 @@
 .home-sponsor-carousel {
-  display: grid;
-  gap: 4px;
   min-width: 0;
 }
 
@@ -8,87 +6,86 @@
   min-width: 0;
 }
 
-/* Fade the cards out at both edges */
+/* Fade the tiles out at both edges */
 .home-sponsor-row .p-carousel-items-content {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
 }
 
 .home-sponsor-row .p-carousel-item {
-  padding: 6px;
+  padding: 6px 10px;
   box-sizing: border-box;
 }
 
-/* Mirror the track so it moves the other way, then mirror each card back */
-.home-sponsor-row--reverse .p-carousel-items-content,
-.home-sponsor-row--reverse .p-carousel-item {
-  transform: scaleX(-1);
+.home-sponsor-static {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
 }
 
-.home-sponsor-card {
+.home-sponsor-static > li {
+  width: min(260px, 100%);
+}
+
+.home-sponsor-tile {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 100%;
-  min-height: 68px;
-  padding: 10px 16px 10px 10px;
+  justify-content: center;
+  height: 128px;
+  padding: 18px 22px;
   border: 1px solid var(--site-border, #e2e8f0);
-  border-radius: 14px;
-  background: var(--site-surface, #ffffff);
+  border-radius: 16px;
+  background: #ffffff;
   color: var(--site-text, #2c2c2a);
+  text-align: center;
   text-decoration: none;
   box-sizing: border-box;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-a.home-sponsor-card:hover,
-a.home-sponsor-card:focus-visible {
-  border-color: color-mix(in srgb, var(--site-button-bg, #c9922a) 60%, var(--site-border, #e2e8f0));
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+a.home-sponsor-tile:hover,
+a.home-sponsor-tile:focus-visible {
+  border-color: color-mix(in srgb, var(--site-button-bg, #c9922a) 55%, var(--site-border, #e2e8f0));
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
 }
 
-.home-sponsor-logo {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  overflow: hidden;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--site-button-bg, #c9922a) 16%, var(--site-surface, #ffffff));
-  color: color-mix(in srgb, var(--site-button-bg, #c9922a) 70%, #000);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-.home-sponsor-logo img {
-  width: 100%;
-  height: 100%;
+.home-sponsor-tile-logo {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
-  background: #ffffff;
 }
 
-.home-sponsor-text {
+.home-sponsor-tile-name {
   display: grid;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
-.home-sponsor-text strong,
-.home-sponsor-text span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.home-sponsor-tile-name strong {
+  font-size: 18px;
+  line-height: 1.25;
 }
 
-.home-sponsor-text strong {
-  font-size: 15px;
-}
-
-.home-sponsor-text span {
+.home-sponsor-tile-name span {
   color: var(--site-text-soft, #57574f);
   font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .home-sponsor-tile {
+    height: 104px;
+    padding: 14px;
+  }
+
+  .home-sponsor-tile-name strong {
+    font-size: 15px;
+  }
 }
 
 /* Prev / next buttons, shown only when reduced motion is on */
@@ -101,10 +98,4 @@ a.home-sponsor-card:focus-visible {
   background: var(--site-surface, #ffffff);
   color: var(--site-text, #2c2c2a);
   cursor: pointer;
-}
-
-.home-sponsor-row .p-carousel-prev:disabled,
-.home-sponsor-row .p-carousel-next:disabled {
-  opacity: 0.4;
-  cursor: default;
 }

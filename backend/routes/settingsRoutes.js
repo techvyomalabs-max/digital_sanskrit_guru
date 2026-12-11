@@ -363,7 +363,8 @@ function normalizeSettings(settings) {
     heroBannerProductId: heroBanners[0]?.productId || "",
     heroBanners,
     homeSectionVisibility: {
-      festiveOffers: settings?.homeSectionVisibility?.festiveOffers !== false
+      festiveOffers: settings?.homeSectionVisibility?.festiveOffers !== false,
+      sponsors: settings?.homeSectionVisibility?.sponsors !== false
     },
     collectionFilterVisibility: {
       festiveOffers: settings?.collectionFilterVisibility?.festiveOffers !== false
@@ -874,10 +875,15 @@ router.put("/", protect, admin, (req, res, next) => {
   settings.heroBanners = nextHeroBanners;
   settings.heroBannerImage = nextHeroBanners[0]?.image || "";
   settings.heroBannerProductId = nextHeroBanners[0]?.productId || "";
+  // Each switch keeps its saved value unless this request sends it, so the Dashboard
+  // (festive offers) and Marketing → Sponsors (sponsors) can save without resetting each other.
+  const homeSectionSwitch = (key) =>
+    hasHomeSectionVisibility && typeof req.body.homeSectionVisibility[key] === "boolean"
+      ? req.body.homeSectionVisibility[key]
+      : settings?.homeSectionVisibility?.[key] !== false;
   settings.homeSectionVisibility = {
-    festiveOffers: hasHomeSectionVisibility
-      ? req.body?.homeSectionVisibility?.festiveOffers !== false
-      : settings?.homeSectionVisibility?.festiveOffers !== false
+    festiveOffers: homeSectionSwitch("festiveOffers"),
+    sponsors: homeSectionSwitch("sponsors")
   };
   settings.collectionFilterVisibility = {
     festiveOffers: hasCollectionFilterVisibility

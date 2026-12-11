@@ -2307,29 +2307,22 @@
   }
 }
 
-/* Sponsor strip across the top of the Support section */
-.home-support-sponsors {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  padding-bottom: clamp(16px, 2.4vw, 28px);
-  border-bottom: 1px solid var(--site-border, #e2e8f0);
+/* "Supported by" logo strip, after the Support section */
+.home-sponsors-section {
+  padding-top: clamp(22px, 3vw, 36px) !important;
+  padding-bottom: clamp(22px, 3vw, 36px) !important;
 }
 
-.home-support-sponsors-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.home-support-sponsors-head p {
-  margin: 0;
+.home-sponsors-title {
+  margin: 0 0 18px;
   color: var(--site-text-soft, #57574f);
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-align: center;
+  text-transform: uppercase;
 }
 
 .home-sponsor-carousel-fallback {
-  min-height: 160px;
+  min-height: 140px;
 }

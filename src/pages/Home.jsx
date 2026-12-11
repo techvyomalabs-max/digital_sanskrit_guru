@@ -973,18 +973,6 @@ function Home() {
 
       <DeferredHomeSection isReady={showSecondarySections} skeletonCount={2} label="Loading support section">
         <section className="home-section home-deferred-section home-support-section" aria-labelledby="home-support-title">
-          {sponsorsList.length > 0 && (
-            <div className="home-support-sponsors">
-              <div className="home-support-sponsors-head">
-                <span className="home-section-kicker">Supported by</span>
-                <p>Institutions that keep Digital Sanskrit Guru going</p>
-              </div>
-              <Suspense fallback={<div className="home-sponsor-carousel-fallback" aria-hidden="true" />}>
-                <HomeSponsorCarousel sponsors={sponsorsList} />
-              </Suspense>
-            </div>
-          )}
-
           <div className="home-support-copy">
             <span className="home-section-kicker">Sponsors & Partners</span>
             <h2 id="home-support-title">
@@ -1019,6 +1007,17 @@ function Home() {
           </ul>
         </section>
       </DeferredHomeSection>
+
+      {sponsorsList.length > 0 && (
+        <DeferredHomeSection isReady={showSecondarySections} skeletonCount={1} label="Loading sponsors">
+          <section className="home-section home-deferred-section home-sponsors-section" aria-labelledby="home-sponsors-title">
+            <h2 id="home-sponsors-title" className="home-sponsors-title">Supported by</h2>
+            <Suspense fallback={<div className="home-sponsor-carousel-fallback" aria-hidden="true" />}>
+              <HomeSponsorCarousel sponsors={sponsorsList} />
+            </Suspense>
+          </section>
+        </DeferredHomeSection>
+      )}
     </div>
   );
 }

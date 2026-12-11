@@ -34,6 +34,8 @@ function AdminMarketing() {
   const [editingSponsorId, setEditingSponsorId] = useState(null);
   const [isSavingSponsors, setIsSavingSponsors] = useState(false);
   const [sponsorsMsg, setSponsorsMsg] = useState("");
+  const [showSponsorsSection, setShowSponsorsSection] = useState(true);
+  const [isSavingSponsorsSwitch, setIsSavingSponsorsSwitch] = useState(false);
 
   // ── Overview state ─────────────────────────────────────────────────────────
   const [stats, setStats] = useState(null);
@@ -184,6 +186,7 @@ function AdminMarketing() {
       if (res.data?.sponsors) {
         setSponsors(res.data.sponsors);
       }
+      setShowSponsorsSection(res.data?.homeSectionVisibility?.sponsors !== false);
     } catch (err) {
       console.error("Failed to load settings data", err);
     }
@@ -652,6 +655,26 @@ function AdminMarketing() {
       );
     } finally {
       setIsSavingSponsors(false);
+    }
+  };
+
+  // Saves straight away; only the sponsors switch is sent, so festive offers keeps its value.
+  const toggleSponsorsSection = async (nextValue) => {
+    setIsSavingSponsorsSwitch(true);
+    setSponsorsMsg("");
+    try {
+      const res = await axios.put(
+        "/api/settings",
+        { homeSectionVisibility: { sponsors: nextValue } },
+        { headers: getAuthHeaders() }
+      );
+      setShowSponsorsSection(res.data?.homeSectionVisibility?.sponsors ?? nextValue);
+      setSponsorsMsg(nextValue ? "Supported by section is now shown on the home page." : "Supported by section is now hidden on the home page.");
+      window.dispatchEvent(new CustomEvent("siteSettingsUpdated"));
+    } catch (err) {
+      setSponsorsMsg(err?.response?.data?.message || "Failed to update the home page section.");
+    } finally {
+      setIsSavingSponsorsSwitch(false);
     }
   };
 
@@ -1527,7 +1550,8 @@ function AdminMarketing() {
               <div className="card mkt-card mkt-sponsor-form-card">
                 <h3>{editingSponsorId !== null ? "Edit Sponsor" : "Add New Sponsor"}</h3>
                 <p className="mkt-hint">
-                  Custom sponsors display their logo image. Leaving "Logo URL" empty maps the sponsor to its preset vector SVG icon (or fallback icon) matching its name.
+                  Logos are shown on a white tile, so a wide logo with a white or transparent background works best.
+                  If "Logo URL" is empty, the sponsor's name is shown instead.
                 </p>
                 <form onSubmit={handleAddOrUpdateSponsor}>
                   <div className="mkt-field">
@@ -1580,6 +1604,18 @@ function AdminMarketing() {
 
               {/* List card */}
               <div className="card mkt-card mkt-sponsor-list-card">
+                <label className="mkt-toggle mkt-sponsor-visibility">
+                  <input
+                    type="checkbox"
+                    checked={showSponsorsSection}
+                    disabled={isSavingSponsorsSwitch}
+                    onChange={(e) => toggleSponsorsSection(e.target.checked)}
+                  />
+                  <span>
+                    Show the "Supported by" section on the home page
+                    {isSavingSponsorsSwitch ? " (saving…)" : ""}
+                  </span>
+                </label>
                 <div className="mkt-sponsor-list-head">
                   <h3>Sponsor List</h3>
                   <button className="primary-btn" onClick={saveSponsorsSettings} disabled={isSavingSponsors || sponsors.length === 0}>
