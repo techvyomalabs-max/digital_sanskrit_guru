@@ -8,6 +8,10 @@ const SUPPORT_TYPES = [
   { value: "other", label: "Something else" }
 ];
 
+// The options the form offers now. The rest stay in SUPPORT_TYPES so older requests
+// keep their label in the admin list and stay valid in the database.
+const OPEN_SUPPORT_TYPES = ["institution", "other"];
+
 const SUPPORT_STATUSES = ["new", "contacted", "closed"];
 
 const LIMITS = {
@@ -60,7 +64,7 @@ function validateSupportInterest(body = {}) {
     errors.organisation = `Please keep this under ${LIMITS.organisation.max} characters.`;
   }
 
-  if (!SUPPORT_TYPES.some((type) => type.value === value.supportType)) {
+  if (!OPEN_SUPPORT_TYPES.includes(value.supportType)) {
     errors.supportType = "Please choose how you would like to support us.";
   }
 
@@ -94,6 +98,7 @@ function validateSupportInterestUpdate(body = {}) {
 
 module.exports = {
   SUPPORT_TYPES,
+  OPEN_SUPPORT_TYPES,
   SUPPORT_STATUSES,
   LIMITS,
   supportTypeLabel,

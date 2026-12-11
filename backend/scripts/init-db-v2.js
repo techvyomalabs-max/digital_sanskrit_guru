@@ -259,7 +259,10 @@ const storeSettingsSchema = new mongoose.Schema(
     heroBannerImage: { type: String, default: "" },
     heroBannerProductId: { type: String, default: "" },
     heroBanners: { type: Array, default: [] },
-    homeSectionVisibility: { festiveOffers: { type: Boolean, default: true } },
+    homeSectionVisibility: {
+      festiveOffers: { type: Boolean, default: true },
+      sponsors: { type: Boolean, default: true }
+    },
     collectionFilterVisibility: { festiveOffers: { type: Boolean, default: true } },
     orderConfirmationEmail: {
       subjectTemplate: { type: String, default: "Order Confirmed — {{SITE_NAME}}" },

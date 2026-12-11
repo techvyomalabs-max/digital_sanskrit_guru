@@ -542,6 +542,10 @@ const storeSettingsSchema = new mongoose.Schema(
       festiveOffers: {
         type: Boolean,
         default: true
+      },
+      sponsors: {
+        type: Boolean,
+        default: true
       }
     },
     collectionFilterVisibility: {
