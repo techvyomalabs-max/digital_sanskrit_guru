@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
 import { AlertTriangle, ArrowRight, HardDrive, Printer, Trash2 } from "lucide-react";
 import "../../pages/OnDemand.css";
-import { useAuth } from "../../hooks/useAuth";
+import { useOnDemandCart } from "../../utils/onDemandCart";
 import { BINDING_LABELS, PRINTABLE_ONLY, onDemandProductPath, saveSelection } from "../../utils/onDemand";
 
 // OnDemand bundles saved to the cart. Each is paid on its own checkout (it becomes an
@@ -11,23 +10,14 @@ import { BINDING_LABELS, PRINTABLE_ONLY, onDemandProductPath, saveSelection } fr
 const money = (v) => `₹${(Number(v) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function OnDemandCartSection({ onCount = null }) {
-  const { token } = useAuth();
   const navigate = useNavigate();
-  const [bundles, setBundles] = useState([]);
+  const { bundles, remove: removeBundle, refresh } = useOnDemandCart();
   const [removing, setRemoving] = useState("");
-  const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
 
+  // Up to date whenever the Cart page opens
   useEffect(() => {
-    if (!token) return undefined;
-    let active = true;
-    axios
-      .get("/api/ondemand/bundles", auth())
-      .then(({ data }) => active && setBundles(Array.isArray(data?.bundles) ? data.bundles : []))
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [auth, token]);
+    refresh();
+  }, [refresh]);
 
   useEffect(() => {
     if (onCount) onCount(bundles.length);
@@ -38,8 +28,7 @@ function OnDemandCartSection({ onCount = null }) {
   const remove = async (bundle) => {
     setRemoving(bundle._id);
     try {
-      await axios.delete(`/api/ondemand/bundles/${bundle._id}`, auth());
-      setBundles((prev) => prev.filter((b) => b._id !== bundle._id));
+      await removeBundle(bundle._id);
     } catch {
       // keep it listed; the next visit tries again
     } finally {
@@ -69,6 +58,9 @@ function OnDemandCartSection({ onCount = null }) {
           const others = lines.filter((l) => l.kind !== "device");
           const source = bundle.selection?.sourceProduct;
           const image = lines.find((l) => l.image)?.image || "";
+          // Printed books: name the book, not just "Printed books"
+          const bookNames = printOnly ? others.map((l) => String(l.name || "").replace(/:\s*printed book.*$/i, "")).filter(Boolean) : [];
+          const printTitle = bookNames.length ? `${bookNames[0]}${bookNames.length > 1 ? ` + ${bookNames.length - 1} more` : ""}` : "Printed book";
           return (
             <div key={bundle._id} className="cart-item">
               <div className="cart-item-top-row">
@@ -80,7 +72,7 @@ function OnDemandCartSection({ onCount = null }) {
                     <span className="cart-item-category-pill">{printOnly ? <Printer size={11} /> : <HardDrive size={11} />}{printOnly ? "Printed book" : "OnDemand device"}</span>
                   </div>
                   <h3 className="cart-item-title">
-                    {printOnly ? "Printed books" : device ? device.name : `${bundle.selection?.storage || ""} device`}
+                    {printOnly ? printTitle : device ? device.name : `${bundle.selection?.storage || ""} device`}
                   </h3>
                   {quote ? (
                     <ul className="od-cart-lines">

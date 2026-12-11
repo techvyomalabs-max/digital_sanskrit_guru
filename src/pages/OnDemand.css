@@ -1445,3 +1445,15 @@ body.od-modal-open {
   background: var(--site-surface-2, #f1f5f9);
   color: var(--site-text-soft, #64748b);
 }
+
+/* Checkout: keep "Back to your bundle" on one line on phones */
+.od-checkout-back {
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .od-checkout-back {
+    padding: 6px 4px;
+    font-size: 13px;
+  }
+}

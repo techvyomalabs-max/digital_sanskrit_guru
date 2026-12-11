@@ -12,6 +12,7 @@ import { PRINTABLE_ONLY, clearSelection, onDemandProductPath, readSelection } fr
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./Checkout.css";
 import "./OnDemand.css";
+import { refreshOnDemandCart } from "../utils/onDemandCart";
 
 const EMPTY_ADDRESS = { name: "", phone: "", address: "", landmark: "", city: "", state: "", pincode: "", country: "India" };
 const INDIAN_STATES = getStatesForCountry("India");
@@ -173,7 +174,10 @@ function OnDemandCheckout() {
             clearSelection();
             // Bought from the cart: take it out of the cart
             if (selection?.savedBundleId) {
-              axios.delete(`/api/ondemand/bundles/${selection.savedBundleId}`, auth()).catch(() => {});
+              axios
+                .delete(`/api/ondemand/bundles/${selection.savedBundleId}`, auth())
+                .then(refreshOnDemandCart)
+                .catch(() => {});
             }
             setPlacedId(String(data.orderId));
           } catch (err) {
@@ -237,7 +241,7 @@ function OnDemandCheckout() {
           {quote ? <span className="checkout-heading-count">{itemCount} {itemCount === 1 ? "item" : "items"}</span> : null}
         </div>
         <div className="checkout-heading-right">
-          <Link to={backLink} className="checkout-back-link">
+          <Link to={backLink} className="checkout-back-link od-checkout-back">
             <ArrowLeft size={15} />
             <span>{printOnly ? "Back to the product" : "Back to your bundle"}</span>
           </Link>

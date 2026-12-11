@@ -48,6 +48,7 @@ import { useCart } from "../../hooks/useCart";
 import { useWishlist } from "../../hooks/useWishlist";
 import { Usb } from "lucide-react";
 import { useOnDemandWishlist } from "../../utils/onDemandWishlist";
+import { useOnDemandCart } from "../../utils/onDemandCart";
 import { useDeliveryLocation } from "../../hooks/useDeliveryLocation";
 import { useToast } from "../../hooks/useToast";
 import { CategoryIcon, getCategoryIcon } from "../../utils/categoryIcons";
@@ -552,9 +553,12 @@ function Navbar({ bannerActive = false }) {
     );
   }, [activeAddress]);
 
+  // Store items plus OnDemand bundles in the cart (each bundle counts as one)
+  const onDemandCart = useOnDemandCart();
+  const onDemandBundleCount = onDemandCart.bundles.length;
   const totalCartCount = useMemo(
-    () => cartItems.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0),
-    [cartItems]
+    () => cartItems.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0) + onDemandBundleCount,
+    [cartItems, onDemandBundleCount]
   );
 
   const linkClassName = ({ isActive }) =>

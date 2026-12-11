@@ -1,6 +1,7 @@
 // OnDemand device bundles: the customer's selection is kept in the browser between the
 // picker (/ondemand) and checkout (/ondemand/checkout). Prices are always worked out again
 // by the server; these helpers only show an estimate.
+import { refreshOnDemandCart } from "./onDemandCart";
 
 const STORAGE_KEY = "dsg_ondemand_selection";
 
@@ -153,5 +154,6 @@ export function takePendingAction(type, matches = () => true) {
 
 export async function saveBundleToCart(axios, token, selection) {
   const { data } = await axios.post("/api/ondemand/bundles", { selection }, { headers: { Authorization: `Bearer ${token}` } });
+  refreshOnDemandCart();
   return data?.bundle;
 }
