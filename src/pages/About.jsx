@@ -1,106 +1,103 @@
-import React from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Cpu, Award, Users } from "lucide-react";
+import { ArrowRight, Compass, Cpu, Eye, Sparkles, Target } from "lucide-react";
+import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import "./About.css";
 
 function About() {
+  useDocumentMetadata(
+    "About Us",
+    "Digital Sanskrit Guru is an initiative of Vyoma Linguistic Labs Foundation, a non-profit dedicated to the preservation, learning and promotion of Sanskrit."
+  );
+
   return (
     <div className="about-page">
-      {/* Hero Section */}
       <section className="about-hero">
         <div className="about-hero-content">
-          <h1>About Us</h1>
+          <span className="about-hero-tagline">Saṃskṛta • Saṃskṛti • Saṃskāra</span>
+          <h1>Bringing Sanskrit Closer to Every Learner</h1>
           <p className="about-hero-subtitle">
-            Bridging Ancient Wisdom and Modern Technology to Spread Sanskrit Consciousness Globally.
+            Digital Sanskrit Guru is an initiative of <strong>Vyoma Linguistic Labs Foundation</strong>, a non-profit
+            organisation dedicated to the preservation, learning and promotion of Sanskrit.
           </p>
         </div>
       </section>
 
-      {/* Main Content */}
       <div className="about-container">
-        {/* Our Story */}
         <section className="about-section story-section">
           <div className="about-card">
-            <h2>Our Journey</h2>
+            <h2>About Digital Sanskrit Guru</h2>
             <p>
-              Digital Sanskrit Guru is part of the initiative driven by <strong>Vyoma Linguistic Labs Foundation</strong>, 
-              a multidisciplinary non-profit organization dedicated to preservation, learning, and promotion of Sanskrit.
+              Digital Sanskrit Guru is Vyoma&apos;s dedicated platform for Sanskrit learning resources. It brings together
+              structured digital courses, learning kits, grammar books and reference materials in one place, so learners
+              can easily find the right resource for every stage of their journey.
             </p>
             <p>
-              Our journey began in 2010 when our founders noticed the challenges many face while trying to master Sanskrit grammar 
-              and scriptures. While the desire to learn was immense, the availability of specialized scholars was limited, especially for those 
-              balancing learning with modern careers. The realization that <strong>technology is the bridge</strong> led to the birth of 
-              our dedicated linguistic practice.
-            </p>
-          </div>
-        </section>
-
-        {/* Features / Pillars */}
-        <section className="about-pillars">
-          <div className="pillar-card">
-            <div className="pillar-icon-wrap">
-              <Cpu size={28} className="pillar-icon" />
-            </div>
-            <h3>Smart Tech Integration</h3>
-            <p>
-              We design interactive e-learning modules, digital reference materials, and applications 
-              to make Sanskrit learning intuitive and accessible from anywhere.
-            </p>
-          </div>
-
-          <div className="pillar-card">
-            <div className="pillar-icon-wrap">
-              <BookOpen size={28} className="pillar-icon" />
-            </div>
-            <h3>Authentic Scholarship</h3>
-            <p>
-              Every course and product is created in close collaboration with Sanskrit scholars, 
-              preserving the traditional roots of the language.
-            </p>
-          </div>
-
-          <div className="pillar-card">
-            <div className="pillar-icon-wrap">
-              <Users size={28} className="pillar-icon" />
-            </div>
-            <h3>Symphony of Minds</h3>
-            <p>
-              Our unique strength is the close collaboration between technology experts and 
-              passionate Sanskrit scholars working towards a shared vision.
+              From first lessons in the language to advanced study of grammar and literature, Digital Sanskrit Guru
+              supports individuals and families in learning Sanskrit in a way that suits their needs.
             </p>
           </div>
         </section>
 
-        {/* Vision & Mission */}
+        <section className="about-pillars about-pillars--two">
+          <div className="pillar-card">
+            <div className="pillar-icon-wrap">
+              <Compass size={28} className="pillar-icon" aria-hidden="true" />
+            </div>
+            <h3>Why We Exist</h3>
+            <p>
+              Sanskrit is more than a language. It is a living tradition of knowledge, wisdom and values. Since 2012,
+              Vyoma has been striving to make this rich tradition accessible to everyone who seeks to learn and
+              experience it, wherever they are.
+            </p>
+          </div>
+
+          <div className="pillar-card">
+            <div className="pillar-icon-wrap">
+              <Cpu size={28} className="pillar-icon" aria-hidden="true" />
+            </div>
+            <h3>How We Work</h3>
+            <p>
+              Our learning resources are developed in collaboration with experienced Sanskrit scholars and made
+              accessible to learners through the thoughtful use of technology. For us, technology is a means of
+              Sevā, never the purpose itself.
+            </p>
+          </div>
+        </section>
+
         <section className="about-section vision-mission-grid">
           <div className="about-card vision-card">
-            <h2>Our Core Mission</h2>
+            <h2>
+              <Eye size={22} aria-hidden="true" className="about-card-icon" />
+              Our Vision
+            </h2>
             <p>
-              To create active Sanskrit consciousness and help over <strong>1 million learners</strong> study, 
-              practice, and appreciate the language. We aim to bring fulfillment, focus, and cultural value 
-              to people's lives through the practice of Sanskrit.
+              To create active Sanskrit consciousness across the world and contribute towards making Sanskrit a living
+              and practised language in society.
             </p>
           </div>
           <div className="about-card mission-card">
-            <h2>Founding Inspiration</h2>
-            <p>
-              Our work is guided and inspired by the lifelong dedication of Smt. Ananthalakshmi Natarajan 
-              to Saṃskṛta and Saṃskṛti, alongside pioneering perspectives on language rejuvenation and active 
-              preservation. Under the mentorship of Shri B. Krishnamurthy, we strive to use the best of technology 
-              to share the treasures of Sanskrit with the world.
+            <h2>
+              <Target size={22} aria-hidden="true" className="about-card-icon" />
+              Our Mission
+            </h2>
+            <p className="about-mission-statement">
+              To reach <strong>1 million learners</strong> worldwide.
             </p>
           </div>
         </section>
 
-        {/* CTA Section */}
         <section className="about-cta">
-          <h2>Join Our Sanskrit Learning Community</h2>
+          <span className="about-cta-icon" aria-hidden="true"><Sparkles size={26} /></span>
+          <h2>Begin Your Journey</h2>
           <p>
-            Explore our collection of learning kits, grammar books, and digital courses designed 
-            for students, scholars, and language enthusiasts.
+            Whether you are a beginner, a dedicated student or a scholar, Digital Sanskrit Guru offers a wide range of
+            resources, including books, products, bundled offerings, multimedia resources, learning kits, audio devices
+            and web-based learning solutions to support your Sanskrit learning journey.
           </p>
+          <p className="about-cta-blessing">Let us join hands in the Sevā of Saṃskṛta, Saṃskṛti and Saṃskāra.</p>
           <Link to="/collection" className="about-cta-btn">
-            Explore Collection
+            Explore Our Collection
+            <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </section>
       </div>
