@@ -6,9 +6,11 @@
 // images, each with the Printer's name, the order and the time drawn into it, through a
 // print link that expires after a few minutes (utils/printerAccess.js signs it).
 //
-// Files live privately in S3 (<prefix>/private/print-file/<uuid>.pdf) when S3 is set up,
-// otherwise on this server's disk (backend/storage/print-files, not in git) so it also
-// works on a laptop.
+// Files live privately in S3 (<prefix>/private/print-file/<uuid>.pdf) when S3 is set up:
+// the admin's browser uploads straight to S3 with a signed form, the same way product
+// images are uploaded (utils/mediaPresign.js), and adoptUploadedPrintFile() checks it.
+// Without S3 (a laptop), the PDF is sent to this server and kept on its disk
+// (backend/storage/print-files, not in git).
 
 const crypto = require("crypto");
 const fs = require("fs");
@@ -41,7 +43,7 @@ function isPdf(buffer) {
 
 // Keys are made here and only ever read back from our own database
 const LOCAL_KEY = /^local:[0-9a-f-]{36}\.pdf$/;
-const S3_KEY = /^s3:[A-Za-z0-9/_-]+\/private\/print-file\/[0-9a-f-]{36}\.pdf$|^s3:private\/print-file\/[0-9a-f-]{36}\.pdf$/;
+const S3_KEY = /^s3:(?:[^\s]+\/)?private\/print-file\/[0-9a-f-]{36}\.pdf$/;
 
 async function savePrintFile(buffer) {
   if (!isPdf(buffer)) {
@@ -83,6 +85,42 @@ async function loadPrintFile(storageKey) {
     return Buffer.from(await out.Body.transformToByteArray());
   }
   throw new Error("Unknown print file.");
+}
+
+/**
+ * A PDF the admin's browser uploaded straight to S3 (key from a print-file presign):
+ * checks it is a real PDF within the size limit and counts its pages. A file that fails
+ * the check is deleted. Returns { storageKey, pages, size }.
+ */
+async function adoptUploadedPrintFile(key) {
+  const cfg = s3Config();
+  if (!cfg) throw new Error("File storage is not set up.");
+  const { HeadObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
+  const client = s3Client(cfg);
+  const reject = async (message) => {
+    await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key })).catch(() => {});
+    const err = new Error(message);
+    err.status = 400;
+    throw err;
+  };
+  let head;
+  try {
+    head = await client.send(new HeadObjectCommand({ Bucket: cfg.bucket, Key: key }));
+  } catch {
+    const err = new Error("The upload didn't finish. Please upload the PDF again.");
+    err.status = 400;
+    throw err;
+  }
+  if (Number(head.ContentLength) > MAX_PDF_BYTES) return reject("The PDF is larger than 80 MB.");
+  const buffer = await loadPrintFile(`s3:${key}`);
+  if (!isPdf(buffer)) return reject("Upload a PDF file.");
+  let pages;
+  try {
+    pages = await countPages(buffer);
+  } catch (err) {
+    return reject(err.message);
+  }
+  return { storageKey: `s3:${key}`, pages, size: buffer.length };
 }
 
 // The old file stays where it is (the log keeps who replaced it); nothing is deleted here.
@@ -215,4 +253,4 @@ async function renderPage(storageKey, pageNo, watermark) {
   return canvas.encode("jpeg", 88);
 }
 
-module.exports = { savePrintFile, loadPrintFile, renderPage, isPdf, MAX_PDF_BYTES };
+module.exports = { adoptUploadedPrintFile, savePrintFile, loadPrintFile, renderPage, isPdf, MAX_PDF_BYTES };

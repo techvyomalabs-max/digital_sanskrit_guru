@@ -86,3 +86,94 @@ test("device names in login emails", () => {
   assert.equal(browserName("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"), "Chrome on Windows");
   assert.equal(browserName(""), "Unknown browser on unknown system");
 });
+
+// --- Direct-to-S3 upload of print files (same flow as product images) ---------------
+
+const S3_ENV = {
+  AWS_REGION: "ap-south-1",
+  AWS_ACCESS_KEY_ID: "fake-access-key-id",
+  AWS_SECRET_ACCESS_KEY: "fake-secret-access-key",
+  S3_BUCKET: "test-media-bucket",
+  S3_PREFIX: "media/uploads",
+  MEDIA_CDN_URL: "https://cdn.example.com"
+};
+
+function withS3Env(fn) {
+  return async () => {
+    const saved = {};
+    for (const [k, v] of Object.entries(S3_ENV)) {
+      saved[k] = process.env[k];
+      process.env[k] = v;
+    }
+    try {
+      await fn();
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  };
+}
+
+test("print files get a private signed S3 upload for PDFs up to 80 MB", withS3Env(async () => {
+  const { createPresignedUpload, isPrintFileKey } = require("../utils/mediaPresign");
+  const up = await createPresignedUpload({ kind: "print-file", contentType: "application/pdf" });
+  assert.match(up.key, /^media\/uploads\/private\/print-file\/[0-9a-f-]{36}\.pdf$/);
+  assert.equal(up.publicUrl, null, "no public link");
+  const policy = JSON.parse(Buffer.from(up.fields.Policy, "base64").toString("utf8"));
+  assert.deepEqual(policy.conditions.find((c) => Array.isArray(c) && c[0] === "content-length-range"), ["content-length-range", 1, 80 * 1024 * 1024]);
+  assert.equal(isPrintFileKey(up.key), true);
+  assert.equal(isPrintFileKey("media/uploads/private/return-evidence/6f1c2d7e-0000-4000-8000-000000000000.jpg"), false);
+  assert.equal(isPrintFileKey("media/uploads/product/6f1c2d7e-0000-4000-8000-000000000000.pdf"), false);
+  // Images keep their own rules: no PDFs, 2 MB
+  await assert.rejects(() => createPresignedUpload({ kind: "product", contentType: "application/pdf" }), (e) => e.status === 400);
+  await assert.rejects(() => createPresignedUpload({ kind: "print-file", contentType: "image/png" }), (e) => e.status === 400);
+}));
+
+test("the general image upload can't be used for print files", async () => {
+  const { handlePresign } = require("../routes/mediaRoutes");
+  let status = 0;
+  const res = { status(c) { status = c; return this; }, json() { return this; } };
+  await handlePresign({ body: { kind: "print-file", contentType: "application/pdf" } }, res);
+  assert.equal(status, 400);
+});
+
+test("an uploaded print file is checked: not a PDF is deleted and refused, a PDF is accepted", withS3Env(async () => {
+  const { S3Client } = require("@aws-sdk/client-s3");
+  const { adoptUploadedPrintFile } = require("../utils/printFiles");
+  const realSend = S3Client.prototype.send;
+  const deleted = [];
+  let body = Buffer.from("<html>not a pdf</html>");
+  S3Client.prototype.send = async function (cmd) {
+    const name = cmd.constructor.name;
+    if (name === "HeadObjectCommand") return { ContentLength: body.length };
+    if (name === "GetObjectCommand") return { Body: { transformToByteArray: async () => new Uint8Array(body) } };
+    if (name === "DeleteObjectCommand") { deleted.push(cmd.input.Key); return {}; }
+    throw new Error(`unexpected ${name}`);
+  };
+  try {
+    const key = "media/uploads/private/print-file/6f1c2d7e-0000-4000-8000-000000000000.pdf";
+    await assert.rejects(() => adoptUploadedPrintFile(key), (e) => e.status === 400 && /PDF/.test(e.message));
+    assert.deepEqual(deleted, [key]);
+    body = await tinyPdf();
+    const saved = await adoptUploadedPrintFile(key);
+    assert.equal(saved.storageKey, `s3:${key}`);
+    assert.equal(saved.pages, 2);
+  } finally {
+    S3Client.prototype.send = realSend;
+  }
+}));
+
+function tinyPdf() {
+  const PDFDocument = require("pdfkit");
+  return new Promise((resolve) => {
+    const doc = new PDFDocument();
+    const chunks = [];
+    doc.on("data", (c) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.text("Page one");
+    doc.addPage().text("Page two");
+    doc.end();
+  });
+}

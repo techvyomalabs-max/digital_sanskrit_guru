@@ -6,14 +6,15 @@ const OnDemandOrder = require("../models/OnDemandOrder");
 const OnDemandSavedBundle = require("../models/OnDemandSavedBundle");
 const OnDemandWishlist = require("../models/OnDemandWishlist");
 const { notifyOnDemandOrder } = require("../utils/onDemandMessages");
-const { savePrintFile } = require("../utils/printFiles");
+const { savePrintFile, adoptUploadedPrintFile } = require("../utils/printFiles");
+const { createPresignedUpload, getMediaConfig, isPrintFileKey } = require("../utils/mediaPresign");
 const { logPrinterEvent } = require("../utils/printerAccess");
 const StoreSettings = require("../models/StoreSettings");
 const User = require("../models/User");
 const protect = require("../middleware/authMiddleware");
 const admin = require("../middleware/adminMiddleware");
 const { requireAdminPage } = require("../middleware/adminMiddleware");
-const { paymentRateLimiter } = require("../utils/spamFilter");
+const { paymentRateLimiter, mediaRateLimiter } = require("../utils/spamFilter");
 const { logAdminAction } = require("../utils/adminAudit");
 const getRazorpayClient = require("../utils/razorpay");
 const { toMinorUnits } = require("../utils/currency");
@@ -503,46 +504,102 @@ router.put("/admin/products/:id", adminOnly, async (req, res) => {
   }
 });
 
-// POST /api/ondemand/admin/products/:id/print-file: the book PDF the print shop prints from
-// (body = the PDF itself). Stored privately; customers never get it.
+// Book PDFs the print shop prints from. Stored privately; customers never get them.
+// With S3 set up, the browser uploads straight to S3, like product images:
+//   1. POST .../print-file/presign  -> a signed upload form (or { mode: "server" } without S3)
+//   2. the browser posts the PDF to S3
+//   3. POST .../print-file/confirm { key, fileName } -> checked and saved on the product
+// Without S3 (a laptop): POST .../print-file with the PDF as the body.
+
+async function attachPrintFile(req, product, saved, fileName) {
+  const actor = await User.findById(req.user).select("name email").lean();
+  const replaced = Boolean(product.printFile?.storageKey);
+  product.printFile = {
+    storageKey: saved.storageKey,
+    fileName: clip(fileName || "book.pdf", 200),
+    size: saved.size,
+    pages: saved.pages,
+    uploadedAt: new Date(),
+    uploadedBy: actor?.name || actor?.email || ""
+  };
+  await product.save();
+  await logPrinterEvent(req, actor ? { _id: req.user, ...actor } : null, {
+    type: "print-file-uploaded",
+    product: product._id,
+    productName: product.name,
+    detail: `${replaced ? "Replaced" : "Added"}: ${product.printFile.fileName}, ${saved.pages} pages`
+  });
+  await logAdminAction({
+    req,
+    actorName: actor?.name,
+    actorEmail: actor?.email,
+    action: "ondemand-print-file-uploaded",
+    entityType: "ondemand-product",
+    entityId: String(product._id),
+    entityLabel: product.name,
+    summary: `${replaced ? "Replaced" : "Added"} the print file of ${product.name} (${saved.pages} pages)`
+  });
+  const f = product.printFile;
+  return { fileName: f.fileName, size: f.size, pages: f.pages, uploadedAt: f.uploadedAt, uploadedBy: f.uploadedBy };
+}
+
+async function productForPrintFile(req, res) {
+  if (!isId(req.params.id)) {
+    res.status(400).json({ message: "Invalid product." });
+    return null;
+  }
+  const product = await OnDemandProduct.findOne({ _id: req.params.id, isDeleted: { $ne: true } });
+  if (!product) res.status(404).json({ message: "Product not found." });
+  return product;
+}
+
+// POST /api/ondemand/admin/products/:id/print-file/presign
+router.post("/admin/products/:id/print-file/presign", adminOnly, mediaRateLimiter, async (req, res) => {
+  try {
+    const product = await productForPrintFile(req, res);
+    if (!product) return undefined;
+    if (!getMediaConfig().configured) return res.json({ mode: "server" });
+    const upload = await createPresignedUpload({ kind: "print-file", contentType: "application/pdf" });
+    return res.json({ mode: "s3", url: upload.url, fields: upload.fields, key: upload.key });
+  } catch (error) {
+    return sendError(res, error, "Could not prepare the upload.");
+  }
+});
+
+// POST /api/ondemand/admin/products/:id/print-file/confirm { key, fileName }
+router.post("/admin/products/:id/print-file/confirm", adminOnly, async (req, res) => {
+  try {
+    const product = await productForPrintFile(req, res);
+    if (!product) return undefined;
+    const key = String(req.body?.key || "");
+    if (!isPrintFileKey(key)) return res.status(400).json({ message: "Unknown upload. Please upload the PDF again." });
+    const saved = await adoptUploadedPrintFile(key);
+    const printFile = await attachPrintFile(req, product, saved, req.body?.fileName);
+    return res.json({ printFile });
+  } catch (error) {
+    if (error?.status === 400) return res.status(400).json({ message: error.message });
+    return sendError(res, error, "Could not save the print file.");
+  }
+});
+
+// POST /api/ondemand/admin/products/:id/print-file (body = the PDF): only without S3
 router.post(
   "/admin/products/:id/print-file",
   adminOnly,
+  (req, res, next) => {
+    // With S3 the PDF goes straight to S3, never through this server
+    if (getMediaConfig().configured) return res.status(409).json({ message: "Upload the PDF with the direct upload (refresh the page and try again)." });
+    return next();
+  },
   express.raw({ type: "application/pdf", limit: "80mb" }),
   async (req, res) => {
     try {
-      if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
-      const product = await OnDemandProduct.findOne({ _id: req.params.id, isDeleted: { $ne: true } });
-      if (!product) return res.status(404).json({ message: "Product not found." });
+      const product = await productForPrintFile(req, res);
+      if (!product) return undefined;
       const saved = await savePrintFile(req.body);
-      const actor = await User.findById(req.user).select("name email").lean();
-      const replaced = Boolean(product.printFile?.storageKey);
-      product.printFile = {
-        storageKey: saved.storageKey,
-        fileName: clip(req.get("x-file-name") ? decodeURIComponent(req.get("x-file-name")) : "book.pdf", 200),
-        size: saved.size,
-        pages: saved.pages,
-        uploadedAt: new Date(),
-        uploadedBy: actor?.name || actor?.email || ""
-      };
-      await product.save();
-      await logPrinterEvent(req, actor ? { _id: req.user, ...actor } : null, {
-        type: "print-file-uploaded",
-        product: product._id,
-        productName: product.name,
-        detail: `${replaced ? "Replaced" : "Added"}: ${product.printFile.fileName}, ${saved.pages} pages`
-      });
-      await logAdminAction({
-        req,
-        actorName: actor?.name,
-        actorEmail: actor?.email,
-        action: "ondemand-print-file-uploaded",
-        entityType: "ondemand-product",
-        entityId: String(product._id),
-        entityLabel: product.name,
-        summary: `${replaced ? "Replaced" : "Added"} the print file of ${product.name} (${saved.pages} pages)`
-      });
-      return res.json({ printFile: { fileName: product.printFile.fileName, size: saved.size, pages: saved.pages, uploadedAt: product.printFile.uploadedAt, uploadedBy: product.printFile.uploadedBy } });
+      const fileName = req.get("x-file-name") ? decodeURIComponent(req.get("x-file-name")) : "book.pdf";
+      const printFile = await attachPrintFile(req, product, saved, fileName);
+      return res.json({ printFile });
     } catch (error) {
       if (error?.type === "entity.too.large") return res.status(413).json({ message: "The PDF is larger than 80 MB." });
       if (error?.status === 400) return res.status(400).json({ message: error.message });

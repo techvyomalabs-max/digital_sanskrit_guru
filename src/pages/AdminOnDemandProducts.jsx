@@ -49,6 +49,21 @@ function toForm(p) {
   };
 }
 
+// Posts a file to S3 with a presigned form (no auth header: the form is the permission)
+function postToS3(plan, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    Object.entries(plan.fields || {}).forEach(([k, v]) => form.append(k, v));
+    form.append("file", file, "book.pdf");
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", plan.url);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("The upload to storage failed. Please try again.")));
+    xhr.onerror = () => reject(new Error("The upload to storage failed. Check your connection and try again."));
+    xhr.send(form);
+  });
+}
+
 // The book PDF the print shop prints from. Kept private: customers never get it, and the
 // print shop only sees watermarked page images through the Print queue.
 function PrintFileField({ productId, printFile, auth, onChange }) {
@@ -74,13 +89,25 @@ function PrintFileField({ productId, printFile, auth, onChange }) {
     setBusy(true);
     setMessage("Uploading…");
     try {
-      const { data } = await axios.post(`/api/ondemand/admin/products/${productId}/print-file`, file, {
-        headers: { ...auth().headers, "Content-Type": "application/pdf", "X-File-Name": encodeURIComponent(file.name) }
-      });
+      const base = `/api/ondemand/admin/products/${productId}/print-file`;
+      const { data: plan } = await axios.post(`${base}/presign`, {}, auth());
+      let data;
+      if (plan?.mode === "s3") {
+        // Straight to S3 with a signed form, like product images (never through our server)
+        await postToS3(plan, file, (pct) => setMessage(`Uploading… ${pct}%`));
+        setMessage("Checking the PDF…");
+        ({ data } = await axios.post(`${base}/confirm`, { key: plan.key, fileName: file.name }, auth()));
+      } else {
+        // No S3 (e.g. a laptop): send it to the server
+        ({ data } = await axios.post(base, file, {
+          headers: { ...auth().headers, "Content-Type": "application/pdf", "X-File-Name": encodeURIComponent(file.name) },
+          onUploadProgress: (e) => e.total && setMessage(`Uploading… ${Math.round((e.loaded / e.total) * 100)}%`)
+        }));
+      }
       onChange(data.printFile);
       setMessage("");
     } catch (err) {
-      setMessage(err?.response?.data?.message || "Could not upload the PDF.");
+      setMessage(err?.response?.data?.message || err?.message || "Could not upload the PDF.");
     } finally {
       setBusy(false);
     }
