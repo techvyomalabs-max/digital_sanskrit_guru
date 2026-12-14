@@ -235,6 +235,7 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
   app.use("/api/admin/reviews", requireDatabase, reviewAdminRoutes);
   app.use("/api/admin/wp-archive", requireDatabase, require("./routes/wpArchiveRoutes"));
   app.use("/api/ondemand", requireDatabase, require("./routes/onDemandRoutes"));
+  app.use("/api/printer", requireDatabase, require("./routes/printerRoutes"));
 
   // ── Legacy URL & trailing-slash redirects ─────────────────────────────────
   app.use(createRedirectMiddleware(legacyRedirectMap));

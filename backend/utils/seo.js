@@ -93,6 +93,8 @@ const APP_ROUTES = [
   "/admin/coupons",
   "/admin/financial-dashboard",
   "/admin/marketing",
+  "/admin/print-queue",
+  "/admin/printer-activity",
   "/admin/ondemand/orders",
   "/admin/ondemand/orders/:id",
   "/admin/ondemand/products",

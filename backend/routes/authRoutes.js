@@ -26,6 +26,7 @@ const { LOG_FILE: SECURITY_LOG_FILE, readTail, pageLogs } = require("../utils/se
 const { ACTIVE_WINDOWS_MS, computeUserOverview, userListSort } = require("../utils/userInsights");
 const Order = require("../models/Order");
 
+const { PRINTER_ROLE, PRINTER_PAGE, isPrinter, onPrinterLogin, onPrinterLoginFailed } = require("../utils/printerAccess");
 const router = express.Router();
 
 const isWhatsAppOtpRequired = async () => {
@@ -514,6 +515,8 @@ router.post("/login", authLimiter, honeypotMiddleware, turnstileMiddleware, asyn
     // account is deleted or blocked; everyone else gets the same "Invalid email or password".
     const passwordMatches = await bcrypt.compare(password, user?.password || LOGIN_TIMING_HASH).catch(() => false);
     if (!user || !passwordMatches) {
+      // Print-shop accounts: logged, and super admins are emailed after repeated failures
+      if (user && isPrinter(user)) await onPrinterLoginFailed(req, user);
       return res.status(401).json({ message: "Invalid email or password." });
     }
 
@@ -538,6 +541,9 @@ router.post("/login", authLimiter, honeypotMiddleware, turnstileMiddleware, asyn
     const allowedPages = adminLevel === 1
       ? ALL_ADMIN_PAGES
       : (Array.isArray(user.allowedPages) && user.allowedPages.length > 0 ? user.allowedPages : ["dashboard"]);
+
+    // Print-shop accounts: every login is logged and emailed to the super admins
+    if (isPrinter(user)) await onPrinterLogin(req, user);
 
     return res.json({
       _id: user._id,
@@ -588,7 +594,9 @@ router.put("/make-admin", protect, admin, admin.requireSuperAdmin, async (req, r
     const requestedLevel = Number(req.body.adminLevel || 1);
     const adminLevel = [1, 2].includes(requestedLevel) ? requestedLevel : 1;
     const requestedRole = String(req.body.adminRole || (adminLevel === 1 ? "Super Admin" : "Custom Sub-Admin")).trim();
-    const allowedPages = sanitizeAllowedPages(req.body.allowedPages, adminLevel === 1);
+    // A Printer (print shop) is always level 2 with only the Print queue
+    const printerRole = adminLevel === 2 && requestedRole === PRINTER_ROLE;
+    const allowedPages = printerRole ? [PRINTER_PAGE] : sanitizeAllowedPages(req.body.allowedPages, adminLevel === 1);
 
     if (!email) {
       return res.status(400).json({ message: "Email is required" });
@@ -652,7 +660,9 @@ router.put("/update-admin-role", protect, admin, admin.requireSuperAdmin, async 
     const requestedLevel = Number(req.body.adminLevel || 1);
     const adminLevel = [1, 2].includes(requestedLevel) ? requestedLevel : 1;
     const requestedRole = String(req.body.adminRole || (adminLevel === 1 ? "Super Admin" : "Custom Sub-Admin")).trim();
-    const allowedPages = sanitizeAllowedPages(req.body.allowedPages, adminLevel === 1);
+    // A Printer (print shop) is always level 2 with only the Print queue
+    const printerRole = adminLevel === 2 && requestedRole === PRINTER_ROLE;
+    const allowedPages = printerRole ? [PRINTER_PAGE] : sanitizeAllowedPages(req.body.allowedPages, adminLevel === 1);
 
     if (!userId) {
       return res.status(400).json({ message: "User ID is required." });
@@ -688,6 +698,8 @@ router.put("/update-admin-role", protect, admin, admin.requireSuperAdmin, async 
       return res.json({ message: `Revoked admin access for ${targetUser.email}` });
     }
 
+    // Changing to or from Printer signs the account out everywhere, so its access changes at once
+    if ((targetUser.adminRole === PRINTER_ROLE) !== printerRole) targetUser.tokenVersion = Number(targetUser.tokenVersion || 0) + 1;
     targetUser.isAdmin = true;
     targetUser.adminLevel = adminLevel;
     targetUser.adminRole = adminLevel === 1 ? "Super Admin" : requestedRole;

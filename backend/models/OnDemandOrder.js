@@ -50,6 +50,9 @@ const lineSchema = new mongoose.Schema(
     binding: { type: String, default: "" },
     price: { type: Number, required: true, min: 0 },
     quantity: { type: Number, default: 1, min: 1 },
+    // Printed books: copies printed so far, and extra prints a super admin approved
+    printCount: { type: Number, default: 0, min: 0 },
+    extraPrints: { type: Number, default: 0, min: 0 },
     hsnSac: { type: String, default: "" },
     gstRate: { type: Number, default: 0 },
     tax: { type: taxSchema, required: true }
@@ -103,6 +106,9 @@ const onDemandOrderSchema = new mongoose.Schema(
       ],
       default: []
     },
+    // Printed books ready (set by the print shop)
+    printedAt: { type: Date, default: null },
+    printedBy: { type: String, default: "" },
     courier: { type: String, default: "", maxlength: 80 },
     trackingNumber: { type: String, default: "", maxlength: 80 },
     trackingUrl: { type: String, default: "", maxlength: 500 },

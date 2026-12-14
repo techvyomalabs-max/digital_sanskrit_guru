@@ -1,0 +1,235 @@
+/* OnDemand Print queue (print-shop staff) */
+
+.pq-list {
+  display: grid;
+  gap: 16px;
+}
+
+.pq-empty {
+  padding: 24px 0;
+}
+
+.pq-order-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.pq-order-head h2 {
+  margin: 0 0 4px;
+}
+
+.pq-lines td {
+  vertical-align: top;
+}
+
+.pq-line-actions {
+  text-align: right;
+}
+
+.pq-reprint {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.pq-reprint input {
+  min-width: 220px;
+  padding: 7px 10px;
+  border: 1px solid var(--admin-border, #d1d5db);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.pq-ship-to {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--admin-border, #e5e7eb);
+}
+
+.pq-ship-to h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.pq-ship-to p {
+  margin: 0 0 4px;
+}
+
+.pq-ship {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+/* No selecting or dragging anything on the Print queue page */
+body.pq-no-select {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body.pq-no-select input,
+body.pq-no-select textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* The layer holding what goes to the printer */
+.pq-print-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: #525659;
+  overflow: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pq-print-status {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px;
+  background: #1f2937;
+  color: #fff;
+  font-weight: 600;
+}
+
+.pq-print-pages {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px 0;
+}
+
+.pq-page {
+  display: block;
+  width: min(794px, 92vw);
+  height: auto;
+  background: #fff;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.pq-sheet {
+  width: min(794px, 92vw);
+  background: #fff;
+  color: #111;
+  padding: 48px;
+  box-sizing: border-box;
+}
+
+.pq-sheet h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+}
+
+.pq-sheet h2 {
+  margin: 28px 0 8px;
+  font-size: 16px;
+}
+
+.pq-sheet-meta {
+  margin: 0 0 20px;
+  color: #555;
+  font-size: 13px;
+}
+
+.pq-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pq-sheet th,
+.pq-sheet td {
+  border: 1px solid #999;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.pq-sheet .num {
+  text-align: right;
+}
+
+.pq-sheet address {
+  font-style: normal;
+  line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+  .pq-order-head {
+    flex-direction: column;
+  }
+
+  .pq-line-actions {
+    text-align: left;
+  }
+
+  .pq-reprint {
+    justify-content: flex-start;
+  }
+
+  .pq-reprint input {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+/* Printing: only the print layer, one book page per sheet of paper */
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  body.pq-printing > *:not(.pq-print-layer) {
+    display: none !important;
+  }
+
+  .pq-print-layer {
+    position: static;
+    overflow: visible;
+    background: #fff;
+  }
+
+  .pq-print-status {
+    display: none;
+  }
+
+  .pq-print-pages {
+    display: block;
+    padding: 0;
+  }
+
+  .pq-page {
+    width: 100%;
+    height: 100vh;
+    object-fit: contain;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .pq-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .pq-sheet {
+    width: 100%;
+    padding: 18mm;
+  }
+}
+
+/* Never print the queue page itself */
+@media print {
+  body:not(.pq-printing) .pq-page-root {
+    display: none !important;
+  }
+}

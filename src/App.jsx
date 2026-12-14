@@ -75,6 +75,8 @@ const OnDemandProduct = lazy(() => import("./pages/OnDemandProduct"));
 const OnDemandCourses = lazy(() => import("./pages/OnDemandCourses"));
 const OnDemandReview = lazy(() => import("./pages/OnDemandReview"));
 const AdminOnDemandOrders = lazy(() => import("./pages/AdminOnDemandOrders"));
+const AdminPrintQueue = lazy(() => import("./pages/AdminPrintQueue"));
+const AdminPrinterActivity = lazy(() => import("./pages/AdminPrinterActivity"));
 const AdminOnDemandOrderDetails = lazy(() => import("./pages/AdminOnDemandOrderDetails"));
 const AdminOnDemandProducts = lazy(() => import("./pages/AdminOnDemandProducts"));
 const AdminOnDemandSettings = lazy(() => import("./pages/AdminOnDemandSettings"));
@@ -522,6 +524,22 @@ function App() {
             element={
               <AdminRoute requiredPage="always">
                 <AdminTrash />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/print-queue"
+            element={
+              <AdminRoute requiredPage="print-queue">
+                <AdminPrintQueue />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/printer-activity"
+            element={
+              <AdminRoute requiredPage="super-admin">
+                <AdminPrinterActivity />
               </AdminRoute>
             }
           />

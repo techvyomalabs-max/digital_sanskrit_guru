@@ -264,6 +264,7 @@ export function AuthProvider({ children }) {
     setToken(res.data.token);
     setRememberMe(nextRememberMe);
     persistAuth({ token: res.data.token, user: nextUser, rememberMe: nextRememberMe });
+    return nextUser;
   };
 
   const loginWithGoogle = async (idToken, nextRememberMe = false) => {
@@ -286,6 +287,10 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    // Print-shop accounts: record the sign-out in the Printer activity log (best effort)
+    if (user?.isAdmin && user?.adminRole === "Printer" && token) {
+      axios.post("/api/printer/logout", {}, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+    }
     setUser(null);
     setToken(null);
     setRememberMe(false);

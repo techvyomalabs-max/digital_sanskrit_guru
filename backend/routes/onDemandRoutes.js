@@ -6,6 +6,8 @@ const OnDemandOrder = require("../models/OnDemandOrder");
 const OnDemandSavedBundle = require("../models/OnDemandSavedBundle");
 const OnDemandWishlist = require("../models/OnDemandWishlist");
 const { notifyOnDemandOrder } = require("../utils/onDemandMessages");
+const { savePrintFile } = require("../utils/printFiles");
+const { logPrinterEvent } = require("../utils/printerAccess");
 const StoreSettings = require("../models/StoreSettings");
 const User = require("../models/User");
 const protect = require("../middleware/authMiddleware");
@@ -498,6 +500,76 @@ router.put("/admin/products/:id", adminOnly, async (req, res) => {
     return res.json({ product });
   } catch (error) {
     return sendError(res, error, "Could not save the product.");
+  }
+});
+
+// POST /api/ondemand/admin/products/:id/print-file: the book PDF the print shop prints from
+// (body = the PDF itself). Stored privately; customers never get it.
+router.post(
+  "/admin/products/:id/print-file",
+  adminOnly,
+  express.raw({ type: "application/pdf", limit: "80mb" }),
+  async (req, res) => {
+    try {
+      if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
+      const product = await OnDemandProduct.findOne({ _id: req.params.id, isDeleted: { $ne: true } });
+      if (!product) return res.status(404).json({ message: "Product not found." });
+      const saved = await savePrintFile(req.body);
+      const actor = await User.findById(req.user).select("name email").lean();
+      const replaced = Boolean(product.printFile?.storageKey);
+      product.printFile = {
+        storageKey: saved.storageKey,
+        fileName: clip(req.get("x-file-name") ? decodeURIComponent(req.get("x-file-name")) : "book.pdf", 200),
+        size: saved.size,
+        pages: saved.pages,
+        uploadedAt: new Date(),
+        uploadedBy: actor?.name || actor?.email || ""
+      };
+      await product.save();
+      await logPrinterEvent(req, actor ? { _id: req.user, ...actor } : null, {
+        type: "print-file-uploaded",
+        product: product._id,
+        productName: product.name,
+        detail: `${replaced ? "Replaced" : "Added"}: ${product.printFile.fileName}, ${saved.pages} pages`
+      });
+      await logAdminAction({
+        req,
+        actorName: actor?.name,
+        actorEmail: actor?.email,
+        action: "ondemand-print-file-uploaded",
+        entityType: "ondemand-product",
+        entityId: String(product._id),
+        entityLabel: product.name,
+        summary: `${replaced ? "Replaced" : "Added"} the print file of ${product.name} (${saved.pages} pages)`
+      });
+      return res.json({ printFile: { fileName: product.printFile.fileName, size: saved.size, pages: saved.pages, uploadedAt: product.printFile.uploadedAt, uploadedBy: product.printFile.uploadedBy } });
+    } catch (error) {
+      if (error?.type === "entity.too.large") return res.status(413).json({ message: "The PDF is larger than 80 MB." });
+      if (error?.status === 400) return res.status(400).json({ message: error.message });
+      return sendError(res, error, "Could not upload the print file.");
+    }
+  }
+);
+
+// DELETE /api/ondemand/admin/products/:id/print-file
+router.delete("/admin/products/:id/print-file", adminOnly, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
+    const product = await OnDemandProduct.findOne({ _id: req.params.id, isDeleted: { $ne: true } });
+    if (!product) return res.status(404).json({ message: "Product not found." });
+    const name = product.printFile?.fileName || "";
+    product.printFile = { storageKey: "", fileName: "", size: 0, pages: 0, uploadedAt: null, uploadedBy: "" };
+    await product.save();
+    const actor = await User.findById(req.user).select("name email").lean();
+    await logPrinterEvent(req, actor ? { _id: req.user, ...actor } : null, {
+      type: "print-file-removed",
+      product: product._id,
+      productName: product.name,
+      detail: name
+    });
+    return res.json({ ok: true });
+  } catch (error) {
+    return sendError(res, error, "Could not remove the print file.");
   }
 });
 

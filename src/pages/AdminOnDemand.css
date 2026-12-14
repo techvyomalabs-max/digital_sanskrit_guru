@@ -431,3 +431,9 @@
   color: #ffffff;
   cursor: pointer;
 }
+
+.aod-error-inline {
+  color: var(--admin-danger, #b91c1c);
+  font-size: 12.5px;
+  margin-top: 2px;
+}

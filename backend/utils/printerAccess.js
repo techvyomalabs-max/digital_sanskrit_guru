@@ -1,0 +1,179 @@
+"use strict";
+
+// The Printer admin role: print-shop staff who see only the OnDemand Print queue.
+// - A Printer is a level-2 admin with role "Printer" and the single page "print-queue".
+// - The admin middleware keeps a Printer inside /api/printer (see middleware/adminMiddleware.js).
+// - Every login (and every 3rd failed login in a row) emails all super admins.
+// - Logins and everything a Printer does go into PrinterActivity.
+
+const crypto = require("crypto");
+const User = require("../models/User");
+const PrinterActivity = require("../models/PrinterActivity");
+
+const PRINTER_ROLE = "Printer";
+const PRINTER_PAGE = "print-queue";
+const PRINT_TOKEN_MS = 5 * 60 * 1000;
+const FAILED_LOGIN_ALERT_EVERY = 3;
+
+function isPrinter(user) {
+  return Boolean(user && user.isAdmin && Number(user.adminLevel) !== 1 && user.adminRole === PRINTER_ROLE);
+}
+
+function requestInfo(req) {
+  return {
+    ip: String(req?.ip || "").slice(0, 64),
+    userAgent: String(req?.headers?.["user-agent"] || "").slice(0, 300)
+  };
+}
+
+/** Adds one line to the Printer activity log. Never throws. */
+async function logPrinterEvent(req, user, fields) {
+  try {
+    await PrinterActivity.create({
+      ...requestInfo(req),
+      user: user?._id || null,
+      userName: user?.name || "",
+      userEmail: user?.email || "",
+      ...fields,
+      at: new Date()
+    });
+  } catch (err) {
+    console.error("[Printer] Could not write the activity log:", err?.message);
+  }
+}
+
+// --- Short-lived print links -------------------------------------------------
+// A print link names the Printer, the order line and the copy being printed; it is signed
+// with the server's secret and expires after 5 minutes, so it can't be reused or shared.
+
+function secret() {
+  return crypto.createHash("sha256").update(`print-link:${process.env.JWT_SECRET || ""}`).digest();
+}
+
+function signPrintToken(payload) {
+  const body = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + PRINT_TOKEN_MS })).toString("base64url");
+  const sig = crypto.createHmac("sha256", secret()).update(body).digest("base64url");
+  return `${body}.${sig}`;
+}
+
+function verifyPrintToken(token) {
+  const [body, sig] = String(token || "").split(".");
+  if (!body || !sig) return null;
+  const expected = crypto.createHmac("sha256", secret()).update(body).digest("base64url");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    return Number(payload.exp) > Date.now() ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
+// --- Login emails ------------------------------------------------------------
+
+function istTime(date = new Date()) {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true
+  }).format(date) + " IST";
+}
+
+function browserName(ua) {
+  const s = String(ua || "");
+  const browser = /Edg\//.test(s) ? "Edge" : /OPR\//.test(s) ? "Opera" : /Chrome\//.test(s) ? "Chrome" : /Firefox\//.test(s) ? "Firefox" : /Safari\//.test(s) ? "Safari" : "Unknown browser";
+  const os = /Windows/.test(s) ? "Windows" : /Android/.test(s) ? "Android" : /iPhone|iPad/.test(s) ? "iOS" : /Mac OS X/.test(s) ? "macOS" : /Linux/.test(s) ? "Linux" : "unknown system";
+  return `${browser} on ${os}`;
+}
+
+async function superAdminEmails() {
+  const admins = await User.find({ isAdmin: true, adminLevel: 1, isDeleted: { $ne: true }, isBlocked: { $ne: true } })
+    .select("email")
+    .lean();
+  return [...new Set(admins.map((a) => String(a.email || "").trim().toLowerCase()).filter(Boolean))];
+}
+
+async function emailSuperAdmins(subject, rows, intro) {
+  const { sendEmail, htmlWrapper, escapeHtml } = require("./email");
+  const { siteLink } = require("./siteLinks");
+  const to = await superAdminEmails();
+  if (!to.length) return;
+  const table = rows
+    .map(([k, v]) => `<tr><td style="padding:6px 12px 6px 0;color:#64748b;white-space:nowrap">${escapeHtml(k)}</td><td style="padding:6px 0">${escapeHtml(v)}</td></tr>`)
+    .join("");
+  const body = `<h2>${escapeHtml(subject)}</h2><p>${escapeHtml(intro)}</p><table>${table}</table>
+    <a class="cta" href="${siteLink("/admin/printer-activity")}">Open Printer activity</a>`;
+  const html = htmlWrapper(escapeHtml(subject), body);
+  const send = (address) => sendEmail({ to: address, subject, html, type: "printer-alert" });
+  await Promise.allSettled(to.map(send));
+}
+
+/** After a Printer signs in: log it and email every super admin. Never throws. */
+async function onPrinterLogin(req, user) {
+  await logPrinterEvent(req, user, { type: "login" });
+  try {
+    const { ip, userAgent } = requestInfo(req);
+    await emailSuperAdmins(
+      `Printer login: ${user.name || user.email}`,
+      [
+        ["Printer", `${user.name || ""} (${user.email})`],
+        ["Time", istTime()],
+        ["IP address", ip || "unknown"],
+        ["Device", browserName(userAgent)]
+      ],
+      "A Printer account just signed in to the OnDemand Print queue."
+    );
+  } catch (err) {
+    console.error("[Printer] Login email failed:", err?.message);
+  }
+}
+
+/** A wrong password for a Printer account: log it; email on every 3rd in a row. Never throws. */
+async function onPrinterLoginFailed(req, user) {
+  await logPrinterEvent(req, user, { type: "login-failed" });
+  try {
+    const lastLogin = await PrinterActivity.findOne({ user: user._id, type: "login" }).sort({ at: -1 }).select("at").lean();
+    const failures = await PrinterActivity.countDocuments({
+      user: user._id,
+      type: "login-failed",
+      ...(lastLogin ? { at: { $gt: lastLogin.at } } : {})
+    });
+    if (failures > 0 && failures % FAILED_LOGIN_ALERT_EVERY === 0) {
+      const { ip, userAgent } = requestInfo(req);
+      await emailSuperAdmins(
+        `Failed Printer logins: ${user.name || user.email}`,
+        [
+          ["Printer", `${user.name || ""} (${user.email})`],
+          ["Wrong passwords in a row", String(failures)],
+          ["Last try", istTime()],
+          ["IP address", ip || "unknown"],
+          ["Device", browserName(userAgent)]
+        ],
+        "Someone entered the wrong password for a Printer account several times in a row."
+      );
+    }
+  } catch (err) {
+    console.error("[Printer] Failed-login email failed:", err?.message);
+  }
+}
+
+module.exports = {
+  PRINTER_ROLE,
+  PRINTER_PAGE,
+  isPrinter,
+  logPrinterEvent,
+  signPrintToken,
+  verifyPrintToken,
+  onPrinterLogin,
+  onPrinterLoginFailed,
+  istTime,
+  browserName,
+  emailSuperAdmins
+};

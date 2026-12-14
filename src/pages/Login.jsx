@@ -125,11 +125,13 @@ function Login() {
     setErrorMessage("");
 
     try {
-      await login(email, password, rememberMe, {
+      const signedIn = await login(email, password, rememberMe, {
         honey_pot_field: honeyPot,
         turnstileToken
       });
-      navigate(afterLogin, { replace: true });
+      // Print-shop accounts go straight to their Print queue
+      const printer = signedIn?.isAdmin && signedIn?.adminRole === "Printer";
+      navigate(printer && afterLogin === "/" ? "/admin/print-queue" : afterLogin, { replace: true });
     } catch (err) {
       const message = err?.response?.data?.message || "Login failed";
       setErrorMessage(message);

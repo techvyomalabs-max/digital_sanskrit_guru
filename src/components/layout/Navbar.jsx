@@ -996,6 +996,16 @@ function Navbar({ bannerActive = false }) {
                   >
                     ← Storefront
                   </Link>
+                  {/* Print-shop accounts: only their Print queue */}
+                  {user?.adminRole === "Printer" && Number(user?.adminLevel) === 2 ? (
+                    <NavLink
+                      to="/admin/print-queue"
+                      className={({ isActive }) => `navbar-quick-nav-btn${isActive ? " active" : ""}`}
+                    >
+                      Print Queue
+                    </NavLink>
+                  ) : (
+                  <>
                   <NavLink
                     to="/admin"
                     end
@@ -1037,6 +1047,8 @@ function Navbar({ bannerActive = false }) {
                   >
                     Users
                   </NavLink>
+                  </>
+                  )}
                 </>
               ) : (
                 <>

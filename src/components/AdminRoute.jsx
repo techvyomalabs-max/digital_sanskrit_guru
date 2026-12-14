@@ -32,7 +32,8 @@ function AdminRoute({ children, requiredPage }) {
         coupons: "/admin/coupons",
         marketing: "/admin/marketing",
         users: "/admin/users",
-        theme: "/admin/theme"
+        theme: "/admin/theme",
+        "print-queue": "/admin/print-queue"
       };
 
       if (requiredPage === "dashboard" && firstAllowedPage && pageToRouteMap[firstAllowedPage]) {

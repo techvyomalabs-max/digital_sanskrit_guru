@@ -23,6 +23,16 @@ const onDemandProductSchema = new mongoose.Schema(
     sizeGb: { type: Number, default: 0, min: 0 }, // 0: use the device's usual size per course
     allowedDevices: { type: [String], default: [] }, // device keys; empty: every device
     printableAvailable: { type: Boolean, default: false },
+    // The book file the print shop prints from (private; see utils/printFiles.js).
+    // Never sent to customers.
+    printFile: {
+      storageKey: { type: String, default: "" },
+      fileName: { type: String, default: "", maxlength: 200 },
+      size: { type: Number, default: 0 },
+      pages: { type: Number, default: 0 },
+      uploadedAt: { type: Date, default: null },
+      uploadedBy: { type: String, default: "" }
+    },
     active: { type: Boolean, default: true },
     sortOrder: { type: Number, default: 0 },
     isDeleted: { type: Boolean, default: false },

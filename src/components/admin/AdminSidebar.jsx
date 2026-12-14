@@ -25,7 +25,9 @@ import {
   X,
   Usb,
   BookOpen,
-  Settings2
+  Settings2,
+  Printer,
+  ScrollText
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import "../../pages/AdminShared.css";
@@ -55,7 +57,9 @@ const adminNavSections = [
     items: [
       { to: "/admin/ondemand/orders", label: "OnDemand Orders", icon: <Usb size={17} />, pageKey: "ondemand" },
       { to: "/admin/ondemand/products", label: "OnDemand Products", icon: <BookOpen size={17} />, pageKey: "ondemand" },
-      { to: "/admin/ondemand/settings", label: "OnDemand Settings", icon: <Settings2 size={17} />, pageKey: "ondemand" }
+      { to: "/admin/ondemand/settings", label: "OnDemand Settings", icon: <Settings2 size={17} />, pageKey: "ondemand" },
+      { to: "/admin/print-queue", label: "Print Queue", icon: <Printer size={17} />, pageKey: "print-queue" },
+      { to: "/admin/printer-activity", label: "Printer Activity", icon: <ScrollText size={17} />, pageKey: "super-admin" }
     ]
   },
   {
@@ -84,6 +88,7 @@ function AdminSidebar() {
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const adminLevel = Number(user?.adminLevel || 1);
   const allowedPages = Array.isArray(user?.allowedPages) ? user.allowedPages : ["dashboard"];
+  const isPrinterUser = adminLevel === 2 && user?.adminRole === "Printer";
 
   useEffect(() => {
     const handleResize = () => {
@@ -102,13 +107,15 @@ function AdminSidebar() {
       .map((section) => ({
         ...section,
         items: section.items.filter((item) => {
+          // Print-shop accounts see the Print queue and nothing else
+          if (isPrinterUser) return item.pageKey === "print-queue";
           if (item.pageKey === "always") return true;
           if (adminLevel === 1) return true; // Super Admin gets all pages
           return allowedPages.includes(item.pageKey);
         })
       }))
       .filter((section) => section.items.length > 0);
-  }, [adminLevel, allowedPages]);
+  }, [adminLevel, allowedPages, isPrinterUser]);
 
   return (
     <>

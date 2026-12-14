@@ -49,6 +49,80 @@ function toForm(p) {
   };
 }
 
+// The book PDF the print shop prints from. Kept private: customers never get it, and the
+// print shop only sees watermarked page images through the Print queue.
+function PrintFileField({ productId, printFile, auth, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const { confirm } = useDialog();
+  const has = Boolean(printFile?.pages);
+
+  if (!productId) {
+    return <p className="aod-muted">Save the product first, then upload the book PDF for the print shop.</p>;
+  }
+
+  const upload = async (file) => {
+    if (!file) return;
+    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+      setMessage("Choose a PDF file.");
+      return;
+    }
+    if (file.size > 80 * 1024 * 1024) {
+      setMessage("The PDF is larger than 80 MB.");
+      return;
+    }
+    setBusy(true);
+    setMessage("Uploading…");
+    try {
+      const { data } = await axios.post(`/api/ondemand/admin/products/${productId}/print-file`, file, {
+        headers: { ...auth().headers, "Content-Type": "application/pdf", "X-File-Name": encodeURIComponent(file.name) }
+      });
+      onChange(data.printFile);
+      setMessage("");
+    } catch (err) {
+      setMessage(err?.response?.data?.message || "Could not upload the PDF.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    const ok = await confirm({ title: "Remove the print file?", message: "The print shop won't be able to print this book until a new PDF is uploaded.", confirmText: "Remove", tone: "danger" });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await axios.delete(`/api/ondemand/admin/products/${productId}/print-file`, auth());
+      onChange({ fileName: "", pages: 0, size: 0, uploadedAt: null, uploadedBy: "" });
+    } catch (err) {
+      setMessage(err?.response?.data?.message || "Could not remove the PDF.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="aod-field aod-span-all">
+      <span>Print file for the print shop (PDF, up to 80 MB)</span>
+      {has ? (
+        <p className="aod-muted">
+          {printFile.fileName} · {printFile.pages} pages · {(printFile.size / 1024 / 1024).toFixed(1)} MB
+          {printFile.uploadedBy ? ` · uploaded by ${printFile.uploadedBy}` : ""}
+        </p>
+      ) : (
+        <p className="aod-error-inline">No print file yet: the print shop can't print this book.</p>
+      )}
+      <div className="aod-row-actions">
+        <label className="aod-btn aod-upload-btn">
+          {busy ? "Working…" : has ? "Replace PDF" : "Upload PDF"}
+          <input type="file" accept="application/pdf,.pdf" hidden disabled={busy} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+        {has ? <button type="button" className="aod-btn aod-btn-danger" disabled={busy} onClick={remove}>Remove</button> : null}
+      </div>
+      {message ? <p className="aod-muted" role="status">{message}</p> : null}
+    </div>
+  );
+}
+
 const splitLines = (text) => String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
 function readFileAsDataUrl(file) {
@@ -329,6 +403,17 @@ function AdminOnDemandProducts() {
                   <label className="aod-field">Softbound price (₹)<input type="number" min="0" step="0.01" value={form.softbind} onChange={field("softbind")} placeholder={`Default ${formatRupees(settings?.printable?.softbind)}`} /></label>
                   <label className="aod-field">Hardbound price (₹)<input type="number" min="0" step="0.01" value={form.hardbind} onChange={field("hardbind")} placeholder={`Default ${formatRupees(settings?.printable?.hardbind)}`} /></label>
                 </div>
+              ) : null}
+              {form.printableAvailable ? (
+                <PrintFileField
+                  productId={form._id}
+                  printFile={form.printFile}
+                  auth={auth}
+                  onChange={(printFile) => {
+                    setForm((prev) => ({ ...prev, printFile }));
+                    setProducts((prev) => prev.map((p) => (p._id === form._id ? { ...p, printFile } : p)));
+                  }}
+                />
               ) : null}
             </fieldset>
 
