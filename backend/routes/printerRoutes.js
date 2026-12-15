@@ -223,14 +223,7 @@ router.post("/orders/:id/lines/:lineId/print", printerOnly, async (req, res) => 
       printNo,
       printLimit: limit
     });
-    const token = signPrintToken({
-      u: String(req.user),
-      k: file.storageKey,
-      c: codeOf(order),
-      n: printNo,
-      w: istTime(),
-      p: req.adminUser.name || req.adminUser.email || "Printer"
-    });
+    const token = signPrintToken({ u: String(req.user), k: file.storageKey, c: codeOf(order), n: printNo });
     return res.json({ token, pages: file.pages, printNo, limit, book: name, binding: line.binding === "hardbind" ? "Hardbound" : "Softbound", orderCode: codeOf(order) });
   } catch (err) {
     return sendError(res, err, "Could not start printing.");
@@ -242,7 +235,7 @@ router.get("/pages/:token/:page", printerOnly, async (req, res) => {
   try {
     const t = verifyPrintToken(req.params.token);
     if (!t || t.u !== String(req.user)) return res.status(403).json({ message: "This print link has expired. Press Print again." });
-    const image = await renderPage(t.k, Number(req.params.page), { name: t.p, orderCode: t.c, when: t.w, copy: t.n });
+    const image = await renderPage(t.k, Number(req.params.page));
     res.set({
       "Content-Type": "image/jpeg",
       "Cache-Control": "no-store, private, max-age=0",

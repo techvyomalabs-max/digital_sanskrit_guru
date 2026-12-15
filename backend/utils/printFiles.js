@@ -3,8 +3,8 @@
 // Book files for OnDemand printed books, and the page images the print shop prints from.
 //
 // The PDF itself never leaves the server: the Printer's browser only ever gets page
-// images, each with the Printer's name, the order and the time drawn into it, through a
-// print link that expires after a few minutes (utils/printerAccess.js signs it).
+// images, through a print link that expires after a few minutes (utils/printerAccess.js
+// signs it). Every print is recorded in the Printer activity log.
 //
 // Files live privately in S3 (<prefix>/private/print-file/<uuid>.pdf) when S3 is set up:
 // the admin's browser uploads straight to S3 with a signed form, the same way product
@@ -204,23 +204,11 @@ async function cachedDoc(storageKey) {
   return doc;
 }
 
-// One small line at the foot of every page: who printed it, the order, the copy and when.
-// (No big mark across the page: it got in the way of reading the slides.)
-function drawWatermark(ctx, width, height, line) {
-  ctx.save();
-  ctx.globalAlpha = 0.55;
-  ctx.fillStyle = "#000000";
-  ctx.font = `${Math.round(width / 95)}px sans-serif`;
-  ctx.textAlign = "center";
-  ctx.fillText(line, width / 2, height - Math.round(height / 90));
-  ctx.restore();
-}
-
 /**
- * Page `pageNo` (1-based) of the book as a JPEG, with the watermark drawn into it.
- * `watermark` = { name, orderCode, when, copy } (all plain text).
+ * Page `pageNo` (1-based) of the book as a JPEG, exactly as in the PDF (no marks added).
+ * Who printed which copy and when is kept in the Printer activity log instead.
  */
-async function renderPage(storageKey, pageNo, watermark) {
+async function renderPage(storageKey, pageNo) {
   const { createCanvas } = require("@napi-rs/canvas");
   const doc = await cachedDoc(storageKey);
   if (!Number.isInteger(pageNo) || pageNo < 1 || pageNo > doc.numPages) {
@@ -238,13 +226,6 @@ async function renderPage(storageKey, pageNo, watermark) {
   ctx.fillRect(0, 0, width, height);
   await page.render({ canvasContext: ctx, viewport, canvas }).promise;
   page.cleanup();
-  const w = watermark || {};
-  drawWatermark(
-    ctx,
-    width,
-    height,
-    `Printed by ${w.name || "Printer"} · ${w.orderCode || ""} · copy ${w.copy || 1} · ${w.when || ""} · page ${pageNo} of ${doc.numPages}`
-  );
   return canvas.encode("jpeg", 88);
 }
 

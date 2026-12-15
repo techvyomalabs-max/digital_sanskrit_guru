@@ -78,7 +78,7 @@ function postToS3(plan, file, onProgress) {
 }
 
 // The book PDF the print shop prints from. Kept private: customers never get it, and the
-// print shop only sees watermarked page images through the Print queue.
+// print shop only sees page images through the Print queue.
 function PrintFileField({ productId, printFile, auth, onChange }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");

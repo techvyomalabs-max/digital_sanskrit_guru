@@ -9,7 +9,7 @@ const { createPresignedPost } = require("@aws-sdk/s3-presigned-post");
 // through the API to the order's owner and admins.
 // "review-photo": customers' own photos in a product review (public, shown on the product page).
 // "print-file": the book PDF an OnDemand product is printed from (private; only the
-// backend reads it, to make watermarked page images for the print shop).
+// backend reads it, to make page images for the print shop).
 const ALLOWED_KINDS = ["product", "banner", "site", "return-evidence", "review-photo", "print-file"];
 const PRIVATE_KINDS = new Set(["return-evidence", "print-file"]);
 
