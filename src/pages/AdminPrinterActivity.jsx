@@ -25,10 +25,14 @@ const EVENTS = [
   ["reprint-approved", "Reprint approved"],
   ["reprint-rejected", "Reprint rejected"],
   ["print-file-uploaded", "Print file uploaded"],
-  ["print-file-removed", "Print file removed"]
+  ["print-file-removed", "Print file removed"],
+  ["device-blocked", "Blocked: computer not approved"],
+  ["device-approved", "Computer approved"],
+  ["device-revoked", "Computer removed"]
 ];
 
-const WARN_EVENTS = new Set(["login-failed", "reprint-requested", "print-file-removed"]);
+const WARN_EVENTS = new Set(["login-failed", "reprint-requested", "print-file-removed", "device-blocked", "device-revoked"]);
+const DEVICE_STATUS = { pending: "Waiting for approval", approved: "Approved", revoked: "Removed" };
 
 function AdminPrinterActivity() {
   const { token } = useAuth();
@@ -37,6 +41,7 @@ function AdminPrinterActivity() {
 
   const [printers, setPrinters] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [devices, setDevices] = useState([]);
   const [deciding, setDeciding] = useState("");
   const [filters, setFilters] = useState({ user: "", type: "", order: "", from: "", to: "" });
   const [applied, setApplied] = useState(filters);
@@ -52,6 +57,15 @@ function AdminPrinterActivity() {
       setRequests(Array.isArray(data?.requests) ? data.requests : []);
     } catch {
       setRequests([]);
+    }
+  }, [auth]);
+
+  const loadDevices = useCallback(async () => {
+    try {
+      const { data } = await axios.get("/api/printer/admin/devices", auth());
+      setDevices(Array.isArray(data?.devices) ? data.devices : []);
+    } catch {
+      setDevices([]);
     }
   }, [auth]);
 
@@ -73,7 +87,8 @@ function AdminPrinterActivity() {
   useEffect(() => {
     axios.get("/api/printer/admin/printers", auth()).then(({ data }) => setPrinters(data?.printers || [])).catch(() => {});
     loadRequests();
-  }, [auth, loadRequests]);
+    loadDevices();
+  }, [auth, loadRequests, loadDevices]);
 
   useEffect(() => {
     loadLog();
@@ -85,6 +100,20 @@ function AdminPrinterActivity() {
       await axios.post(`/api/printer/admin/reprints/${request._id}`, { decision }, auth());
       showToast(decision === "approve" ? `Approved: one more print of ${request.productName}` : "Reprint rejected");
       loadRequests();
+      loadLog();
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Could not save the decision.", "error");
+    } finally {
+      setDeciding("");
+    }
+  };
+
+  const decideDevice = async (d, decision) => {
+    setDeciding(d._id);
+    try {
+      await axios.post(`/api/printer/admin/devices/${d._id}`, { decision }, auth());
+      showToast(decision === "approve" ? `Approved: ${d.printerName || d.printerEmail} can use ${d.device}` : `Removed ${d.device} for ${d.printerName || d.printerEmail}`);
+      loadDevices();
       loadLog();
     } catch (err) {
       showToast(err?.response?.data?.message || "Could not save the decision.", "error");
@@ -152,6 +181,48 @@ function AdminPrinterActivity() {
                         <button type="button" className="aod-btn aod-btn-danger" disabled={deciding === r._id} onClick={() => decide(r, "reject")}>
                           <X size={15} aria-hidden="true" />Reject
                         </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="aod-panel">
+          <h2>Printer computers</h2>
+          <p className="aod-muted">A Printer account works only from computers approved here. A new computer is refused until you approve it; you get an email when one asks.</p>
+          {devices.length === 0 ? (
+            <p className="aod-muted">No computers yet. When a Printer signs in for the first time, their computer shows up here to approve.</p>
+          ) : (
+            <div className="aod-table-wrap">
+              <table className="aod-table">
+                <thead>
+                  <tr><th>Printer</th><th>Computer</th><th>Status</th><th>Last used</th><th>IP</th><th /></tr>
+                </thead>
+                <tbody>
+                  {devices.map((d) => (
+                    <tr key={d._id}>
+                      <td>{d.printerName}<div className="aod-muted">{d.printerEmail}</div></td>
+                      <td>{d.device}<div className="aod-muted">First seen {formatDate(d.requestedAt)}</div></td>
+                      <td>
+                        <span className={`aod-badge ${d.status === "approved" ? "" : "aod-badge-warn"}`}>{DEVICE_STATUS[d.status] || d.status}</span>
+                        {d.decidedBy ? <div className="aod-muted">by {d.decidedBy}</div> : null}
+                      </td>
+                      <td>{d.lastSeen}</td>
+                      <td>{d.lastIp}</td>
+                      <td className="aod-row-actions">
+                        {d.status !== "approved" ? (
+                          <button type="button" className="aod-btn aod-btn-primary" disabled={deciding === d._id} onClick={() => decideDevice(d, "approve")}>
+                            <Check size={15} aria-hidden="true" />Approve
+                          </button>
+                        ) : null}
+                        {d.status !== "revoked" ? (
+                          <button type="button" className="aod-btn aod-btn-danger" disabled={deciding === d._id} onClick={() => decideDevice(d, "remove")}>
+                            <X size={15} aria-hidden="true" />Remove
+                          </button>
+                        ) : null}
                       </td>
                     </tr>
                   ))}

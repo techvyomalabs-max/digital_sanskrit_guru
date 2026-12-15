@@ -14,7 +14,10 @@ const EVENT_TYPES = [
   "reprint-approved",
   "reprint-rejected",
   "print-file-uploaded",
-  "print-file-removed"
+  "print-file-removed",
+  "device-blocked",
+  "device-approved",
+  "device-revoked"
 ];
 
 const printerActivitySchema = new mongoose.Schema(

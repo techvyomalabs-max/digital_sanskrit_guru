@@ -26,7 +26,7 @@ const { LOG_FILE: SECURITY_LOG_FILE, readTail, pageLogs } = require("../utils/se
 const { ACTIVE_WINDOWS_MS, computeUserOverview, userListSort } = require("../utils/userInsights");
 const Order = require("../models/Order");
 
-const { PRINTER_ROLE, PRINTER_PAGE, isPrinter, onPrinterLogin, onPrinterLoginFailed } = require("../utils/printerAccess");
+const { PRINTER_ROLE, PRINTER_PAGE, isPrinter, onPrinterLogin, onPrinterLoginFailed, checkPrinterDevice } = require("../utils/printerAccess");
 const router = express.Router();
 
 const isWhatsAppOtpRequired = async () => {
@@ -526,6 +526,12 @@ router.post("/login", authLimiter, honeypotMiddleware, turnstileMiddleware, asyn
 
     if (user.isBlocked) {
       return res.status(401).json({ message: "This account is blocked. Please contact support." });
+    }
+
+    // Print-shop accounts only work from a computer a super admin has approved
+    if (isPrinter(user)) {
+      const gate = await checkPrinterDevice(req, user, { onLogin: true });
+      if (!gate.ok) return res.status(gate.status).json({ code: gate.code, message: gate.message });
     }
 
     User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch((err) => {

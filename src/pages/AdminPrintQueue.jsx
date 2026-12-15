@@ -6,6 +6,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import { formatDate } from "../utils/date";
+import { printerDeviceHeaders } from "../utils/printerDevice";
 import "./AdminShared.css";
 import "./AdminDashboard.css";
 import "./AdminOnDemand.css";
@@ -230,7 +231,7 @@ function AdminPrintQueue() {
   const [busy, setBusy] = useState(false);
   const [job, setJob] = useState(null);
   const [sheet, setSheet] = useState(null);
-  const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
+  const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}`, ...printerDeviceHeaders() } }), [token]);
 
   const load = useCallback(async () => {
     setLoading(true);

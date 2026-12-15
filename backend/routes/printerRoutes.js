@@ -24,13 +24,30 @@ const {
   verifyPrintToken,
   istTime,
   browserName,
-  emailSuperAdmins
+  emailSuperAdmins,
+  isPrinter,
+  checkPrinterDevice
 } = require("../utils/printerAccess");
+const PrinterDevice = require("../models/PrinterDevice");
 const { renderPage } = require("../utils/printFiles");
 const { notifyOnDemandOrder } = require("../utils/onDemandMessages");
 
 const router = express.Router();
-const printerOnly = [protect, admin, requireAdminPage(PRINTER_PAGE)];
+
+// A Printer must also be on one of their approved computers, on every request
+// (super admins looking at the queue are not)
+async function approvedDevice(req, res, next) {
+  try {
+    if (!isPrinter(req.adminUser)) return next();
+    const gate = await checkPrinterDevice(req, req.adminUser);
+    if (!gate.ok) return res.status(gate.status).json({ code: gate.code, message: gate.message });
+    return next();
+  } catch (err) {
+    return sendError(res, err, "Could not check this computer.");
+  }
+}
+
+const printerOnly = [protect, admin, requireAdminPage(PRINTER_PAGE), approvedDevice];
 const superOnly = [protect, admin, requireSuperAdmin];
 
 const isId = (v) => mongoose.Types.ObjectId.isValid(String(v || ""));
@@ -367,7 +384,10 @@ const EVENT_LABELS = {
   "reprint-approved": "Reprint approved",
   "reprint-rejected": "Reprint rejected",
   "print-file-uploaded": "Print file uploaded",
-  "print-file-removed": "Print file removed"
+  "print-file-removed": "Print file removed",
+  "device-blocked": "Blocked: computer not approved",
+  "device-approved": "Computer approved",
+  "device-revoked": "Computer removed"
 };
 
 const csvCell = (v) => {
@@ -458,6 +478,56 @@ router.post("/admin/reprints/:id", superOnly, async (req, res) => {
       orderCode: request.orderCode,
       productName: request.productName,
       detail: `${decision === "approved" ? "Approved" : "Rejected"} by ${who}`
+    });
+    return res.json({ ok: true, status: decision });
+  } catch (err) {
+    return sendError(res, err, "Could not save the decision.");
+  }
+});
+
+// GET /api/printer/admin/devices: computers Printer accounts use or asked to use
+router.get("/admin/devices", superOnly, async (req, res) => {
+  try {
+    const rows = await PrinterDevice.find({}).sort({ status: 1, updatedAt: -1 }).limit(300).populate("user", "name email").lean();
+    const order = { pending: 0, approved: 1, revoked: 2 };
+    rows.sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3));
+    return res.json({
+      devices: rows.map((d) => ({
+        _id: d._id,
+        status: d.status,
+        device: d.device,
+        printerName: d.user?.name || "",
+        printerEmail: d.user?.email || "",
+        firstIp: d.firstIp,
+        lastIp: d.lastIp,
+        requestedAt: d.createdAt,
+        lastSeenAt: d.lastSeenAt,
+        lastSeen: d.lastSeenAt ? istTime(d.lastSeenAt) : "",
+        decidedBy: d.decidedBy,
+        decidedAt: d.decidedAt
+      }))
+    });
+  } catch (err) {
+    return sendError(res, err, "Could not load the computers.");
+  }
+});
+
+// POST /api/printer/admin/devices/:id { decision: "approve" | "remove" }
+router.post("/admin/devices/:id", superOnly, async (req, res) => {
+  try {
+    const decision = req.body?.decision === "approve" ? "approved" : req.body?.decision === "remove" ? "revoked" : "";
+    if (!decision || !isId(req.params.id)) return res.status(400).json({ message: "Choose approve or remove." });
+    const who = req.adminUser.name || req.adminUser.email || "Super admin";
+    const device = await PrinterDevice.findByIdAndUpdate(
+      req.params.id,
+      { $set: { status: decision, decidedBy: who, decidedAt: new Date() } },
+      { returnDocument: "after" }
+    ).lean();
+    if (!device) return res.status(404).json({ message: "Computer not found." });
+    const printer = await User.findById(device.user).select("name email").lean();
+    await logPrinterEvent(req, printer || { _id: device.user }, {
+      type: decision === "approved" ? "device-approved" : "device-revoked",
+      detail: `${device.device} · ${decision === "approved" ? "approved" : "removed"} by ${who}`
     });
     return res.json({ ok: true, status: decision });
   } catch (err) {

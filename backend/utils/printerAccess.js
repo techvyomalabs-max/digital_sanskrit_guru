@@ -9,6 +9,7 @@
 const crypto = require("crypto");
 const User = require("../models/User");
 const PrinterActivity = require("../models/PrinterActivity");
+const PrinterDevice = require("../models/PrinterDevice");
 
 const PRINTER_ROLE = "Printer";
 const PRINTER_PAGE = "print-queue";
@@ -40,6 +41,83 @@ async function logPrinterEvent(req, user, fields) {
   } catch (err) {
     console.error("[Printer] Could not write the activity log:", err?.message);
   }
+}
+
+// --- Approved devices ----------------------------------------------------------
+// Each browser keeps a random device key (localStorage) and sends it when signing in and
+// with every Print queue request. A Printer account works only from a device (key +
+// browser) a super admin has approved. A new device is refused and the super admins are
+// emailed to approve it.
+
+const DEVICE_KEY = /^[a-f0-9]{64}$/;
+const DEVICE_ALERT_EVERY_MS = 60 * 60 * 1000;
+
+function deviceKeyHash(key) {
+  return crypto.createHash("sha256").update(`printer-device:${key}`).digest("hex");
+}
+
+/**
+ * Is this request from one of the Printer's approved devices?
+ * Returns { ok: true, device } or { ok: false, status, code, message }.
+ * `onLogin`: a new device is recorded as waiting and the super admins are emailed.
+ */
+async function checkPrinterDevice(req, user, { onLogin = false } = {}) {
+  const raw = String(req.get?.("x-printer-device") || req.body?.printerDeviceKey || "").trim().toLowerCase();
+  const { ip, userAgent } = requestInfo(req);
+  const deviceName = browserName(userAgent);
+  const refuse = (code, message) => ({ ok: false, status: 403, code, message });
+  if (!DEVICE_KEY.test(raw)) {
+    return refuse("PRINTER_DEVICE_MISSING", "This browser can't be used for the Print queue. Refresh the page and sign in again.");
+  }
+  const keyHash = deviceKeyHash(raw);
+  let device = await PrinterDevice.findOne({ user: user._id, keyHash });
+
+  if (device?.status === "approved") {
+    // The same key from a different browser means the key was copied: refuse it
+    if (device.device && device.device !== deviceName) {
+      if (onLogin) await logPrinterEvent(req, user, { type: "device-blocked", detail: `Approved for ${device.device}, used from ${deviceName}` });
+      return refuse("PRINTER_DEVICE_MISMATCH", "This computer isn't approved for the Print queue. Ask a super admin to approve it.");
+    }
+    if (onLogin || !device.lastSeenAt || Date.now() - device.lastSeenAt.getTime() > 10 * 60 * 1000) {
+      device.lastSeenAt = new Date();
+      device.lastIp = ip;
+      await device.save();
+    }
+    return { ok: true, device };
+  }
+  if (!onLogin) {
+    return refuse("PRINTER_DEVICE_NOT_APPROVED", "This computer isn't approved for the Print queue. Ask a super admin to approve it.");
+  }
+  if (device?.status === "revoked") {
+    await logPrinterEvent(req, user, { type: "device-blocked", detail: `Removed device: ${deviceName}` });
+    return refuse("PRINTER_DEVICE_REVOKED", "This computer was removed from the Print queue. Ask a super admin if it should be allowed again.");
+  }
+  if (!device) {
+    try {
+      device = await PrinterDevice.create({ user: user._id, keyHash, status: "pending", device: deviceName, firstIp: ip, lastIp: ip });
+    } catch {
+      device = await PrinterDevice.findOne({ user: user._id, keyHash });
+    }
+  }
+  device.lastSeenAt = new Date();
+  device.lastIp = ip;
+  const alert = !device.lastAlertAt || Date.now() - device.lastAlertAt.getTime() > DEVICE_ALERT_EVERY_MS;
+  if (alert) device.lastAlertAt = new Date();
+  await device.save();
+  await logPrinterEvent(req, user, { type: "device-blocked", detail: `New device waiting for approval: ${deviceName}` });
+  if (alert) {
+    emailSuperAdmins(
+      `Approve a computer for ${user.name || user.email}?`,
+      [
+        ["Printer", `${user.name || ""} (${user.email})`],
+        ["Device", deviceName],
+        ["IP address", ip || "unknown"],
+        ["Time", istTime()]
+      ],
+      "A Printer account tried to sign in from a computer that isn't approved yet, so the sign-in was refused. If this is the print shop's computer, approve it under Printer devices on the Printer activity page."
+    ).catch((err) => console.error("[Printer] Device email failed:", err?.message));
+  }
+  return refuse("PRINTER_DEVICE_PENDING", "This computer isn't approved for the Print queue yet. A super admin has been asked to approve it; try again after they do.");
 }
 
 // --- Short-lived print links -------------------------------------------------
@@ -175,5 +253,7 @@ module.exports = {
   onPrinterLoginFailed,
   istTime,
   browserName,
-  emailSuperAdmins
+  emailSuperAdmins,
+  checkPrinterDevice,
+  deviceKeyHash
 };
