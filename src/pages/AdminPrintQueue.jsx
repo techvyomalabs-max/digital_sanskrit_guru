@@ -35,7 +35,7 @@ const stop = (e) => e.preventDefault();
 
 // Full-screen layer holding exactly what goes to the printer (book pages or an order
 // sheet). Print styles hide everything else on the page.
-function PrintLayer({ children, title, ready, onDone }) {
+function PrintLayer({ children, title, ready, onDone, protect = true }) {
   const printed = useRef(false);
   useEffect(() => {
     document.body.classList.add("pq-printing");
@@ -57,7 +57,7 @@ function PrintLayer({ children, title, ready, onDone }) {
   }, [ready, onDone]);
 
   return createPortal(
-    <div className="pq-print-layer" onContextMenu={stop} onDragStart={stop} onCopy={stop} role="dialog" aria-label={title}>
+    <div className="pq-print-layer" onContextMenu={protect ? stop : undefined} onDragStart={protect ? stop : undefined} onCopy={protect ? stop : undefined} role="dialog" aria-label={title}>
       <div className="pq-print-status" aria-live="polite">
         {ready ? "Sending to the printer…" : "Preparing pages…"}
         <button type="button" className="aod-btn" onClick={onDone}>Close</button>
@@ -68,7 +68,7 @@ function PrintLayer({ children, title, ready, onDone }) {
   );
 }
 
-function BookPrint({ job, auth, onDone, onError }) {
+function BookPrint({ job, auth, onDone, onError, protect }) {
   const [urls, setUrls] = useState([]);
   const urlsRef = useRef([]);
 
@@ -97,7 +97,7 @@ function BookPrint({ job, auth, onDone, onError }) {
   }, [job, auth, onError]);
 
   return (
-    <PrintLayer title={`Printing ${job.book}`} ready={urls.length === job.pages && job.pages > 0} onDone={onDone}>
+    <PrintLayer title={`Printing ${job.book}`} ready={urls.length === job.pages && job.pages > 0} onDone={onDone} protect={protect}>
       {urls.map((u, i) => (
         <img key={u} src={u} alt={`Page ${i + 1}`} className="pq-page" draggable="false" />
       ))}
@@ -161,7 +161,8 @@ function OrderCard({ order, view, busy, onPrintBook, onSheet, onPrinted, onShip,
         </thead>
         <tbody>
           {order.lines.map((l) => {
-            const atLimit = l.printed >= l.limit;
+            const limited = l.limit != null; // null: the print limit is switched off
+            const atLimit = limited && l.printed >= l.limit;
             return (
               <tr key={l._id}>
                 <td><strong>{l.name}</strong>{l.hasFile ? <div className="aod-muted">{l.pages} pages</div> : <div className="aod-error-inline">Print file missing: ask an admin to upload it</div>}</td>
@@ -169,7 +170,7 @@ function OrderCard({ order, view, busy, onPrintBook, onSheet, onPrinted, onShip,
                 <td className="num">{l.copies}</td>
                 <td>
                   {l.printed} of {l.copies}
-                  {view === "shipped" ? null : <div className="aod-muted">{l.limit - l.printed > 0 ? `${l.limit - l.printed} print${l.limit - l.printed === 1 ? "" : "s"} left` : "No prints left"}</div>}
+                  {view === "shipped" || !limited ? null : <div className="aod-muted">{l.limit - l.printed > 0 ? `${l.limit - l.printed} print${l.limit - l.printed === 1 ? "" : "s"} left` : "No prints left"}</div>}
                 </td>
                 <td className="pq-line-actions">
                   {view === "shipped" ? null : !atLimit ? (
@@ -232,6 +233,7 @@ function AdminPrintQueue() {
   const [job, setJob] = useState(null);
   const [sheet, setSheet] = useState(null);
   const [computer, setComputer] = useState("");
+  const [blockShortcuts, setBlockShortcuts] = useState(true);
   const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}`, ...printerDeviceHeaders() } }), [token]);
 
   const load = useCallback(async () => {
@@ -252,18 +254,26 @@ function AdminPrintQueue() {
   }, [load]);
 
   useEffect(() => {
-    axios.get("/api/printer/me", auth()).then(({ data }) => setComputer(data?.computer || "")).catch(() => {});
+    axios
+      .get("/api/printer/me", auth())
+      .then(({ data }) => {
+        setComputer(data?.computer || "");
+        setBlockShortcuts(data?.blockShortcuts !== false);
+      })
+      .catch(() => {});
   }, [auth]);
 
   // No saving, copying or browser printing on this page; printing goes through our buttons
+  // (unless a super admin switched this off)
   useEffect(() => {
+    if (!blockShortcuts) return undefined;
     document.addEventListener("keydown", blockKeys, true);
     document.body.classList.add("pq-no-select");
     return () => {
       document.removeEventListener("keydown", blockKeys, true);
       document.body.classList.remove("pq-no-select");
     };
-  }, []);
+  }, [blockShortcuts]);
 
   const fail = (err, fallback) => showToast(err?.response?.data?.message || fallback, "error");
 
@@ -365,7 +375,7 @@ function AdminPrintQueue() {
         </div>
       </div>
 
-      {job ? <BookPrint key={job.key} job={job} auth={auth} onDone={doneJob} onError={jobError} /> : null}
+      {job ? <BookPrint key={job.key} job={job} auth={auth} onDone={doneJob} onError={jobError} protect={blockShortcuts} /> : null}
       {sheet ? <OrderSheet sheet={sheet} onDone={doneSheet} /> : null}
     </div>
   );

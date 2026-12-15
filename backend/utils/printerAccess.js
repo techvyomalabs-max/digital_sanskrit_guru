@@ -10,11 +10,40 @@ const crypto = require("crypto");
 const User = require("../models/User");
 const PrinterActivity = require("../models/PrinterActivity");
 const PrinterDevice = require("../models/PrinterDevice");
+const PrinterSettings = require("../models/PrinterSettings");
 
 const PRINTER_ROLE = "Printer";
 const PRINTER_PAGE = "print-queue";
 const PRINT_TOKEN_MS = 5 * 60 * 1000;
 const FAILED_LOGIN_ALERT_EVERY = 3;
+
+// --- Protection switches (super admins turn them on or off) ----------------------
+const SWITCHES = ["deviceLock", "printLimit", "loginEmails", "blockShortcuts"];
+let settingsCache = { at: 0, value: null };
+
+/** The current switches; all on unless a super admin turned one off. Never throws. */
+async function getPrinterSettings({ fresh = false } = {}) {
+  if (!fresh && settingsCache.value && Date.now() - settingsCache.at < 30 * 1000) return settingsCache.value;
+  let doc = null;
+  try {
+    doc = await PrinterSettings.findOne({ key: "printer" }).lean();
+  } catch {
+    doc = null;
+  }
+  const value = Object.fromEntries(SWITCHES.map((k) => [k, doc?.[k] !== false]));
+  value.updatedBy = doc?.updatedBy || "";
+  value.updatedAt = doc?.updatedAt || null;
+  settingsCache = { at: Date.now(), value };
+  return value;
+}
+
+async function savePrinterSettings(changes, who) {
+  const set = { updatedBy: who };
+  for (const k of SWITCHES) if (typeof changes?.[k] === "boolean") set[k] = changes[k];
+  await PrinterSettings.updateOne({ key: "printer" }, { $set: set }, { upsert: true });
+  settingsCache = { at: 0, value: null };
+  return getPrinterSettings({ fresh: true });
+}
 
 function isPrinter(user) {
   return Boolean(user && user.isAdmin && Number(user.adminLevel) !== 1 && user.adminRole === PRINTER_ROLE);
@@ -70,6 +99,8 @@ async function checkPrinterDevice(req, user, { onLogin = false } = {}) {
   const { ip, userAgent } = requestInfo(req);
   const deviceName = browserName(userAgent);
   const refuse = (code, message) => ({ ok: false, status: 403, code, message });
+  // Switched off by a super admin: any computer may be used
+  if (!(await getPrinterSettings()).deviceLock) return { ok: true, device: null };
   if (!DEVICE_KEY.test(raw)) {
     return refuse("PRINTER_DEVICE_MISSING", "This browser can't be used for the Print queue. Refresh the page and sign in again.");
   }
@@ -206,6 +237,7 @@ async function emailSuperAdmins(subject, rows, intro) {
 async function onPrinterLogin(req, user) {
   await logPrinterEvent(req, user, { type: "login" });
   try {
+    if (!(await getPrinterSettings()).loginEmails) return;
     const { ip, userAgent } = requestInfo(req);
     await emailSuperAdmins(
       `Printer login: ${user.name || user.email}`,
@@ -232,7 +264,7 @@ async function onPrinterLoginFailed(req, user) {
       type: "login-failed",
       ...(lastLogin ? { at: { $gt: lastLogin.at } } : {})
     });
-    if (failures > 0 && failures % FAILED_LOGIN_ALERT_EVERY === 0) {
+    if (failures > 0 && failures % FAILED_LOGIN_ALERT_EVERY === 0 && (await getPrinterSettings()).loginEmails) {
       const { ip, userAgent } = requestInfo(req);
       await emailSuperAdmins(
         `Failed Printer logins: ${user.name || user.email}`,
@@ -265,5 +297,8 @@ module.exports = {
   emailSuperAdmins,
   checkPrinterDevice,
   deviceKeyHash,
-  deviceCode
+  deviceCode,
+  getPrinterSettings,
+  savePrinterSettings,
+  SWITCHES
 };

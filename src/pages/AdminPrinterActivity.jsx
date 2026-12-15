@@ -29,10 +29,18 @@ const EVENTS = [
   ["print-file-removed", "Print file removed"],
   ["device-blocked", "Blocked: computer not approved"],
   ["device-approved", "Computer approved"],
-  ["device-revoked", "Computer removed"]
+  ["device-revoked", "Computer removed"],
+  ["settings-changed", "Protection settings changed"]
 ];
 
 const WARN_EVENTS = new Set(["login-failed", "reprint-requested", "print-file-removed", "device-blocked", "device-revoked"]);
+const SWITCHES = [
+  ["deviceLock", "Approved computers only", "Printer accounts can sign in only from computers approved below. Off: any computer."],
+  ["printLimit", "Print limit", "Each book can be printed its copies + 1; more needs your approval. Off: no limit (every print is still logged)."],
+  ["loginEmails", "Login emails", "Email super admins on every Printer login and after repeated wrong passwords. Off: no emails (logins are still logged)."],
+  ["blockShortcuts", "Block save/copy keys", "Ctrl+S, Ctrl+P, copy and right-click don't work on the Print queue. Off: they work as normal."]
+];
+
 const DEVICE_STATUS = { pending: "Waiting for approval", approved: "Approved", revoked: "Removed" };
 
 function AdminPrinterActivity() {
@@ -44,6 +52,8 @@ function AdminPrinterActivity() {
   const [printers, setPrinters] = useState([]);
   const [requests, setRequests] = useState([]);
   const [devices, setDevices] = useState([]);
+  const [switches, setSwitches] = useState(null);
+  const [savingSwitch, setSavingSwitch] = useState("");
   const [deciding, setDeciding] = useState("");
   const [filters, setFilters] = useState({ user: "", type: "", order: "", from: "", to: "" });
   const [applied, setApplied] = useState(filters);
@@ -90,7 +100,31 @@ function AdminPrinterActivity() {
     axios.get("/api/printer/admin/printers", auth()).then(({ data }) => setPrinters(data?.printers || [])).catch(() => {});
     loadRequests();
     loadDevices();
+    axios.get("/api/printer/admin/settings", auth()).then(({ data }) => setSwitches(data?.settings || null)).catch(() => {});
   }, [auth, loadRequests, loadDevices]);
+
+  const toggleSwitch = async (key, label, value) => {
+    if (!value) {
+      const ok = await confirm({
+        title: `Turn off "${label}"?`,
+        message: "This protection stops for every Printer account until you turn it on again. The change is recorded in the activity log.",
+        confirmText: "Turn off",
+        tone: "danger"
+      });
+      if (!ok) return;
+    }
+    setSavingSwitch(key);
+    try {
+      const { data } = await axios.put("/api/printer/admin/settings", { [key]: value }, auth());
+      setSwitches(data?.settings || null);
+      showToast(`${label} turned ${value ? "on" : "off"}`);
+      loadLog();
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Could not save the setting.", "error");
+    } finally {
+      setSavingSwitch("");
+    }
+  };
 
   useEffect(() => {
     loadLog();
@@ -166,6 +200,32 @@ function AdminPrinterActivity() {
             </p>
           </div>
         </div>
+
+        <section className="aod-panel">
+          <h2>Protection settings</h2>
+          <p className="aod-muted">All on by default. Changes apply to every Printer account within a minute.</p>
+          {switches ? (
+            <div className="pa-switches">
+              {SWITCHES.map(([key, label, help]) => (
+                <label key={key} className="pa-switch">
+                  <input
+                    type="checkbox"
+                    checked={switches[key] !== false}
+                    disabled={savingSwitch === key}
+                    onChange={(e) => toggleSwitch(key, label, e.target.checked)}
+                  />
+                  <span>
+                    <strong>{label}</strong> <span className={`aod-badge ${switches[key] !== false ? "" : "aod-badge-warn"}`}>{switches[key] !== false ? "On" : "Off"}</span>
+                    <span className="aod-muted pa-switch-help">{help}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="aod-muted">Loading…</p>
+          )}
+          {switches?.updatedBy ? <p className="aod-muted">Last changed by {switches.updatedBy}.</p> : null}
+        </section>
 
         <section className="aod-panel">
           <h2>Reprint requests waiting ({requests.length})</h2>

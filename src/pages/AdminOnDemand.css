@@ -475,3 +475,29 @@
     gap: 4px;
   }
 }
+
+/* Printer activity: protection switches */
+.pa-switches {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.pa-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.pa-switch input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--admin-primary, #c2410c);
+}
+
+.pa-switch-help {
+  display: block;
+  margin-top: 2px;
+}

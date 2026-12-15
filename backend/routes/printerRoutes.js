@@ -28,7 +28,10 @@ const {
   isPrinter,
   checkPrinterDevice,
   deviceKeyHash,
-  deviceCode
+  deviceCode,
+  getPrinterSettings,
+  savePrinterSettings,
+  SWITCHES
 } = require("../utils/printerAccess");
 const PrinterDevice = require("../models/PrinterDevice");
 const { renderPage } = require("../utils/printFiles");
@@ -67,7 +70,7 @@ function sendError(res, err, fallback) {
 
 // --- What a Printer may see of an order (nothing about money) ------------------
 
-function printerOrder(order, files, pending) {
+function printerOrder(order, files, pending, limitOn = true) {
   const s = order.shipping || {};
   return {
     _id: order._id,
@@ -99,7 +102,7 @@ function printerOrder(order, files, pending) {
           binding: l.binding === "hardbind" ? "Hardbound" : "Softbound",
           copies: Number(l.quantity || 1),
           printed: Number(l.printCount || 0),
-          limit: printLimit(l),
+          limit: limitOn ? printLimit(l) : null, // null: no print limit
           hasFile: Boolean(file),
           pages: file?.pages || 0,
           reprintPending: pending.has(String(l._id))
@@ -136,9 +139,12 @@ async function loadPrintOrder(id) {
 // --- The Printer's own API ------------------------------------------------------
 
 // GET /api/printer/me: who is signed in (for the page header)
-router.get("/me", printerOnly, (req, res) => {
+router.get("/me", printerOnly, async (req, res) => {
   const key = String(req.get("x-printer-device") || "").trim().toLowerCase();
+  const switches = await getPrinterSettings();
   res.json({
+    blockShortcuts: switches.blockShortcuts,
+    printLimit: switches.printLimit,
     name: req.adminUser.name || "",
     email: req.adminUser.email || "",
     role: req.adminRole,
@@ -161,8 +167,8 @@ router.get("/queue", printerOnly, async (req, res) => {
       .limit(q ? 2000 : 200)
       .lean();
     if (q) orders = orders.filter((o) => String(o._id).slice(-8).toLowerCase().includes(q)).slice(0, 200);
-    const [files, pending] = await Promise.all([printFilesFor(orders), pendingReprintLines(orders.map((o) => o._id))]);
-    return res.json({ view, orders: orders.map((o) => printerOrder(o, files, pending)) });
+    const [files, pending, switches] = await Promise.all([printFilesFor(orders), pendingReprintLines(orders.map((o) => o._id)), getPrinterSettings()]);
+    return res.json({ view, orders: orders.map((o) => printerOrder(o, files, pending, switches.printLimit)) });
   } catch (err) {
     return sendError(res, err, "Could not load the print queue.");
   }
@@ -173,11 +179,11 @@ router.get("/orders/:id", printerOnly, async (req, res) => {
   try {
     const order = await loadPrintOrder(req.params.id);
     if (!order) return res.status(404).json({ message: "Order not found." });
-    const [files, pending] = await Promise.all([printFilesFor([order]), pendingReprintLines([order._id])]);
+    const [files, pending, switches] = await Promise.all([printFilesFor([order]), pendingReprintLines([order._id]), getPrinterSettings()]);
     if (req.query.print === "1") {
       await logPrinterEvent(req, req.adminUser, { type: "print-sheet", order: order._id, orderCode: codeOf(order) });
     }
-    return res.json({ order: printerOrder(order.toObject(), files, pending), printedAt: istTime(), printerName: req.adminUser.name || "" });
+    return res.json({ order: printerOrder(order.toObject(), files, pending, switches.printLimit), printedAt: istTime(), printerName: req.adminUser.name || "" });
   } catch (err) {
     return sendError(res, err, "Could not load the order.");
   }
@@ -196,9 +202,10 @@ router.post("/orders/:id/lines/:lineId/print", printerOnly, async (req, res) => 
     const file = files.get(String(line.product || ""));
     if (!file) return res.status(409).json({ message: "The print file for this book hasn't been uploaded yet. Ask an admin to add it." });
 
+    const limitOn = (await getPrinterSettings()).printLimit;
     const limit = printLimit(line);
     const done = Number(line.printCount || 0);
-    if (done >= limit) {
+    if (limitOn && done >= limit) {
       return res.status(409).json({ code: "PRINT_LIMIT", message: `This book has been printed ${limit} times, the most allowed. Request a reprint if you need another copy.` });
     }
     // Count the copy only if nobody counted one in the meantime (two clicks at once can't
@@ -221,11 +228,11 @@ router.post("/orders/:id/lines/:lineId/print", printerOnly, async (req, res) => 
       productName: name,
       copies: Number(line.quantity || 1),
       printNo,
-      printLimit: limit
+      printLimit: limitOn ? limit : 0
     });
     // The link names the product, never where its file is stored (the link is readable)
     const token = signPrintToken({ u: String(req.user), p: String(line.product), c: codeOf(order), n: printNo });
-    return res.json({ token, pages: file.pages, printNo, limit, book: name, binding: line.binding === "hardbind" ? "Hardbound" : "Softbound", orderCode: codeOf(order) });
+    return res.json({ token, pages: file.pages, printNo, limit: limitOn ? limit : null, book: name, binding: line.binding === "hardbind" ? "Hardbound" : "Softbound", orderCode: codeOf(order) });
   } catch (err) {
     return sendError(res, err, "Could not start printing.");
   }
@@ -312,7 +319,9 @@ router.post("/orders/:id/lines/:lineId/reprint", printerOnly, async (req, res) =
     if (!order) return res.status(404).json({ message: "Order not found." });
     const line = isId(req.params.lineId) ? order.items.id(req.params.lineId) : null;
     if (!line || line.kind !== "printable") return res.status(404).json({ message: "Book not found in this order." });
-    if (Number(line.printCount || 0) < printLimit(line)) return res.status(400).json({ message: "You can still print this book; no request needed." });
+    if (!(await getPrinterSettings()).printLimit || Number(line.printCount || 0) < printLimit(line)) {
+      return res.status(400).json({ message: "You can still print this book; no request needed." });
+    }
     const exists = await OnDemandReprintRequest.exists({ order: order._id, line: line._id, status: "pending" });
     if (exists) return res.status(409).json({ message: "A reprint request for this book is already waiting." });
     const name = String(line.name || "").replace(/:\s*printed book.*$/i, "");
@@ -392,7 +401,8 @@ const EVENT_LABELS = {
   "print-file-removed": "Print file removed",
   "device-blocked": "Blocked: computer not approved",
   "device-approved": "Computer approved",
-  "device-revoked": "Computer removed"
+  "device-revoked": "Computer removed",
+  "settings-changed": "Protection settings changed"
 };
 
 const csvCell = (v) => {
@@ -542,6 +552,38 @@ router.post("/admin/devices/:id", superOnly, async (req, res) => {
     return res.json({ ok: true, status: decision });
   } catch (err) {
     return sendError(res, err, "Could not save the decision.");
+  }
+});
+
+// GET /api/printer/admin/settings: the protection switches
+router.get("/admin/settings", superOnly, async (req, res) => {
+  try {
+    return res.json({ settings: await getPrinterSettings({ fresh: true }) });
+  } catch (err) {
+    return sendError(res, err, "Could not load the settings.");
+  }
+});
+
+const SWITCH_LABELS = {
+  deviceLock: "Approved computers only",
+  printLimit: "Print limit",
+  loginEmails: "Login emails",
+  blockShortcuts: "Block save/copy keys"
+};
+
+// PUT /api/printer/admin/settings { deviceLock?, printLimit?, loginEmails?, blockShortcuts? }
+router.put("/admin/settings", superOnly, async (req, res) => {
+  try {
+    const before = await getPrinterSettings({ fresh: true });
+    const who = req.adminUser.name || req.adminUser.email || "Super admin";
+    const after = await savePrinterSettings(req.body || {}, who);
+    const changed = SWITCHES.filter((k) => before[k] !== after[k]).map((k) => `${SWITCH_LABELS[k]} ${after[k] ? "on" : "off"}`);
+    if (changed.length) {
+      await logPrinterEvent(req, req.adminUser, { type: "settings-changed", detail: `${changed.join(", ")} (by ${who})` });
+    }
+    return res.json({ settings: after });
+  } catch (err) {
+    return sendError(res, err, "Could not save the settings.");
   }
 });
 
