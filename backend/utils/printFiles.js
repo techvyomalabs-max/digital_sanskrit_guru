@@ -204,25 +204,15 @@ async function cachedDoc(storageKey) {
   return doc;
 }
 
-function drawWatermark(ctx, width, height, lines) {
-  const [main, small] = lines;
-  ctx.save();
-  // Faint diagonal mark across the page
-  ctx.globalAlpha = 0.1;
-  ctx.fillStyle = "#000000";
-  ctx.font = `bold ${Math.round(width / 26)}px sans-serif`;
-  ctx.textAlign = "center";
-  ctx.translate(width / 2, height / 2);
-  ctx.rotate(-Math.PI / 6);
-  ctx.fillText(main, 0, 0);
-  ctx.restore();
-  // Small line at the foot of every page
+// One small line at the foot of every page: who printed it, the order, the copy and when.
+// (No big mark across the page: it got in the way of reading the slides.)
+function drawWatermark(ctx, width, height, line) {
   ctx.save();
   ctx.globalAlpha = 0.55;
   ctx.fillStyle = "#000000";
   ctx.font = `${Math.round(width / 95)}px sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText(small, width / 2, height - Math.round(height / 90));
+  ctx.fillText(line, width / 2, height - Math.round(height / 90));
   ctx.restore();
 }
 
@@ -249,10 +239,12 @@ async function renderPage(storageKey, pageNo, watermark) {
   await page.render({ canvasContext: ctx, viewport, canvas }).promise;
   page.cleanup();
   const w = watermark || {};
-  drawWatermark(ctx, width, height, [
-    `${w.name || "Printer"} · ${w.orderCode || ""}`,
+  drawWatermark(
+    ctx,
+    width,
+    height,
     `Printed by ${w.name || "Printer"} · ${w.orderCode || ""} · copy ${w.copy || 1} · ${w.when || ""} · page ${pageNo} of ${doc.numPages}`
-  ]);
+  );
   return canvas.encode("jpeg", 88);
 }
 
