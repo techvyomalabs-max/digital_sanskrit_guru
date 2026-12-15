@@ -21,6 +21,11 @@ const onDemandProductSchema = new mongoose.Schema(
       hardbind: { type: Number, default: 0, min: 0 }
     },
     sizeGb: { type: Number, default: 0, min: 0 }, // 0: use the device's usual size per course
+    // Size on a particular device when it differs (e.g. audio is much smaller than video)
+    deviceSizes: {
+      type: [{ _id: false, device: { type: String, trim: true }, sizeGb: { type: Number, min: 0 } }],
+      default: []
+    },
     allowedDevices: { type: [String], default: [] }, // device keys; empty: every device
     printableAvailable: { type: Boolean, default: false },
     // The book file the print shop prints from (private; see utils/printFiles.js).

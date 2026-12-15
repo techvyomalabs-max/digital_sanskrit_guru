@@ -379,7 +379,13 @@ function OnDemandProduct() {
             {about.map((point) => <li key={point}>{point.replace(/^[\s•·\u2022\-–]+/, "")}</li>)}
             {product.teacherName ? <li>Taught by {product.teacherName}{product.level ? ` · ${product.level}` : ""}</li> : null}
             <li>Loaded on: {devices.length ? devices.map((d) => d.label).join(", ") : "not offered on a device"}</li>
-            {devices[0] ? <li>Uses about {formatSize(courseSize(product, devices[0]))} of the device's storage</li> : null}
+            {devices.length ? (
+              new Set(devices.map((d) => courseSize(product, d))).size === 1 ? (
+                <li>Uses about {formatSize(courseSize(product, devices[0]))} of the device's storage</li>
+              ) : (
+                <li>Uses about {devices.map((d) => `${formatSize(courseSize(product, d))} on ${d.label === "Pendrive" ? "a pendrive" : `the ${d.label}`}`).join(", ")}</li>
+              )
+            ) : null}
             {printEnabled ? <li>Printed book available: softbound {formatRupees(printedPrice(settings, product, "softbind"))}, hardbound {formatRupees(printedPrice(settings, product, "hardbind"))}</li> : null}
             <li>We prepare the device with your products and deliver it within India</li>
           </ul>

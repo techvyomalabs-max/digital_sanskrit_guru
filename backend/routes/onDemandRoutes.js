@@ -43,7 +43,7 @@ function sendError(res, error, fallback) {
   return res.status(500).json({ message: fallback });
 }
 
-const PUBLIC_PRODUCT_FIELDS = "name description image images category price mrp teacherName level aboutPoints trailerUrl sizeGb allowedDevices printableAvailable printablePrices sortOrder";
+const PUBLIC_PRODUCT_FIELDS = "name description image images category price mrp teacherName level aboutPoints trailerUrl sizeGb deviceSizes allowedDevices printableAvailable printablePrices sortOrder";
 
 /** What the shop shows of the settings (no tax codes or weights). */
 function publicSettings(settings) {
@@ -459,6 +459,12 @@ function cleanProduct(body = {}) {
       // Stored in GB; sizes entered in MB arrive as fractions (1 GB = 1024 MB), kept to ~0.1 MB
       sizeGb: Number.isFinite(sizeGb) && sizeGb > 0 ? Math.max(0.0001, Math.round(sizeGb * 10000) / 10000) : 0,
       allowedDevices: (Array.isArray(body.allowedDevices) ? body.allowedDevices : []).map((k) => clip(k, 60)).filter(Boolean).slice(0, 20),
+      // One size per device where it differs; empty ones fall back to the size above
+      deviceSizes: (Array.isArray(body.deviceSizes) ? body.deviceSizes : [])
+        .map((d) => ({ device: clip(d?.device, 60), sizeGb: Number(d?.sizeGb) }))
+        .filter((d, i, all) => d.device && Number.isFinite(d.sizeGb) && d.sizeGb > 0 && all.findIndex((x) => x.device === d.device) === i)
+        .map((d) => ({ device: d.device, sizeGb: Math.max(0.0001, Math.round(d.sizeGb * 10000) / 10000) }))
+        .slice(0, 20),
       printableAvailable: body.printableAvailable === true,
       printablePrices: {
         softbind: nonNegative(body.printablePrices?.softbind),

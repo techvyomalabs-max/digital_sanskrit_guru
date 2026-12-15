@@ -274,3 +274,24 @@ describe("OnDemand sizes in MB", () => {
     );
   });
 });
+
+describe("OnDemand size per device", () => {
+  const audioDevice = {
+    key: "audio-device",
+    label: "Audio Device",
+    hsnSac: "8518",
+    gstRate: 18,
+    weightGrams: 150,
+    courseSizeGb: 2,
+    types: [{ key: "player", label: "Player", storages: [{ label: "1 GB", price: 500 }] }]
+  };
+  const both = { ...settings, devices: [...settings.devices, audioDevice] };
+  const lecture = { _id: "64a00000000000000000000b", name: "Lecture series", price: 100, sizeGb: 4, deviceSizes: [{ device: "audio-device", sizeGb: 300 / 1024 }] };
+
+  test("the audio size is used on the audio device, the general size elsewhere", () => {
+    const audio = priceOnDemandBundle({ settings: both, storeSettings, products: [lecture], selection: { deviceKey: "audio-device", typeKey: "player", storage: "1 GB", courses: [{ product: lecture._id }] } });
+    assert.equal(Math.round(audio.device.usedGb * 1024), 300);
+    const pen = priceOnDemandBundle({ settings: both, storeSettings, products: [lecture], selection: select([{ product: lecture._id }]) });
+    assert.equal(pen.device.usedGb, 4);
+  });
+});

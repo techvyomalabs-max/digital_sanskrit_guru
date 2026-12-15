@@ -23,7 +23,9 @@
 .aod-toolbar select,
 .aod-field input,
 .aod-field select,
-.aod-field textarea {
+.aod-field textarea,
+.aod-device-size-row input,
+.aod-device-size-row select {
   padding: 8px 10px;
   border: 1px solid var(--admin-border, #e2e8f0);
   border-radius: 8px;
@@ -451,4 +453,25 @@
 
 .aod-size-input select {
   width: auto;
+}
+
+/* Product form: device + its own size */
+.aod-device-sizes {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.aod-device-size-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 260px);
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 560px) {
+  .aod-device-size-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
 }

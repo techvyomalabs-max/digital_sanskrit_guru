@@ -26,7 +26,10 @@ export function formatRupees(value) {
   return `₹${n.toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 }
 
+// The product's size on this device, else its general size, else the device's usual size
 export function courseSize(product, device) {
+  const own = (Array.isArray(product?.deviceSizes) ? product.deviceSizes : []).find((d) => d?.device === device?.key);
+  if (Number(own?.sizeGb) > 0) return Number(own.sizeGb);
   return Number(product?.sizeGb) > 0 ? Number(product.sizeGb) : Number(device?.courseSizeGb) || 1;
 }
 

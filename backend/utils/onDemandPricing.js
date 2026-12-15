@@ -193,7 +193,10 @@ function courseFitsDevice(product, deviceKey) {
   return !allowed.length || allowed.includes(deviceKey);
 }
 
+// The product's size on this device, else its general size, else the device's usual size
 function courseSizeGb(product, device) {
+  const own = (Array.isArray(product?.deviceSizes) ? product.deviceSizes : []).find((d) => d?.device === device?.key);
+  if (Number(own?.sizeGb) > 0) return Number(own.sizeGb);
   return Number(product?.sizeGb) > 0 ? Number(product.sizeGb) : device.courseSizeGb;
 }
 

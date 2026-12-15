@@ -22,6 +22,7 @@ const EMPTY = {
   mrp: "",
   sizeValue: "",
   sizeUnit: "GB",
+  deviceSizes: {}, // device key -> { value, unit }
   sortOrder: 0,
   image: "",
   imagesText: "",
@@ -35,6 +36,14 @@ const EMPTY = {
   active: true
 };
 
+// GB -> { value, unit } for the form (under 1 GB in MB; 1 GB = 1024 MB)
+const sizeToForm = (gb) => {
+  const n = Number(gb) || 0;
+  if (n <= 0) return { value: "", unit: "GB" };
+  return n < 1 ? { value: String(Math.round(n * 1024)), unit: "MB" } : { value: String(n), unit: "GB" };
+};
+const formToGb = (v) => (Number(v?.value) || 0) / (v?.unit === "MB" ? 1024 : 1);
+
 // A saved course as the form holds it (lists as one item per line)
 function toForm(p) {
   return {
@@ -45,6 +54,7 @@ function toForm(p) {
     // Under 1 GB is shown in MB (1 GB = 1024 MB)
     sizeValue: Number(p.sizeGb) > 0 ? String(Number(p.sizeGb) < 1 ? Math.round(Number(p.sizeGb) * 1024) : Number(p.sizeGb)) : "",
     sizeUnit: Number(p.sizeGb) > 0 && Number(p.sizeGb) < 1 ? "MB" : "GB",
+    deviceSizes: Object.fromEntries((p.deviceSizes || []).map((d) => [d.device, sizeToForm(d.sizeGb)])),
     imagesText: (p.images || []).join("\n"),
     aboutText: (p.aboutPoints || []).join("\n"),
     softbind: Number(p.printablePrices?.softbind) > 0 ? String(p.printablePrices.softbind) : "",
@@ -282,6 +292,9 @@ function AdminOnDemandProducts() {
       aboutPoints: splitLines(form.aboutText),
       trailerUrl: form.trailerUrl.trim(),
       allowedDevices: form.allowedDevices,
+      deviceSizes: Object.entries(form.deviceSizes || {})
+        .map(([device, v]) => ({ device, sizeGb: formToGb(v) }))
+        .filter((d) => d.sizeGb > 0),
       printableAvailable: form.printableAvailable,
       printablePrices: { softbind: Number(form.softbind) || 0, hardbind: Number(form.hardbind) || 0 },
       active: form.active
@@ -370,7 +383,7 @@ function AdminOnDemandProducts() {
                 <label className="aod-field">Price (₹, incl. GST) *<input type="number" min="0" step="0.01" value={form.price} onChange={field("price")} required /></label>
                 <label className="aod-field">M.R.P. (₹, optional)<input type="number" min="0" step="0.01" value={form.mrp} onChange={field("mrp")} placeholder="Shown crossed out" /></label>
                 <div className="aod-field">
-                  <label htmlFor="aod-size">Size on device</label>
+                  <label htmlFor="aod-size">Size (any device)</label>
                   <div className="aod-size-input">
                     <input id="aod-size" type="number" min="0" step={form.sizeUnit === "MB" ? "1" : "0.01"} value={form.sizeValue} onChange={field("sizeValue")} placeholder="Device default" />
                     <select value={form.sizeUnit} onChange={field("sizeUnit")} aria-label="Size unit">
@@ -430,11 +443,24 @@ function AdminOnDemandProducts() {
 
             <fieldset className="aod-section">
               <legend>Devices and printed book</legend>
-              <p className="aod-muted">Devices it can go on (none ticked: all devices)</p>
-              <div className="aod-devices-check">
-                {devices.map((d) => (
-                  <label key={d.key} className="aod-check"><input type="checkbox" checked={form.allowedDevices.includes(d.key)} onChange={() => toggleDevice(d.key)} />{d.label}</label>
-                ))}
+              <p className="aod-muted">Devices it can go on (none ticked: all devices), and its size on each where it differs, e.g. audio is smaller than video. An empty size uses "Size (any device)" above.</p>
+              <div className="aod-device-sizes">
+                {devices.map((d) => {
+                  const v = form.deviceSizes?.[d.key] || { value: "", unit: "GB" };
+                  const setSize = (patch) => setForm((prev) => ({ ...prev, deviceSizes: { ...prev.deviceSizes, [d.key]: { ...v, ...patch } } }));
+                  return (
+                    <div key={d.key} className="aod-device-size-row">
+                      <label className="aod-check"><input type="checkbox" checked={form.allowedDevices.includes(d.key)} onChange={() => toggleDevice(d.key)} />{d.label}</label>
+                      <div className="aod-size-input">
+                        <input type="number" min="0" step={v.unit === "MB" ? "1" : "0.01"} value={v.value} onChange={(e) => setSize({ value: e.target.value })} placeholder="Same as above" aria-label={`Size on ${d.label}`} />
+                        <select value={v.unit} onChange={(e) => setSize({ unit: e.target.value })} aria-label={`Size unit for ${d.label}`}>
+                          <option value="MB">MB</option>
+                          <option value="GB">GB</option>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
               <label className="aod-check"><input type="checkbox" checked={form.printableAvailable} onChange={field("printableAvailable")} />Printed book available</label>
               {form.printableAvailable ? (
@@ -487,7 +513,10 @@ function AdminOnDemandProducts() {
                       {formatRupees(p.price)}
                       {Number(p.mrp) > Number(p.price) ? <div className="aod-muted"><s>{formatRupees(p.mrp)}</s></div> : null}
                     </td>
-                    <td className="num">{p.sizeGb > 0 ? formatSize(p.sizeGb) : <span className="aod-muted">Default</span>}</td>
+                    <td className="num">{p.deviceSizes?.length ? (
+                      p.deviceSizes.map((d) => <div key={d.device}>{deviceLabel(d.device)}: {formatSize(d.sizeGb)}</div>)
+                    ) : null}
+                    {p.sizeGb > 0 ? <div>{p.deviceSizes?.length ? "Others: " : ""}{formatSize(p.sizeGb)}</div> : !p.deviceSizes?.length ? <span className="aod-muted">Default</span> : null}</td>
                     <td>{p.allowedDevices?.length ? p.allowedDevices.map(deviceLabel).join(", ") : <span className="aod-muted">All</span>}</td>
                     <td>{p.printableAvailable ? "Yes" : "No"}</td>
                     <td>{p.active ? <span className="aod-badge aod-badge-ok">Shown</span> : <span className="aod-badge">Hidden</span>}</td>
