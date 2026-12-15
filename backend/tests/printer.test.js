@@ -193,3 +193,9 @@ test("computer codes are short, stable and come from the key's hash", () => {
   assert.equal(deviceCode(deviceKeyHash(key)), code, "same key, same code");
   assert.notEqual(deviceCode(deviceKeyHash("b".repeat(64))), code);
 });
+
+test("a print link never carries where the book file is stored", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../routes/printerRoutes.js"), "utf8");
+  const call = src.slice(src.indexOf("signPrintToken({"), src.indexOf("signPrintToken({") + 200);
+  assert.equal(/storageKey/.test(call), false);
+});

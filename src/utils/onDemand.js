@@ -135,7 +135,6 @@ export function trailerEmbed(url) {
   return { type: "link", src: value, thumb: "" };
 }
 
-/** Saves a selection to the customer's cart (their account). Returns the saved bundle. */
 // What a guest was doing when we sent them to log in (heart a product, add to cart),
 // finished for them once they're signed in. Kept for this tab only, for 30 minutes.
 const PENDING_KEY = "dsg_ondemand_pending";
@@ -162,6 +161,7 @@ export function takePendingAction(type, matches = () => true) {
   }
 }
 
+/** Saves a selection to the customer's cart (their account). Returns the saved bundle. */
 export async function saveBundleToCart(axios, token, selection) {
   const { data } = await axios.post("/api/ondemand/bundles", { selection }, { headers: { Authorization: `Bearer ${token}` } });
   refreshOnDemandCart();
