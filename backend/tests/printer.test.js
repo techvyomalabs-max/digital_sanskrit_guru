@@ -177,3 +177,10 @@ function tinyPdf() {
     doc.end();
   });
 }
+
+test("the pdf.js font folder ends with / and has no backslashes (Windows)", () => {
+  const { fontsDir } = require("../utils/printFiles");
+  const dir = fontsDir();
+  assert.ok(dir.endsWith("/"));
+  assert.equal(dir.includes("\\"), false);
+});

@@ -134,8 +134,11 @@ function pdfjs() {
   return pdfjsPromise;
 }
 
+// pdf.js wants this folder with forward slashes and a trailing "/", also on Windows
+// ("F:/…/standard_fonts/"); Node reads such paths fine on every system.
 function fontsDir() {
-  return path.join(path.dirname(require.resolve("pdfjs-dist/package.json")), "standard_fonts") + path.sep;
+  const dir = path.join(path.dirname(require.resolve("pdfjs-dist/package.json")), "standard_fonts");
+  return `${dir.split(path.sep).join("/")}/`;
 }
 
 // Returns the open document; close it with closePdf(doc)
@@ -253,4 +256,4 @@ async function renderPage(storageKey, pageNo, watermark) {
   return canvas.encode("jpeg", 88);
 }
 
-module.exports = { adoptUploadedPrintFile, savePrintFile, loadPrintFile, renderPage, isPdf, MAX_PDF_BYTES };
+module.exports = { fontsDir, adoptUploadedPrintFile, savePrintFile, loadPrintFile, renderPage, isPdf, MAX_PDF_BYTES };
