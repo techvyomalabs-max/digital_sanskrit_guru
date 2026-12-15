@@ -56,6 +56,10 @@ function deviceKeyHash(key) {
   return crypto.createHash("sha256").update(`printer-device:${key}`).digest("hex");
 }
 
+// A short name for a computer, e.g. "PC-3F9A", shown to super admins and to the Printer
+// so the right one gets approved
+const deviceCode = (keyHash) => `PC-${String(keyHash || "").slice(0, 4).toUpperCase()}`;
+
 /**
  * Is this request from one of the Printer's approved devices?
  * Returns { ok: true, device } or { ok: false, status, code, message }.
@@ -75,7 +79,7 @@ async function checkPrinterDevice(req, user, { onLogin = false } = {}) {
   if (device?.status === "approved") {
     // The same key from a different browser means the key was copied: refuse it
     if (device.device && device.device !== deviceName) {
-      if (onLogin) await logPrinterEvent(req, user, { type: "device-blocked", detail: `Approved for ${device.device}, used from ${deviceName}` });
+      if (onLogin) await logPrinterEvent(req, user, { type: "device-blocked", detail: `${deviceCode(keyHash)} approved for ${device.device}, used from ${deviceName}` });
       return refuse("PRINTER_DEVICE_MISMATCH", "This computer isn't approved for the Print queue. Ask a super admin to approve it.");
     }
     if (onLogin || !device.lastSeenAt || Date.now() - device.lastSeenAt.getTime() > 10 * 60 * 1000) {
@@ -89,7 +93,7 @@ async function checkPrinterDevice(req, user, { onLogin = false } = {}) {
     return refuse("PRINTER_DEVICE_NOT_APPROVED", "This computer isn't approved for the Print queue. Ask a super admin to approve it.");
   }
   if (device?.status === "revoked") {
-    await logPrinterEvent(req, user, { type: "device-blocked", detail: `Removed device: ${deviceName}` });
+    await logPrinterEvent(req, user, { type: "device-blocked", detail: `Removed computer ${deviceCode(keyHash)}: ${deviceName}` });
     return refuse("PRINTER_DEVICE_REVOKED", "This computer was removed from the Print queue. Ask a super admin if it should be allowed again.");
   }
   if (!device) {
@@ -104,20 +108,25 @@ async function checkPrinterDevice(req, user, { onLogin = false } = {}) {
   const alert = !device.lastAlertAt || Date.now() - device.lastAlertAt.getTime() > DEVICE_ALERT_EVERY_MS;
   if (alert) device.lastAlertAt = new Date();
   await device.save();
-  await logPrinterEvent(req, user, { type: "device-blocked", detail: `New device waiting for approval: ${deviceName}` });
+  await logPrinterEvent(req, user, { type: "device-blocked", detail: `New computer ${deviceCode(keyHash)} waiting for approval: ${deviceName}` });
   if (alert) {
+    const approved = await PrinterDevice.countDocuments({ user: user._id, status: "approved" });
     emailSuperAdmins(
       `Approve a computer for ${user.name || user.email}?`,
       [
         ["Printer", `${user.name || ""} (${user.email})`],
-        ["Device", deviceName],
+        ["Computer", `${deviceCode(keyHash)} · ${deviceName}`],
+        ["Already approved", approved ? `${approved} computer${approved === 1 ? "" : "s"}. Only approve this if it's a new one.` : "none"],
         ["IP address", ip || "unknown"],
         ["Time", istTime()]
       ],
-      "A Printer account tried to sign in from a computer that isn't approved yet, so the sign-in was refused. If this is the print shop's computer, approve it under Printer devices on the Printer activity page."
+      "A Printer account tried to sign in from a computer that isn't approved yet, so the sign-in was refused. If this is the print shop's computer, approve it under Printer computers on the Printer activity page. The Printer sees the computer's code (e.g. PC-3F9A) on their screen, so you can check it's the right one."
     ).catch((err) => console.error("[Printer] Device email failed:", err?.message));
   }
-  return refuse("PRINTER_DEVICE_PENDING", "This computer isn't approved for the Print queue yet. A super admin has been asked to approve it; try again after they do.");
+  return refuse(
+    "PRINTER_DEVICE_PENDING",
+    `This computer (${deviceCode(keyHash)}) isn't approved for the Print queue yet. A super admin has been asked to approve it; tell them the code ${deviceCode(keyHash)} and try again after they do.`
+  );
 }
 
 // --- Short-lived print links -------------------------------------------------
@@ -255,5 +264,6 @@ module.exports = {
   browserName,
   emailSuperAdmins,
   checkPrinterDevice,
-  deviceKeyHash
+  deviceKeyHash,
+  deviceCode
 };

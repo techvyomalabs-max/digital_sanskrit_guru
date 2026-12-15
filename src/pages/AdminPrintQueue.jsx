@@ -231,6 +231,7 @@ function AdminPrintQueue() {
   const [busy, setBusy] = useState(false);
   const [job, setJob] = useState(null);
   const [sheet, setSheet] = useState(null);
+  const [computer, setComputer] = useState("");
   const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}`, ...printerDeviceHeaders() } }), [token]);
 
   const load = useCallback(async () => {
@@ -249,6 +250,10 @@ function AdminPrintQueue() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    axios.get("/api/printer/me", auth()).then(({ data }) => setComputer(data?.computer || "")).catch(() => {});
+  }, [auth]);
 
   // No saving, copying or browser printing on this page; printing goes through our buttons
   useEffect(() => {
@@ -318,7 +323,10 @@ function AdminPrintQueue() {
         <div className="admin-header">
           <div>
             <h1><Printer size={24} className="ui-inline-icon" aria-hidden="true" />Print queue</h1>
-            <p className="admin-header-subtitle">OnDemand printed books to print and ship. Every print is recorded with your name.</p>
+            <p className="admin-header-subtitle">
+              OnDemand printed books to print and ship. Every print is recorded with your name.
+              {computer ? <> This computer: <strong>{computer}</strong></> : null}
+            </p>
           </div>
           <button type="button" className="aod-btn" onClick={load} disabled={loading}><RefreshCw size={15} aria-hidden="true" />Refresh</button>
         </div>

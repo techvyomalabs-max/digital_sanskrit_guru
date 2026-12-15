@@ -26,7 +26,9 @@ const {
   browserName,
   emailSuperAdmins,
   isPrinter,
-  checkPrinterDevice
+  checkPrinterDevice,
+  deviceKeyHash,
+  deviceCode
 } = require("../utils/printerAccess");
 const PrinterDevice = require("../models/PrinterDevice");
 const { renderPage } = require("../utils/printFiles");
@@ -135,7 +137,14 @@ async function loadPrintOrder(id) {
 
 // GET /api/printer/me: who is signed in (for the page header)
 router.get("/me", printerOnly, (req, res) => {
-  res.json({ name: req.adminUser.name || "", email: req.adminUser.email || "", role: req.adminRole });
+  const key = String(req.get("x-printer-device") || "").trim().toLowerCase();
+  res.json({
+    name: req.adminUser.name || "",
+    email: req.adminUser.email || "",
+    role: req.adminRole,
+    // This computer's code, as super admins see it in Printer computers
+    computer: /^[a-f0-9]{64}$/.test(key) ? deviceCode(deviceKeyHash(key)) : ""
+  });
 });
 
 // GET /api/printer/queue?view=to-print|printed|shipped&q=OD-1234
@@ -491,9 +500,14 @@ router.get("/admin/devices", superOnly, async (req, res) => {
     const rows = await PrinterDevice.find({}).sort({ status: 1, updatedAt: -1 }).limit(300).populate("user", "name email").lean();
     const order = { pending: 0, approved: 1, revoked: 2 };
     rows.sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3));
+    const approvedBy = new Map();
+    for (const d of rows) if (d.status === "approved") approvedBy.set(String(d.user?._id), (approvedBy.get(String(d.user?._id)) || 0) + 1);
     return res.json({
       devices: rows.map((d) => ({
         _id: d._id,
+        code: deviceCode(d.keyHash),
+        // Other computers this Printer already has approved
+        otherApproved: (approvedBy.get(String(d.user?._id)) || 0) - (d.status === "approved" ? 1 : 0),
         status: d.status,
         device: d.device,
         printerName: d.user?.name || "",
@@ -527,7 +541,7 @@ router.post("/admin/devices/:id", superOnly, async (req, res) => {
     const printer = await User.findById(device.user).select("name email").lean();
     await logPrinterEvent(req, printer || { _id: device.user }, {
       type: decision === "approved" ? "device-approved" : "device-revoked",
-      detail: `${device.device} · ${decision === "approved" ? "approved" : "removed"} by ${who}`
+      detail: `${deviceCode(device.keyHash)} · ${device.device} · ${decision === "approved" ? "approved" : "removed"} by ${who}`
     });
     return res.json({ ok: true, status: decision });
   } catch (err) {

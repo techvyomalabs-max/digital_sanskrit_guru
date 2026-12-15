@@ -4,6 +4,7 @@ import axios from "axios";
 import { Check, ChevronLeft, ChevronRight, Download, ScrollText, X } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
+import { useDialog } from "../hooks/useDialog";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import { formatDate } from "../utils/date";
 import "./AdminShared.css";
@@ -37,6 +38,7 @@ const DEVICE_STATUS = { pending: "Waiting for approval", approved: "Approved", r
 function AdminPrinterActivity() {
   const { token } = useAuth();
   const { showToast } = useToast();
+  const { confirm } = useDialog();
   const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
 
   const [printers, setPrinters] = useState([]);
@@ -109,10 +111,19 @@ function AdminPrinterActivity() {
   };
 
   const decideDevice = async (d, decision) => {
+    const who = d.printerName || d.printerEmail;
+    if (decision === "approve" && d.otherApproved > 0) {
+      const ok = await confirm({
+        title: `Approve another computer for ${who}?`,
+        message: `${who} already has ${d.otherApproved} approved computer${d.otherApproved === 1 ? "" : "s"}. A new request from the same Printer is often a different browser, window or Windows user on the same PC. Only approve ${d.code} if it's really a new computer, and check the Printer sees "${d.code}" on their screen.`,
+        confirmText: `Approve ${d.code}`
+      });
+      if (!ok) return;
+    }
     setDeciding(d._id);
     try {
       await axios.post(`/api/printer/admin/devices/${d._id}`, { decision }, auth());
-      showToast(decision === "approve" ? `Approved: ${d.printerName || d.printerEmail} can use ${d.device}` : `Removed ${d.device} for ${d.printerName || d.printerEmail}`);
+      showToast(decision === "approve" ? `Approved ${d.code}: ${who} can use it` : `Removed ${d.code} for ${who}`);
       loadDevices();
       loadLog();
     } catch (err) {
@@ -192,7 +203,7 @@ function AdminPrinterActivity() {
 
         <section className="aod-panel">
           <h2>Printer computers</h2>
-          <p className="aod-muted">A Printer account works only from computers approved here. A new computer is refused until you approve it; you get an email when one asks.</p>
+          <p className="aod-muted">A Printer account works only from computers approved here. A new computer is refused until you approve it; you get an email when one asks. The Printer sees their computer's code (e.g. PC-3F9A) at the top of the Print queue: check it matches before approving.</p>
           {devices.length === 0 ? (
             <p className="aod-muted">No computers yet. When a Printer signs in for the first time, their computer shows up here to approve.</p>
           ) : (
@@ -205,10 +216,13 @@ function AdminPrinterActivity() {
                   {devices.map((d) => (
                     <tr key={d._id}>
                       <td>{d.printerName}<div className="aod-muted">{d.printerEmail}</div></td>
-                      <td>{d.device}<div className="aod-muted">First seen {formatDate(d.requestedAt)}</div></td>
+                      <td><strong>{d.code}</strong> · {d.device}<div className="aod-muted">First seen {formatDate(d.requestedAt)}</div></td>
                       <td>
                         <span className={`aod-badge ${d.status === "approved" ? "" : "aod-badge-warn"}`}>{DEVICE_STATUS[d.status] || d.status}</span>
                         {d.decidedBy ? <div className="aod-muted">by {d.decidedBy}</div> : null}
+                        {d.status === "pending" && d.otherApproved > 0 ? (
+                          <div className="aod-error-inline">Already has {d.otherApproved} approved computer{d.otherApproved === 1 ? "" : "s"}. Approve only if this is a new one.</div>
+                        ) : null}
                       </td>
                       <td>{d.lastSeen}</td>
                       <td>{d.lastIp}</td>

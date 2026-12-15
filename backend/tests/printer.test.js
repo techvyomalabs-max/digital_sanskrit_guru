@@ -184,3 +184,12 @@ test("the pdf.js font folder ends with / and has no backslashes (Windows)", () =
   assert.ok(dir.endsWith("/"));
   assert.equal(dir.includes("\\"), false);
 });
+
+test("computer codes are short, stable and come from the key's hash", () => {
+  const { deviceKeyHash, deviceCode } = require("../utils/printerAccess");
+  const key = "a".repeat(64);
+  const code = deviceCode(deviceKeyHash(key));
+  assert.match(code, /^PC-[0-9A-F]{4}$/);
+  assert.equal(deviceCode(deviceKeyHash(key)), code, "same key, same code");
+  assert.notEqual(deviceCode(deviceKeyHash("b".repeat(64))), code);
+});
