@@ -4,7 +4,8 @@ const {
   priceOnDemandBundle,
   normalizeOnDemandSettings,
   storageGb,
-  OnDemandError
+  OnDemandError,
+  formatSize
 } = require("../utils/onDemandPricing");
 const { onDemandInvoice, onDemandExportCsv, EXPORT_HEADERS } = require("../utils/onDemandOrders");
 const { formatOnDemandInvoiceNumber, isOnDemandInvoiceDue } = require("../models/OnDemandOrder");
@@ -245,5 +246,31 @@ describe("OnDemand order emails", () => {
     const cancelled = buildOnDemandEmail(order, null, "Cancelled");
     assert.match(cancelled.subject, /was cancelled/);
     assert.match(cancelled.body, /refund/);
+  });
+});
+
+describe("OnDemand sizes in MB", () => {
+  const small = { _id: "64a000000000000000000009", name: "Short course", price: 50, sizeGb: 500 / 1024 };
+
+  test("sizes under 1 GB read in MB", () => {
+    assert.equal(formatSize(500 / 1024), "500 MB");
+    assert.equal(formatSize(0.0001), "1 MB");
+    assert.equal(formatSize(2), "2 GB");
+    assert.equal(formatSize(2.5), "2.5 GB");
+    assert.equal(storageGb("512 MB"), 0.5);
+  });
+
+  test("a 500 MB product counts as 500 MB on the device", () => {
+    const r = priceOnDemandBundle({ settings, storeSettings, products: [...products, small], selection: select([{ product: small._id }, { product: big._id }]) });
+    assert.equal(Math.round(r.device.usedGb * 1024), 7 * 1024 + 500);
+  });
+
+  test("too much for the device: the message uses MB under 1 GB", () => {
+    const tiny = { ...settings, devices: [{ ...settings.devices[0], types: [{ ...settings.devices[0].types[0], storages: [{ label: "512 MB", price: 100 }] }] }] };
+    const two = { ...small, _id: "64a00000000000000000000a" };
+    assert.throws(
+      () => priceOnDemandBundle({ settings: tiny, storeSettings, products: [small, two], selection: select([{ product: small._id }, { product: two._id }], { storage: "512 MB" }) }),
+      /need 1000 MB, but the 512 MB High Speed Pendrive holds 512 MB/
+    );
   });
 });

@@ -437,3 +437,18 @@
   font-size: 12.5px;
   margin-top: 2px;
 }
+
+/* Product size: number + MB/GB */
+.aod-size-input {
+  display: flex;
+  gap: 8px;
+}
+
+.aod-size-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+.aod-size-input select {
+  width: auto;
+}

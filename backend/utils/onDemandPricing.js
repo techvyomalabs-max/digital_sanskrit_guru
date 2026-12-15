@@ -84,11 +84,20 @@ function slugKey(value, fallback) {
 }
 
 /** "32 GB" -> 32, "512 MB" -> 0.5; 0 when it can't be read. */
+const roundSize = (gb) => Math.round((Number(gb) || 0) * 10000) / 10000;
+
+// "750 MB" under 1 GB, else "2.5 GB" (1 GB = 1024 MB)
+function formatSize(gb) {
+  const n = Number(gb) || 0;
+  if (n > 0 && n < 1) return `${Math.max(1, Math.round(n * 1024))} MB`;
+  return `${Math.round(n * 100) / 100} GB`;
+}
+
 function storageGb(label) {
   const match = text(label).toUpperCase().match(/^(\d+(?:\.\d+)?)\s*(GB|MB)$/);
   if (!match) return 0;
   const amount = Number(match[1]);
-  return match[2] === "GB" ? amount : roundMoney(amount / 1024);
+  return match[2] === "GB" ? amount : roundSize(amount / 1024);
 }
 
 function storageLabel(value) {
@@ -228,9 +237,9 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
   }
   if (!courses.length) throw new OnDemandError(400, "Please choose at least one product.");
 
-  const usedGb = roundMoney(courses.reduce((sum, c) => sum + courseSizeGb(c.product, device), 0));
+  const usedGb = roundSize(courses.reduce((sum, c) => sum + courseSizeGb(c.product, device), 0));
   if (usedGb > storage.gb) {
-    throw new OnDemandError(400, `These products need ${usedGb} GB, but the ${storage.label} ${type.label} holds ${storage.gb} GB. Choose a bigger size or fewer products.`);
+    throw new OnDemandError(400, `These products need ${formatSize(usedGb)}, but the ${storage.label} ${type.label} holds ${formatSize(storage.gb)}. Choose a bigger size or fewer products.`);
   }
 
   const { country, isLocal } = deliveryPlace(storeSettings, shipping);
@@ -373,6 +382,7 @@ module.exports = {
   PRINTABLE_ONLY,
   printedPrice,
   storageGb,
+  formatSize,
   storageLabel,
   normalizeOnDemandSettings,
   courseFitsDevice,

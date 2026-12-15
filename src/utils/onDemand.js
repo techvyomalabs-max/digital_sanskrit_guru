@@ -11,7 +11,14 @@ export function storageGb(label) {
   const match = String(label || "").trim().toUpperCase().match(/^(\d+(?:\.\d+)?)\s*(GB|MB)$/);
   if (!match) return 0;
   const amount = Number(match[1]);
-  return match[2] === "GB" ? amount : Math.round((amount / 1024) * 100) / 100;
+  return match[2] === "GB" ? amount : Math.round((amount / 1024) * 10000) / 10000;
+}
+
+// Sizes are kept in GB (1 GB = 1024 MB). Under 1 GB they read better in MB: "750 MB".
+export function formatSize(gb) {
+  const n = Number(gb) || 0;
+  if (n > 0 && n < 1) return `${Math.max(1, Math.round(n * 1024))} MB`;
+  return `${Math.round(n * 100) / 100} GB`;
 }
 
 export function formatRupees(value) {
@@ -109,7 +116,7 @@ export function estimateSelection(settings, products, selection) {
   const devicePrice = Number(size?.price || 0);
   const coursesTotal = courses.reduce((s, c) => s + Number(c.product.price || 0), 0);
   const printTotal = courses.reduce((s, c) => s + (c.printable ? printedPrice(settings, c.product, c.printable) : 0), 0);
-  const usedGb = Math.round(courses.reduce((s, c) => s + courseSize(c.product, device), 0) * 100) / 100;
+  const usedGb = Math.round(courses.reduce((s, c) => s + courseSize(c.product, device), 0) * 10000) / 10000;
   return { courses, device, type, size, devicePrice, coursesTotal, printTotal, usedGb, capacity: storageGb(size?.label), total: devicePrice + coursesTotal + printTotal };
 }
 

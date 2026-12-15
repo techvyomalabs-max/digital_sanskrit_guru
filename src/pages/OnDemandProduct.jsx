@@ -19,7 +19,7 @@ import {
   saveBundleToCart,
   saveSelection,
   storageGb,
-  trailerEmbed, setPendingAction, takePendingAction } from "../utils/onDemand";
+  trailerEmbed, setPendingAction, takePendingAction, formatSize } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./Product.css";
 import "./OnDemand.css";
@@ -79,7 +79,7 @@ function OnDemandProduct() {
   const size = type?.storages.find((s) => s.label === storage);
   const capacity = storageGb(size?.label);
   const thisSize = device ? courseSize(product, device) : 0;
-  const leftGb = Math.max(0, Math.round((capacity - thisSize) * 100) / 100);
+  const leftGb = Math.max(0, Math.round((capacity - thisSize) * 10000) / 10000);
   const roomFor = device && Number(device.courseSizeGb) > 0 ? Math.floor(leftGb / Number(device.courseSizeGb)) : 0;
   const fits = Boolean(size) && thisSize <= capacity;
   const showPrintAddOn = printEnabled && device?.key === "audio-device";
@@ -176,7 +176,7 @@ function OnDemandProduct() {
       return;
     }
     if (!fits) {
-      setNote(`This product needs ${thisSize} GB. Choose a bigger storage size.`);
+      setNote(`This product needs ${formatSize(thisSize)}. Choose a bigger storage size.`);
       return;
     }
     // Keep other courses already picked for the same device and size
@@ -379,7 +379,7 @@ function OnDemandProduct() {
             {about.map((point) => <li key={point}>{point.replace(/^[\s•·\u2022\-–]+/, "")}</li>)}
             {product.teacherName ? <li>Taught by {product.teacherName}{product.level ? ` · ${product.level}` : ""}</li> : null}
             <li>Loaded on: {devices.length ? devices.map((d) => d.label).join(", ") : "not offered on a device"}</li>
-            {devices[0] ? <li>Uses about {courseSize(product, devices[0])} GB of the device's storage</li> : null}
+            {devices[0] ? <li>Uses about {formatSize(courseSize(product, devices[0]))} of the device's storage</li> : null}
             {printEnabled ? <li>Printed book available: softbound {formatRupees(printedPrice(settings, product, "softbind"))}, hardbound {formatRupees(printedPrice(settings, product, "hardbind"))}</li> : null}
             <li>We prepare the device with your products and deliver it within India</li>
           </ul>
@@ -509,8 +509,8 @@ function OnDemandProduct() {
 
                       {size ? (
                         <div className="od-capacity-info">
-                          <p><span>This product</span><strong>{thisSize} GB</strong></p>
-                          <p><span>Space left</span><strong>{leftGb} GB</strong></p>
+                          <p><span>This product</span><strong>{formatSize(thisSize)}</strong></p>
+                          <p><span>Space left</span><strong>{formatSize(leftGb)}</strong></p>
                           <p><span>Room for</span><strong>about {roomFor} more product{roomFor === 1 ? "" : "s"}</strong></p>
                         </div>
                       ) : null}

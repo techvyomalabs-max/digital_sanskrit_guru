@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BookOpen, HardDrive, Printer, ShieldCheck } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
-import { BINDING_LABELS, PRINTABLE_ONLY, estimateSelection, formatRupees, loadOnDemandCatalog, printedPrice, readSelection, saveBundleToCart, setPendingAction, takePendingAction } from "../utils/onDemand";
+import { BINDING_LABELS, PRINTABLE_ONLY, estimateSelection, formatRupees, loadOnDemandCatalog, printedPrice, readSelection, saveBundleToCart, setPendingAction, takePendingAction, formatSize } from "../utils/onDemand";
 import { useAuth } from "../hooks/useAuth";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./OnDemand.css";
@@ -93,7 +93,7 @@ function OnDemandReview() {
               <span className="od-course-ph" aria-hidden="true"><HardDrive size={22} /></span>
               <div>
                 <strong>{type.label} {size.label}</strong>
-                <small>{device.label} · {est.usedGb} of {est.capacity} GB used</small>
+                <small>{device.label} · {formatSize(est.usedGb)} of {formatSize(est.capacity)} used</small>
               </div>
               <span className="od-review-price">{est.devicePrice > 0 ? formatRupees(est.devicePrice) : "Included"}</span>
             </li>

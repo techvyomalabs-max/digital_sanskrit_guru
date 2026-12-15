@@ -4,7 +4,7 @@ import { BookOpen, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useDialog } from "../hooks/useDialog";
 import AdminSidebar from "../components/admin/AdminSidebar";
-import { formatRupees } from "../utils/onDemand";
+import { formatRupees, formatSize } from "../utils/onDemand";
 import { uploadImageDataUrl } from "../utils/mediaUpload";
 import "./AdminShared.css";
 import "./AdminDashboard.css";
@@ -20,7 +20,8 @@ const EMPTY = {
   level: "",
   price: "",
   mrp: "",
-  sizeGb: "",
+  sizeValue: "",
+  sizeUnit: "GB",
   sortOrder: 0,
   image: "",
   imagesText: "",
@@ -41,7 +42,9 @@ function toForm(p) {
     ...p,
     price: String(p.price ?? ""),
     mrp: Number(p.mrp) > 0 ? String(p.mrp) : "",
-    sizeGb: Number(p.sizeGb) > 0 ? String(p.sizeGb) : "",
+    // Under 1 GB is shown in MB (1 GB = 1024 MB)
+    sizeValue: Number(p.sizeGb) > 0 ? String(Number(p.sizeGb) < 1 ? Math.round(Number(p.sizeGb) * 1024) : Number(p.sizeGb)) : "",
+    sizeUnit: Number(p.sizeGb) > 0 && Number(p.sizeGb) < 1 ? "MB" : "GB",
     imagesText: (p.images || []).join("\n"),
     aboutText: (p.aboutPoints || []).join("\n"),
     softbind: Number(p.printablePrices?.softbind) > 0 ? String(p.printablePrices.softbind) : "",
@@ -271,7 +274,7 @@ function AdminOnDemandProducts() {
       level: form.level,
       price: Number(form.price),
       mrp: Number(form.mrp) || 0,
-      sizeGb: Number(form.sizeGb) || 0,
+      sizeGb: (Number(form.sizeValue) || 0) / (form.sizeUnit === "MB" ? 1024 : 1),
       sortOrder: Number(form.sortOrder) || 0,
       image: form.image.trim(),
       images: splitLines(form.imagesText),
@@ -366,7 +369,16 @@ function AdminOnDemandProducts() {
               <div className="aod-form-grid">
                 <label className="aod-field">Price (₹, incl. GST) *<input type="number" min="0" step="0.01" value={form.price} onChange={field("price")} required /></label>
                 <label className="aod-field">M.R.P. (₹, optional)<input type="number" min="0" step="0.01" value={form.mrp} onChange={field("mrp")} placeholder="Shown crossed out" /></label>
-                <label className="aod-field">Size on device (GB)<input type="number" min="0" step="0.1" value={form.sizeGb} onChange={field("sizeGb")} placeholder="Device default" /></label>
+                <div className="aod-field">
+                  <label htmlFor="aod-size">Size on device</label>
+                  <div className="aod-size-input">
+                    <input id="aod-size" type="number" min="0" step={form.sizeUnit === "MB" ? "1" : "0.01"} value={form.sizeValue} onChange={field("sizeValue")} placeholder="Device default" />
+                    <select value={form.sizeUnit} onChange={field("sizeUnit")} aria-label="Size unit">
+                      <option value="MB">MB</option>
+                      <option value="GB">GB</option>
+                    </select>
+                  </div>
+                </div>
               </div>
             </fieldset>
 
@@ -475,7 +487,7 @@ function AdminOnDemandProducts() {
                       {formatRupees(p.price)}
                       {Number(p.mrp) > Number(p.price) ? <div className="aod-muted"><s>{formatRupees(p.mrp)}</s></div> : null}
                     </td>
-                    <td className="num">{p.sizeGb > 0 ? `${p.sizeGb} GB` : <span className="aod-muted">Default</span>}</td>
+                    <td className="num">{p.sizeGb > 0 ? formatSize(p.sizeGb) : <span className="aod-muted">Default</span>}</td>
                     <td>{p.allowedDevices?.length ? p.allowedDevices.map(deviceLabel).join(", ") : <span className="aod-muted">All</span>}</td>
                     <td>{p.printableAvailable ? "Yes" : "No"}</td>
                     <td>{p.active ? <span className="aod-badge aod-badge-ok">Shown</span> : <span className="aod-badge">Hidden</span>}</td>

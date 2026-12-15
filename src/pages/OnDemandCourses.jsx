@@ -14,8 +14,7 @@ import {
   onDemandProductPath,
   printedPrice,
   readSelection,
-  saveSelection
-} from "../utils/onDemand";
+  saveSelection, formatSize } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./OnDemand.css";
 
@@ -111,7 +110,7 @@ function OnDemandCourses() {
           <section className="od-card" aria-label="Products">
             <div className="od-capacity" aria-live="polite">
               <div className="od-capacity-head">
-                <span>{usedGb} GB of {capacity} GB used</span>
+                <span>{formatSize(usedGb)} of {formatSize(capacity)} used</span>
                 <strong>{chosenCount} product{chosenCount === 1 ? "" : "s"}</strong>
               </div>
               <div className="od-capacity-track"><div className={`od-capacity-fill${usedPercent >= 100 ? " is-full" : ""}`} style={{ width: `${usedPercent}%` }} /></div>
@@ -138,7 +137,7 @@ function OnDemandCourses() {
                         {p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="od-course-ph" aria-hidden="true"><BookOpen size={22} /></span>}
                         <span className="od-course-text">
                           <strong>{p.name}</strong>
-                          <small>{[p.category, `${sizeGb} GB`].filter(Boolean).join(" · ")}</small>
+                          <small>{[p.category, formatSize(sizeGb)].filter(Boolean).join(" · ")}</small>
                           <span className="od-course-price">{formatRupees(p.price)}</span>
                         </span>
                         <span className={`od-check${isPicked ? " is-on" : ""}`} aria-hidden="true">{isPicked ? <Check size={16} /> : null}</span>
