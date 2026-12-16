@@ -719,12 +719,69 @@ router.delete("/admin/products/:id/print-file", adminOnly, async (req, res) => {
 router.delete("/admin/products/:id", adminOnly, async (req, res) => {
   try {
     if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
-    const product = await OnDemandProduct.findOneAndUpdate({ _id: req.params.id, isDeleted: { $ne: true } }, { $set: { isDeleted: true, deletedAt: new Date(), active: false } }, { returnDocument: "after" }).lean();
+    const who = await User.findById(req.user).select("name email").lean();
+    const product = await OnDemandProduct.findOneAndUpdate(
+      { _id: req.params.id, isDeleted: { $ne: true } },
+      { $set: { isDeleted: true, deletedAt: new Date(), active: false, deletedBy: { name: who?.name || "", email: who?.email || "" } } },
+      { returnDocument: "after" }
+    ).lean();
     if (!product) return res.status(404).json({ message: "Product not found." });
-    await logAdminAction({ req, action: "ondemand.product.delete", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product removed" });
+    await logAdminAction({ req, action: "ondemand.product.delete", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product moved to the Recycle Bin" });
     return res.json({ ok: true });
   } catch (error) {
     return sendError(res, error, "Could not remove the product.");
+  }
+});
+
+// PATCH /api/ondemand/admin/products/:id/active { active } - show or hide from the list
+router.patch("/admin/products/:id/active", adminOnly, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
+    if (typeof req.body?.active !== "boolean") return res.status(400).json({ message: "Say whether to show or hide it." });
+    const product = await OnDemandProduct.findOneAndUpdate(
+      { _id: req.params.id, isDeleted: { $ne: true } },
+      { $set: { active: req.body.active } },
+      { returnDocument: "after" }
+    ).lean();
+    if (!product) return res.status(404).json({ message: "Product not found." });
+    await logAdminAction({ req, action: "ondemand.product.update", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: product.active ? "OnDemand product shown" : "OnDemand product hidden" });
+    return res.json({ product });
+  } catch (error) {
+    return sendError(res, error, "Could not change the product.");
+  }
+});
+
+// POST /api/ondemand/admin/products/:id/restore - back from the Recycle Bin, hidden until shown
+router.post("/admin/products/:id/restore", adminOnly, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
+    const product = await OnDemandProduct.findOneAndUpdate(
+      { _id: req.params.id, isDeleted: true },
+      { $set: { isDeleted: false, deletedAt: null, deletedBy: { name: "", email: "" }, active: false } },
+      { returnDocument: "after" }
+    ).lean();
+    if (!product) return res.status(404).json({ message: "Product not found in the Recycle Bin." });
+    await logAdminAction({ req, action: "ondemand.product.restore", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product restored (hidden)" });
+    return res.json({ product });
+  } catch (error) {
+    return sendError(res, error, "Could not restore the product.");
+  }
+});
+
+// DELETE /api/ondemand/admin/products/:id/purge - deleted for good (only from the Recycle Bin)
+router.delete("/admin/products/:id/purge", adminOnly, async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
+    const { productsStillToPrint } = require("../utils/onDemandTrash");
+    if ((await productsStillToPrint()).includes(req.params.id)) {
+      return res.status(400).json({ message: "Paid orders still need this book printed. Delete it for good after they ship." });
+    }
+    const product = await OnDemandProduct.findOneAndDelete({ _id: req.params.id, isDeleted: true }).lean();
+    if (!product) return res.status(404).json({ message: "Product not found in the Recycle Bin." });
+    await logAdminAction({ req, action: "ondemand.product.purge", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product deleted for good" });
+    return res.json({ ok: true });
+  } catch (error) {
+    return sendError(res, error, "Could not delete the product.");
   }
 });
 

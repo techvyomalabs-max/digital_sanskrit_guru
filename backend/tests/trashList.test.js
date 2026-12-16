@@ -19,6 +19,15 @@ describe("trashList", () => {
     assert.equal(u.details, "Email: r@x.com | Role: Custom Sub-Admin");
   });
 
+  it("shows deleted OnDemand products as their own type", () => {
+    const o = formatTrashItem("ondemand", { _id: "o1", name: "Gita chanting", price: 1499, category: "Chanting", deletedAt: day(4), deletedBy: { name: "Asha" } });
+    assert.equal(o.entityType, "ondemand");
+    assert.equal(o.category, "OnDemand product");
+    assert.equal(o.details, "Price: ₹1499 | Category: Chanting");
+    assert.equal(parsePaging({ type: "ondemand" }).type, "ondemand");
+    assert.deepEqual(trashFilter("ondemand", ""), { isDeleted: true });
+  });
+
   it("builds a safe search filter per collection", () => {
     assert.deepEqual(trashFilter("product", ""), { isDeleted: true });
     const f = trashFilter("user", "a.b+c");

@@ -41,7 +41,8 @@ const onDemandProductSchema = new mongoose.Schema(
     active: { type: Boolean, default: true },
     sortOrder: { type: Number, default: 0 },
     isDeleted: { type: Boolean, default: false },
-    deletedAt: { type: Date, default: null }
+    deletedAt: { type: Date, default: null },
+    deletedBy: { name: { type: String, default: "" }, email: { type: String, default: "" } }
   },
   { timestamps: true, collection: "ondemand.products" }
 );

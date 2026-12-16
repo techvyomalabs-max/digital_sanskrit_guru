@@ -791,3 +791,53 @@
   color: #b91c1c;
   font-weight: 700;
 }
+
+/* OnDemand products: Shown / Hidden switch in the list */
+.aod-shown-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--admin-surface, #ffffff);
+  color: var(--admin-muted, #64748b);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.aod-shown-knob {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background 0.15s ease;
+}
+
+.aod-shown-toggle.is-on {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.aod-shown-toggle.is-on .aod-shown-knob {
+  background: #16a34a;
+}
+
+.aod-shown-toggle:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.aod-shown-toggle:focus-visible {
+  outline: 2px solid var(--admin-accent, #c2620a);
+  outline-offset: 2px;
+}
+
+.aod-unsaved {
+  align-self: center;
+  font-weight: 600;
+  color: #b45309;
+}

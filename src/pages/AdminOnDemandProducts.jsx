@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import { useNavigate } from "react-router-dom";
 import { BookOpen, ChevronLeft, ChevronRight, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useDialog } from "../hooks/useDialog";
@@ -199,9 +200,12 @@ async function optimizeImage(file) {
 function AdminOnDemandProducts() {
   const { token } = useAuth();
   const { confirm } = useDialog();
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [settings, setSettings] = useState(null);
   const [form, setForm] = useState(null); // null: closed
+  const [formStart, setFormStart] = useState(""); // the form as opened, to spot unsaved changes
+  const [toggling, setToggling] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState("");
@@ -331,6 +335,7 @@ function AdminOnDemandProducts() {
         setSuccess(`Added "${data.product.name}".`);
       }
       setForm(null);
+      setFormStart("");
     } catch (err) {
       setError(err?.response?.data?.message || "Could not save the product.");
     } finally {
@@ -339,22 +344,88 @@ function AdminOnDemandProducts() {
   };
 
   const remove = async (product) => {
-    const ok = await confirm({ title: "Remove product?", message: `"${product.name}" will no longer be offered in OnDemand. Past orders keep it.`, confirmText: "Remove", tone: "danger" });
+    const ok = await confirm({ title: "Remove product?", message: `"${product.name}" goes to the Recycle Bin and is no longer offered in OnDemand. Past orders keep it, and you can restore it from the Recycle Bin.`, confirmText: "Remove", tone: "danger" });
     if (!ok) return;
     try {
       await axios.delete(`/api/ondemand/admin/products/${product._id}`, auth());
       setProducts((prev) => prev.filter((p) => p._id !== product._id));
-      setSuccess(`Removed "${product.name}".`);
+      setSuccess(`"${product.name}" moved to the Recycle Bin. You can restore it from there.`);
     } catch (err) {
       setError(err?.response?.data?.message || "Could not remove the product.");
     }
   };
 
-  const openForm = (value) => {
+  // Unsaved changes: the form differs from how it was opened
+  const dirty = Boolean(form) && JSON.stringify(form) !== formStart;
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    // Links inside the app (sidebar, top bar) don't reload the page: ask before following them
+    const onLink = (e) => {
+      const a = e.target.closest?.("a[href]");
+      if (!a || a.target === "_blank" || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const url = new URL(a.href, window.location.href);
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      e.preventDefault();
+      e.stopPropagation();
+      confirm({
+        title: "Discard your changes?",
+        message: "You changed this product but didn't save it.",
+        confirmText: "Discard changes",
+        cancelText: "Keep editing",
+        tone: "danger"
+      }).then((ok) => ok && navigate(url.pathname + url.search + url.hash));
+    };
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", onLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", onLink, true);
+    };
+  }, [dirty, confirm, navigate]);
+
+  const leaveForm = async () => {
+    if (!dirty) return true;
+    return confirm({
+      title: "Discard your changes?",
+      message: `You changed "${form?.name || "this product"}" but didn't save it.`,
+      confirmText: "Discard changes",
+      cancelText: "Keep editing",
+      tone: "danger"
+    });
+  };
+
+  const openForm = async (value) => {
+    if (!(await leaveForm())) return;
     setForm(value);
+    setFormStart(JSON.stringify(value));
     setSuccess("");
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const closeForm = async () => {
+    if (!(await leaveForm())) return;
+    setForm(null);
+    setFormStart("");
+  };
+
+  const toggleShown = async (product) => {
+    setToggling(product._id);
+    setError("");
+    try {
+      const { data } = await axios.patch(`/api/ondemand/admin/products/${product._id}/active`, { active: !product.active }, auth());
+      setProducts((prev) => prev.map((p) => (p._id === product._id ? { ...p, active: data.product.active } : p)));
+      setSuccess(`"${product.name}" is now ${data.product.active ? "shown to customers" : "hidden from customers"}.`);
+    } catch (err) {
+      setError(err?.response?.data?.message || "Could not change the product.");
+    } finally {
+      setToggling("");
+    }
   };
 
   return (
@@ -497,6 +568,8 @@ function AdminOnDemandProducts() {
                   auth={auth}
                   onChange={(printFile) => {
                     setForm((prev) => ({ ...prev, printFile }));
+                    // Saved on the server already, so it isn't an unsaved change
+                    setFormStart((prev) => (prev ? JSON.stringify({ ...JSON.parse(prev), printFile }) : prev));
                     setProducts((prev) => prev.map((p) => (p._id === form._id ? { ...p, printFile } : p)));
                   }}
                 />
@@ -507,7 +580,8 @@ function AdminOnDemandProducts() {
 
             <div className="aod-row-actions">
               <button type="submit" className="aod-btn aod-btn-primary" disabled={saving || Boolean(uploading)}>{saving ? "Saving…" : "Save product"}</button>
-              <button type="button" className="aod-btn" onClick={() => setForm(null)}>Cancel</button>
+              <button type="button" className="aod-btn" onClick={closeForm}>Cancel</button>
+              {dirty ? <span className="aod-muted aod-unsaved" role="status">Unsaved changes</span> : null}
             </div>
           </form>
         )}
@@ -572,7 +646,21 @@ function AdminOnDemandProducts() {
                     {p.sizeGb > 0 ? <div>{p.deviceSizes?.length ? "Others: " : ""}{formatSize(p.sizeGb)}</div> : !p.deviceSizes?.length ? <span className="aod-muted">Default</span> : null}</td>
                     <td>{p.allowedDevices?.length ? p.allowedDevices.map(deviceLabel).join(", ") : <span className="aod-muted">All</span>}</td>
                     <td>{p.printableAvailable ? "Yes" : "No"}</td>
-                    <td>{p.active ? <span className="aod-badge aod-badge-ok">Shown</span> : <span className="aod-badge">Hidden</span>}</td>
+                    <td>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={Boolean(p.active)}
+                        aria-label={`${p.active ? "Hide" : "Show"} ${p.name}`}
+                        title={p.active ? "Click to hide from customers" : "Click to show to customers"}
+                        className={`aod-shown-toggle${p.active ? " is-on" : ""}`}
+                        disabled={toggling === p._id}
+                        onClick={() => toggleShown(p)}
+                      >
+                        <span className="aod-shown-knob" aria-hidden="true" />
+                        {p.active ? "Shown" : "Hidden"}
+                      </button>
+                    </td>
                     <td className="num">
                       <button type="button" className="aod-icon-btn" aria-label={`Edit ${p.name}`} onClick={() => openForm(toForm(p))}><Pencil size={16} /></button>
                       <button type="button" className="aod-icon-btn" aria-label={`Remove ${p.name}`} onClick={() => remove(p)}><Trash2 size={16} /></button>
