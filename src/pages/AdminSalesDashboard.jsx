@@ -11,7 +11,12 @@ import {
   IndianRupee,
   ShoppingBag,
   Package,
-  Receipt
+  Receipt,
+  HardDrive,
+  Link2,
+  Truck,
+  ShoppingCart,
+  MapPin
 } from "lucide-react";
 import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
@@ -102,8 +107,181 @@ function BarList({ rows, valueKey = "revenueInr", formatValue = inr, sub, emptyT
   );
 }
 
+/**
+ * The OnDemand tab: OnDemand orders only, from their own endpoint. Store figures and the
+ * code behind them are not touched.
+ */
+function OnDemandSales({ period, periodError, reloadKey, token }) {
+  const [result, setResult] = useState({ key: "", data: null, error: "" });
+  const requestKey = `${period.from}|${period.to}|${reloadKey}`;
+  const isLoading = !periodError && result.key !== requestKey;
+  const data = result.data;
+  const error = periodError ? "" : result.key === requestKey ? result.error : "";
+
+  useEffect(() => {
+    if (periodError) return undefined;
+    let active = true;
+    axios
+      .get("/api/ondemand/admin/analytics", { params: { from: period.from, to: period.to }, headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => active && setResult({ key: requestKey, data: res.data, error: "" }))
+      .catch((err) => {
+        if (!active) return;
+        const denied = err.response?.status === 403;
+        setResult((prev) => ({
+          key: requestKey,
+          data: denied ? null : prev.data,
+          error: denied ? "You don't have access to OnDemand. A super admin can add the OnDemand page to your role." : err.response?.data?.message || "Could not load the OnDemand figures."
+        }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [period.from, period.to, periodError, requestKey, token]);
+
+  const summary = data?.summary || {};
+  const changes = data?.changes || {};
+  const ops = data?.operations || {};
+  const theme = readTheme();
+  const trend = Array.isArray(data?.trend) ? data.trend : [];
+  const hasSales = Number(summary.orders || 0) > 0;
+  const unitLabel = data?.range?.unit === "month" ? "month" : "day";
+  const chart = {
+    data: { labels: trend.map((b) => b.label), datasets: [{ label: "Net revenue", data: trend.map((b) => b.netInr), backgroundColor: theme.primary, borderRadius: 4, maxBarThickness: 28 }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (ctx) => { const b = trend[ctx.dataIndex] || {}; return [`Net ${inr(b.netInr)}`, `${b.orders} order${b.orders === 1 ? "" : "s"}`]; } } }
+      },
+      scales: {
+        y: { beginAtZero: true, grid: { color: theme.border }, border: { display: false }, ticks: { color: theme.muted, font: { size: 11 }, callback: (v) => shortInr(v) } },
+        x: { grid: { display: false }, ticks: { color: theme.muted, font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } }
+      }
+    }
+  };
+
+  if (error && !data) return <p className="pricing-message error sd-error">{error}</p>;
+
+  return (
+    <>
+      {error ? <p className="pricing-message error sd-error">{error}</p> : null}
+      <section className={`sd-kpis${isLoading ? " is-loading" : ""}`} aria-label="OnDemand summary">
+        <article className="sd-kpi sd-kpi--main">
+          <span className="sd-kpi-label"><IndianRupee size={14} aria-hidden="true" />OnDemand net revenue</span>
+          <strong className="sd-kpi-value">{inr(summary.netInr)}</strong>
+          <span className="sd-kpi-sub">
+            Gross {inr(summary.grossInr)} · Refunded {inr(summary.refundedInr)}
+            {summary.refundedOrders ? ` (${summary.refundedOrders} order${summary.refundedOrders === 1 ? "" : "s"})` : ""}
+          </span>
+          <Change value={changes.netInr} />
+        </article>
+        <article className="sd-kpi">
+          <span className="sd-kpi-label"><ShoppingBag size={14} aria-hidden="true" />Paid orders</span>
+          <strong className="sd-kpi-value">{Number(summary.orders || 0).toLocaleString("en-IN")}</strong>
+          <Change value={changes.orders} />
+        </article>
+        <article className="sd-kpi">
+          <span className="sd-kpi-label"><Receipt size={14} aria-hidden="true" />Average order</span>
+          <strong className="sd-kpi-value">{inr(summary.averageOrderInr)}</strong>
+          <Change value={changes.averageOrderInr} />
+        </article>
+        <article className="sd-kpi">
+          <span className="sd-kpi-label"><Package size={14} aria-hidden="true" />Products loaded</span>
+          <strong className="sd-kpi-value">{Number(summary.productsLoaded || 0).toLocaleString("en-IN")}</strong>
+          <span className="sd-kpi-sub">{Number(summary.printedBooks || 0)} printed book{summary.printedBooks === 1 ? "" : "s"}</span>
+          <Change value={changes.productsLoaded} />
+        </article>
+      </section>
+
+      <section className="sd-card sd-trend">
+        <div className="sd-card-head">
+          <h2><TrendingUp size={17} aria-hidden="true" />OnDemand net revenue by {unitLabel}</h2>
+          <span className="sd-card-note">After refunds · hover a bar for orders</span>
+        </div>
+        <div className="sd-chart">
+          {hasSales ? <Bar key={`od-${data?.range?.from}-${data?.range?.to}-${data?.range?.unit}`} data={chart.data} options={chart.options} /> : (
+            <p className="sd-empty">{isLoading ? "Loading…" : "No paid OnDemand orders in this period."}</p>
+          )}
+        </div>
+      </section>
+
+      <div className="sd-grid">
+        <section className="sd-card sd-span-2">
+          <div className="sd-card-head">
+            <h2><Trophy size={17} aria-hidden="true" />Top OnDemand products</h2>
+            <span className="sd-card-note">By value</span>
+          </div>
+          {data?.topProducts?.length ? (
+            <div className="sd-table-wrap">
+              <table className="sd-table">
+                <thead>
+                  <tr><th scope="col">#</th><th scope="col">Product</th><th scope="col" className="num">Devices</th><th scope="col" className="num">Value</th></tr>
+                </thead>
+                <tbody>
+                  {data.topProducts.map((p, i) => (
+                    <tr key={`${p.name}-${i}`}>
+                      <td className="sd-rank">{i + 1}</td>
+                      <td className="sd-product" title={p.name}>{p.name}</td>
+                      <td className="num">{p.units}</td>
+                      <td className="num">{inr(p.revenueInr)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="sd-empty">No products sold in this period.</p>
+          )}
+        </section>
+
+        <section className="sd-card">
+          <div className="sd-card-head"><h2><Layers size={17} aria-hidden="true" />Where the money comes from</h2></div>
+          <BarList rows={data?.split || []} emptyText="No sales in this period." sub={(row) => `${row.share}% of the total`} />
+        </section>
+
+        <section className="sd-card">
+          <div className="sd-card-head">
+            <h2><HardDrive size={17} aria-hidden="true" />Devices sold</h2>
+            {data?.averageFill !== null && data?.averageFill !== undefined ? <span className="sd-card-note">Filled {data.averageFill}% on average</span> : null}
+          </div>
+          <BarList rows={data?.devices || []} valueKey="units" formatValue={(v) => `${v}`} emptyText="No devices sold in this period." sub={(row) => inr(row.revenueInr)} />
+        </section>
+
+        <section className="sd-card">
+          <div className="sd-card-head"><h2><Link2 size={17} aria-hidden="true" />Often bought together</h2></div>
+          <BarList rows={data?.boughtTogether || []} valueKey="orders" formatValue={(v) => `${v} order${v === 1 ? "" : "s"}`} emptyText="No orders with two or more products yet." />
+        </section>
+
+        <section className="sd-card">
+          <div className="sd-card-head"><h2><MapPin size={17} aria-hidden="true" />Top states</h2></div>
+          <BarList rows={data?.states || []} emptyText="No orders in this period." sub={(row) => `${row.orders} order${row.orders === 1 ? "" : "s"}`} />
+        </section>
+
+        <section className="sd-card sd-span-3">
+          <div className="sd-card-head">
+            <h2><Truck size={17} aria-hidden="true" />Orders to fulfil</h2>
+            <span className="sd-card-note">Right now, whatever the period</span>
+          </div>
+          <div className="sd-ops">
+            <p><strong>{ops.notShipped ?? 0}</strong><span>Paid, not shipped</span></p>
+            <p className={ops.olderThan3Days ? "is-warn" : ""}><strong>{ops.olderThan3Days ?? 0}</strong><span>Paid over 3 days ago</span></p>
+            <p className={ops.waitingForStock ? "is-warn" : ""}><strong>{ops.waitingForStock ?? 0}</strong><span>Waiting for stock</span></p>
+            <p><strong>{ops.booksToPrint ?? 0}</strong><span>Books still to print</span></p>
+            <p><strong>{ops.averageDaysToShip ?? "—"}</strong><span>Days from payment to shipping (this period)</span></p>
+            <p><strong>{data?.unpaid?.orders ?? 0}</strong><span><ShoppingCart size={13} aria-hidden="true" /> Checkouts not paid ({inr(data?.unpaid?.valueInr)})</span></p>
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
 function AdminSalesDashboard() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  // OnDemand is its own tab with its own figures; the store tab is unchanged
+  const [tab, setTab] = useState("store");
+  const canSeeOnDemand = Number(user?.adminLevel) === 1 || (Array.isArray(user?.allowedPages) && user.allowedPages.includes("ondemand"));
   const [preset, setPreset] = useState("30d");
   const [customFrom, setCustomFrom] = useState(() => shiftDay(todayIST(), -29));
   const [customTo, setCustomTo] = useState(() => todayIST());
@@ -127,7 +305,7 @@ function AdminSalesDashboard() {
   const error = periodError || (result.key === requestKey ? result.error : "");
 
   useEffect(() => {
-    if (periodError) return undefined;
+    if (periodError || tab !== "store") return undefined;
     let active = true;
     axios
       .get("/api/orders/analytics/sales", {
@@ -153,7 +331,7 @@ function AdminSalesDashboard() {
     return () => {
       active = false;
     };
-  }, [period.from, period.to, periodError, requestKey, token]);
+  }, [period.from, period.to, periodError, requestKey, token, tab]);
 
   const summary = data?.summary || {};
   const changes = data?.changes || {};
@@ -219,6 +397,12 @@ function AdminSalesDashboard() {
         <header className="sd-header">
           <div>
             <h1>Sales Dashboard</h1>
+            {canSeeOnDemand ? (
+              <div className="sd-tabs sd-source-tabs" role="tablist" aria-label="Sales">
+                <button type="button" role="tab" aria-selected={tab === "store"} className={`sd-tab${tab === "store" ? " is-active" : ""}`} onClick={() => setTab("store")}>Store</button>
+                <button type="button" role="tab" aria-selected={tab === "ondemand"} className={`sd-tab${tab === "ondemand" ? " is-active" : ""}`} onClick={() => setTab("ondemand")}>OnDemand</button>
+              </div>
+            ) : null}
             <p className="sd-subtitle">
               <CalendarDays size={14} aria-hidden="true" />
               {niceDate(period.from)} – {niceDate(period.to)} · India time · amounts in ₹
@@ -256,6 +440,10 @@ function AdminSalesDashboard() {
           </div>
         </header>
 
+        {tab === "ondemand" ? (
+          <OnDemandSales period={period} periodError={periodError} reloadKey={reloadKey} token={token} />
+        ) : (
+        <>
         {error ? <p className="pricing-message error sd-error">{error}</p> : null}
 
         <section className={`sd-kpis${isLoading ? " is-loading" : ""}`} aria-label="Summary">
@@ -371,6 +559,8 @@ function AdminSalesDashboard() {
             </p>
           </section>
         </div>
+        </>
+        )}
       </div>
     </div>
   );

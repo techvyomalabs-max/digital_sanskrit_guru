@@ -8,6 +8,8 @@ const OnDemandWishlist = require("../models/OnDemandWishlist");
 const { notifyOnDemandOrder } = require("../utils/onDemandMessages");
 const { stockMap, inStock, returnStockForOrder, stockRows, adjustStock } = require("../utils/onDemandStock");
 const OnDemandStockLog = require("../models/OnDemandStockLog");
+const { computeOnDemandAnalytics } = require("../utils/onDemandAnalytics");
+const { parseReportRange } = require("../utils/signupReport");
 const { savePrintFile, adoptUploadedPrintFile } = require("../utils/printFiles");
 const { createPresignedUpload, getMediaConfig, isPrintFileKey } = require("../utils/mediaPresign");
 const { logPrinterEvent } = require("../utils/printerAccess");
@@ -423,6 +425,31 @@ router.put("/admin/settings", adminOnly, async (req, res) => {
     return res.json({ settings: normalizeOnDemandSettings(saved) });
   } catch (error) {
     return sendError(res, error, "Could not save the OnDemand settings.");
+  }
+});
+
+// ── Admin: analytics (the OnDemand tab of Sales Analytics) ──────────────────
+
+// GET /api/ondemand/admin/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD (India dates)
+router.get("/admin/analytics", adminOnly, async (req, res) => {
+  try {
+    const range = parseReportRange(req.query.from, req.query.to);
+    if (range.error) return res.status(400).json({ message: range.error });
+    const { startDate, endDate } = range;
+    const lengthMs = endDate.getTime() - startDate.getTime();
+    const previousStart = new Date(startDate.getTime() - lengthMs - 1);
+    const previousEnd = new Date(startDate.getTime() - 1);
+    const select = "createdAt total deliveryCharge paymentStatus paymentMeta.paidAt paymentMeta.refundedAmount shippedAt status device shipping.state items.kind items.product items.name items.price items.quantity items.printCount";
+    const paid = { paymentStatus: { $in: ["Paid", "Refunded"] } };
+    const [orders, previousOrders, unpaid, open] = await Promise.all([
+      OnDemandOrder.find({ ...paid, createdAt: { $gte: startDate, $lte: endDate } }).select(select).lean(),
+      OnDemandOrder.find({ ...paid, createdAt: { $gte: previousStart, $lte: previousEnd } }).select(select).lean(),
+      OnDemandOrder.find({ paymentStatus: { $nin: ["Paid", "Refunded"] }, status: "Awaiting payment", createdAt: { $gte: startDate, $lte: endDate } }).select("total").lean(),
+      OnDemandOrder.find({ paymentStatus: "Paid", status: { $in: ["Placed", "Preparing device"] } }).select(select).lean()
+    ]);
+    return res.json({ success: true, ...computeOnDemandAnalytics({ orders, previousOrders, unpaid, open, startDate, endDate }) });
+  } catch (error) {
+    return sendError(res, error, "Could not work out the OnDemand figures.");
   }
 });
 
