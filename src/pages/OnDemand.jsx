@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { ArrowRight, ArrowUpDown, Heart, LayoutGrid, PackageSearch, RefreshCw, SlidersHorizontal, WifiOff, X } from "lucide-react";
+import { ArrowRight, ArrowUpDown, Heart, LayoutGrid, PackageSearch, RefreshCw, Search, SlidersHorizontal, WifiOff, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { formatRupees, loadOnDemandCatalog, onDemandProductPath } from "../utils/onDemand";
@@ -12,6 +12,15 @@ import "../components/ProductCard.css";
 import "./OnDemand.css";
 
 const NO_IMAGE = "/no-image.webp";
+const PAGE_SIZE = 24;
+
+/** Every word must appear in the name, category, teacher or level. */
+function matchesSearch(product, query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = [product.name, product.category, product.teacherName, product.level].filter(Boolean).join(" ").toLowerCase();
+  return words.every((w) => text.includes(w));
+}
 
 function sortProducts(list, sort) {
   const next = [...list];
@@ -88,6 +97,8 @@ function OnDemand() {
   const [category, setCategory] = useState("All");
   const [sort, setSort] = useState("featured");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(PAGE_SIZE);
 
   useEffect(() => {
     let active = true;
@@ -109,13 +120,22 @@ function OnDemand() {
     return map;
   }, [products]);
   const categories = ["All", ...Object.keys(counts).filter((c) => c !== "All").sort()];
-  const visible = sortProducts(category === "All" ? products : products.filter((p) => (p.category || "Product") === category), sort);
+  const matching = useMemo(
+    () => sortProducts(
+      products.filter((p) => (category === "All" || (p.category || "Product") === category) && matchesSearch(p, query)),
+      sort
+    ),
+    [products, category, query, sort]
+  );
+  const visible = matching.slice(0, shown);
+  const left = matching.length - visible.length;
   const loading = !catalog && !failed;
   const enabled = catalog?.settings?.enabled !== false;
   const printable = catalog?.settings?.printable?.enabled !== false;
 
   const chooseCategory = (next) => {
     setCategory(next);
+    setShown(PAGE_SIZE);
     setFiltersOpen(false);
   };
 
@@ -124,7 +144,7 @@ function OnDemand() {
       <label htmlFor={id} aria-label="Sort by" style={{ display: "inline-flex" }}>
         <ArrowUpDown size={16} className="lucide-icon" style={{ color: "var(--site-text-soft)" }} />
       </label>
-      <select id={id} value={sort} onChange={(e) => setSort(e.target.value)}>
+      <select id={id} value={sort} onChange={(e) => { setSort(e.target.value); setShown(PAGE_SIZE); }}>
         <option value="featured">Featured</option>
         <option value="priceLow">Price: Low to High</option>
         <option value="priceHigh">Price: High to Low</option>
@@ -164,7 +184,7 @@ function OnDemand() {
                 })}
               </div>
               <button type="button" className="collection-mobile-reset-btn" onClick={() => chooseCategory("All")}>Reset filters</button>
-              <button type="button" className="collection-mobile-apply-btn" onClick={() => setFiltersOpen(false)}>View {visible.length} items</button>
+              <button type="button" className="collection-mobile-apply-btn" onClick={() => setFiltersOpen(false)}>View {matching.length} items</button>
             </div>
           </aside>
 
@@ -187,10 +207,25 @@ function OnDemand() {
                 {sortSelect("od-sort-mobile", " collection-sort-box-mobile")}
               </div>
 
+              <label className="od-search od-collection-search">
+                <Search size={18} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => { setQuery(e.target.value); setShown(PAGE_SIZE); }}
+                  placeholder="Search OnDemand by name, teacher or category"
+                  aria-label="Search OnDemand products"
+                />
+              </label>
+
               <div className="collection-main-head">
                 <div>
                   <div className="collection-results-meta">
-                    Showing {visible.length} product{visible.length === 1 ? "" : "s"}
+                    {loading
+                      ? "Loading products…"
+                      : matching.length > visible.length
+                        ? `Showing ${visible.length} of ${matching.length} products`
+                        : `Showing ${matching.length} product${matching.length === 1 ? "" : "s"}`}
                     {category !== "All" ? ` in ${category}` : ""}
                   </div>
                   {category !== "All" ? (
@@ -239,13 +274,21 @@ function OnDemand() {
                   <div className="ux-state">
                     <span className="ux-state-icon" aria-hidden="true"><PackageSearch size={32} /></span>
                     <h2>No products found</h2>
-                    <p>Try another category.</p>
+                    <p>{query ? "Try a different search or another category." : "Try another category."}</p>
                     <div className="ux-state-actions">
-                      <button type="button" className="ux-btn ux-btn-primary" onClick={() => chooseCategory("All")}>Show all products</button>
+                      <button type="button" className="ux-btn ux-btn-primary" onClick={() => { setQuery(""); chooseCategory("All"); }}>Show all products</button>
                     </div>
                   </div>
                 )}
               </div>
+
+              {!loading && !failed && enabled && left > 0 ? (
+                <div className="collection-load-more-wrap">
+                  <button type="button" className="collection-load-more-btn" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+                    Load {Math.min(PAGE_SIZE, left)} more ({left} left)
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

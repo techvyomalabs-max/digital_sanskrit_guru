@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { BookOpen, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useDialog } from "../hooks/useDialog";
 import AdminSidebar from "../components/admin/AdminSidebar";
@@ -12,6 +12,7 @@ import "./AdminOnDemand.css";
 
 const LEVELS = ["", "Beginner", "Intermediate", "Advanced", "All levels"];
 const MAX_GALLERY = 8;
+const ADMIN_PAGE_SIZE = 25;
 
 const EMPTY = {
   name: "",
@@ -205,6 +206,10 @@ function AdminOnDemandProducts() {
   const [uploading, setUploading] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [query, setQuery] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
+  const [filterShown, setFilterShown] = useState("");
+  const [page, setPage] = useState(1);
 
   const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
   const devices = settings?.devices || [];
@@ -230,6 +235,21 @@ function AdminOnDemandProducts() {
   }, [load]);
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category).filter(Boolean))].sort(), [products]);
+  const filtered = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return products.filter((p) => {
+      if (filterCategory && p.category !== filterCategory) return false;
+      if (filterShown === "shown" && !p.active) return false;
+      if (filterShown === "hidden" && p.active) return false;
+      if (!words.length) return true;
+      const text = [p.name, p.slug, p.category, p.teacherName, p.level].filter(Boolean).join(" ").toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+  }, [products, query, filterCategory, filterShown]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ADMIN_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = filtered.slice((currentPage - 1) * ADMIN_PAGE_SIZE, currentPage * ADMIN_PAGE_SIZE);
+  const filtering = Boolean(query.trim() || filterCategory || filterShown);
   const deviceLabel = (key) => devices.find((d) => d.key === key)?.label || key;
   const field = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
   const toggleDevice = (key) =>
@@ -491,6 +511,32 @@ function AdminOnDemandProducts() {
           </form>
         )}
 
+        {!loading && products.length > 0 && (
+          <div className="aod-toolbar aod-products-toolbar">
+            <label className="aod-grow">Search
+              <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="Name, teacher, category or slug" />
+            </label>
+            {categories.length > 1 && (
+              <label>Category
+                <select value={filterCategory} onChange={(e) => { setFilterCategory(e.target.value); setPage(1); }}>
+                  <option value="">All categories</option>
+                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+            )}
+            <label>Shown
+              <select value={filterShown} onChange={(e) => { setFilterShown(e.target.value); setPage(1); }}>
+                <option value="">All</option>
+                <option value="shown">Shown only</option>
+                <option value="hidden">Hidden only</option>
+              </select>
+            </label>
+            <span className="aod-muted aod-products-count">
+              {filtering ? `${filtered.length} of ${products.length} products` : `${products.length} products`}
+            </span>
+          </div>
+        )}
+
         <div className="aod-table-wrap">
           <table className="aod-table">
             <thead>
@@ -501,8 +547,10 @@ function AdminOnDemandProducts() {
                 <tr><td colSpan={8} className="aod-muted">Loading…</td></tr>
               ) : products.length === 0 ? (
                 <tr><td colSpan={8} className="aod-muted">No products yet. Add the first one.</td></tr>
+              ) : filtered.length === 0 ? (
+                <tr><td colSpan={8} className="aod-muted">No products match these filters.</td></tr>
               ) : (
-                products.map((p) => (
+                pageRows.map((p) => (
                   <tr key={p._id}>
                     <td>{p.image ? <img className="aod-thumb" src={p.image} alt="" loading="lazy" /> : null}</td>
                     <td>
@@ -530,6 +578,14 @@ function AdminOnDemandProducts() {
             </tbody>
           </table>
         </div>
+
+        {totalPages > 1 && (
+          <nav className="aod-pager" aria-label="Pages">
+            <button type="button" className="aod-btn" disabled={currentPage <= 1} onClick={() => { setPage(currentPage - 1); window.scrollTo({ top: 0 }); }}><ChevronLeft size={16} aria-hidden="true" />Previous</button>
+            <span>Page {currentPage} of {totalPages}</span>
+            <button type="button" className="aod-btn" disabled={currentPage >= totalPages} onClick={() => { setPage(currentPage + 1); window.scrollTo({ top: 0 }); }}>Next<ChevronRight size={16} aria-hidden="true" /></button>
+          </nav>
+        )}
       </div>
     </div>
   );

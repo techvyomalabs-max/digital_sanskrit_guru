@@ -1619,3 +1619,8 @@ body.od-modal-open {
     flex: 1 1 140px;
   }
 }
+
+/* OnDemand listing: search above the product grid */
+.od-collection-search {
+  margin: 0 0 12px;
+}

@@ -501,3 +501,15 @@
   display: block;
   margin-top: 2px;
 }
+
+/* OnDemand products list: search and filters */
+.aod-products-toolbar .aod-grow {
+  flex: 1 1 240px;
+}
+
+.aod-products-count {
+  align-self: flex-end;
+  padding-bottom: 10px;
+  margin-left: auto;
+  font-size: 13px;
+}
