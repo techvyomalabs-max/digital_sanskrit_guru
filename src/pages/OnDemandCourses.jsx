@@ -76,6 +76,12 @@ function OnDemandCourses() {
   );
   const isPickedId = (id) => Object.prototype.hasOwnProperty.call(picked, id);
   const chosenProducts = fitting.filter((p) => isPickedId(p._id));
+  // The bar and "free" use the size picked right now; "won't fit" uses the biggest size
+  const sizeGb = storageGb(size?.label) || capacity;
+  const freeGb = Math.max(0, Math.round((sizeGb - usedGb) * 10000) / 10000);
+  // Fits in the free space as it is, without moving to a bigger (dearer) size
+  const fitsFree = (p) => device && courseSize(p, device) <= freeGb + 0.00005;
+  const freeFits = fitting.filter((p) => !isPickedId(p._id) && fitsFree(p));
   const q = query.trim().toLowerCase();
   const words = q.split(/\s+/).filter(Boolean);
   const browse = useMemo(() => {
@@ -87,9 +93,7 @@ function OnDemandCourses() {
         return words.every((w) => hay.includes(w));
       });
     }
-    if (fitsOnly && device) {
-      list = list.filter((p) => Object.prototype.hasOwnProperty.call(picked, p._id) || usedGb + courseSize(p, device) <= capacity);
-    }
+    if (fitsOnly && device) list = list.filter((p) => Object.prototype.hasOwnProperty.call(picked, p._id) || fitsFree(p));
     const by = {
       name: (a, b) => String(a.name).localeCompare(String(b.name)),
       "price-low": (a, b) => Number(a.price) - Number(b.price),
@@ -98,15 +102,12 @@ function OnDemandCourses() {
     }[sort];
     return by ? [...list].sort(by) : list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitting, picked, category, q, fitsOnly, sort, device, usedGb, capacity]);
+  }, [fitting, picked, category, q, fitsOnly, sort, device, freeGb]);
   const visible = browse.slice(0, shown);
   const resetPaging = () => setShown(PAGE_SIZE);
-  // The bar and "free" use the size picked right now; "won't fit" uses the biggest size
-  const sizeGb = storageGb(size?.label) || capacity;
   const usedPercent = sizeGb > 0 ? Math.min(100, Math.round((usedGb / sizeGb) * 100)) : 0;
   const printAllowed = settings?.printable?.enabled !== false && device?.key === "audio-device";
   const chosenCount = est.courses.length;
-  const freeGb = Math.max(0, Math.round((sizeGb - usedGb) * 10000) / 10000);
   const roomGb = Math.max(0, Math.round((capacity - usedGb) * 10000) / 10000);
   const categoryCounts = useMemo(() => {
     const map = {};
@@ -277,15 +278,51 @@ function OnDemandCourses() {
             </span>
             <label className="od-fits-only">
               <input type="checkbox" checked={fitsOnly} onChange={(e) => { setFitsOnly(e.target.checked); resetPaging(); }} />
-              Hide what won't fit
+              Only what fits in the {formatSize(freeGb)} free
             </label>
           </div>
 
           {note ? <p className="od-note" role="alert">{note}</p> : null}
 
+          {chosenCount > 0 && freeGb > 0 && freeFits.length > 0 && !fitsOnly ? (
+            <div className="od-fill">
+              <div className="od-fill-head">
+                <p>
+                  <strong>Fits in your {formatSize(freeGb)} free space</strong>
+                  <span>Add these without moving to a bigger {type.label}.</span>
+                </p>
+                {freeFits.length > 3 ? (
+                  <button type="button" className="od-fill-all" onClick={() => { setFitsOnly(true); resetPaging(); }}>
+                    See all {freeFits.length}
+                  </button>
+                ) : null}
+              </div>
+              <ul className="od-fill-list">
+                {[...freeFits]
+                  .sort((a, b) => courseSize(b, device) - courseSize(a, device))
+                  .slice(0, 3)
+                  .map((p) => (
+                    <li key={p._id}>
+                      <span className="od-fill-name">{p.name}</span>
+                      <span className="od-fill-facts">{formatRupees(p.price)} · {formatSize(courseSize(p, device))}</span>
+                      <button type="button" className="od-pick-add" onClick={() => toggle(p)} aria-label={`Add ${p.name}`}>
+                        <Plus size={16} aria-hidden="true" />Add
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ) : null}
+
           {browse.length === 0 ? (
             <div className="od-pick-none">
-              <p>{!fitting.length ? "No products are available for this device yet." : "No products match your search."}</p>
+              <p>
+                {!fitting.length
+                  ? "No products are available for this device yet."
+                  : fitsOnly && !freeFits.length
+                    ? `Nothing else fits in the ${formatSize(freeGb)} free. Untick "Only what fits" to see products that move you to a bigger size.`
+                    : "No products match your search."}
+              </p>
               {fitting.length ? (
                 <button type="button" className="od-btn" onClick={() => { setQuery(""); setFitsOnly(false); chooseCategory(""); }}>Show all products</button>
               ) : null}
