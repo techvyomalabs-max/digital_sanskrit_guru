@@ -15,6 +15,7 @@ import {
   pickStorage,
   printedPrice,
   readSelection,
+  storageGb,
   saveSelection, formatSize } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./OnDemand.css";
@@ -100,10 +101,13 @@ function OnDemandCourses() {
   }, [fitting, picked, category, q, fitsOnly, sort, device, usedGb, capacity]);
   const visible = browse.slice(0, shown);
   const resetPaging = () => setShown(PAGE_SIZE);
-  const usedPercent = capacity > 0 ? Math.min(100, Math.round((usedGb / capacity) * 100)) : 0;
+  // The bar and "free" use the size picked right now; "won't fit" uses the biggest size
+  const sizeGb = storageGb(size?.label) || capacity;
+  const usedPercent = sizeGb > 0 ? Math.min(100, Math.round((usedGb / sizeGb) * 100)) : 0;
   const printAllowed = settings?.printable?.enabled !== false && device?.key === "audio-device";
   const chosenCount = est.courses.length;
-  const freeGb = Math.max(0, Math.round((capacity - usedGb) * 10000) / 10000);
+  const freeGb = Math.max(0, Math.round((sizeGb - usedGb) * 10000) / 10000);
+  const roomGb = Math.max(0, Math.round((capacity - usedGb) * 10000) / 10000);
   const categoryCounts = useMemo(() => {
     const map = {};
     fitting.forEach((p) => {
@@ -151,11 +155,11 @@ function OnDemandCourses() {
 
   const renderCourse = (p) => {
     const isPicked = isPickedId(p._id);
-    const sizeGb = courseSize(p, device);
-    const fits = isPicked || usedGb + sizeGb <= capacity;
+    const needGb = courseSize(p, device);
+    const fits = isPicked || usedGb + needGb <= capacity;
     const byline = [p.category, p.teacherName].filter(Boolean).join(" · ");
     // Adding this would need a bigger storage size: say so, with the extra cost
-    const nextSize = !isPicked && fits ? pickStorage(type, usedGb + sizeGb) : null;
+    const nextSize = !isPicked && fits ? pickStorage(type, usedGb + needGb) : null;
     const bumps = nextSize && size && nextSize.label !== size.label;
     const extra = bumps ? Number(nextSize.price || 0) - Number(size.price || 0) : 0;
     return (
@@ -167,10 +171,10 @@ function OnDemandCourses() {
             {byline ? <span className="od-pick-byline">{byline}</span> : null}
             <span className="od-pick-facts">
               <span className="od-pick-price">{formatRupees(p.price)}</span>
-              <span className="od-pick-size">{formatSize(sizeGb)}</span>
+              <span className="od-pick-size">{formatSize(needGb)}</span>
               {printAllowed && p.printableAvailable ? <span className="od-pick-tag">Printed book available</span> : null}
             </span>
-            {!fits ? <span className="od-pick-why">Needs {formatSize(sizeGb)}, only {formatSize(freeGb)} free</span> : null}
+            {!fits ? <span className="od-pick-why">Needs {formatSize(needGb)}; the biggest {type.label} has only {formatSize(roomGb)} left</span> : null}
             {bumps ? <span className="od-pick-bump">Moves your device to {nextSize.label}{extra > 0 ? ` (+${formatRupees(extra)})` : ""}</span> : null}
           </div>
           <button
@@ -231,9 +235,10 @@ function OnDemandCourses() {
         <div className="od-pick-space" aria-live="polite">
           <div className="od-pick-space-head">
             <strong>{formatSize(freeGb)} free</strong>
-            <span>{formatSize(usedGb)} used · holds up to {formatSize(capacity)}</span>
+            <span>{formatSize(usedGb)} of {size?.label || formatSize(capacity)} used</span>
           </div>
           <div className="od-capacity-track"><div className={`od-capacity-fill${usedPercent >= 100 ? " is-full" : ""}`} style={{ width: `${usedPercent}%` }} /></div>
+          {sizeGb < capacity ? <p className="od-pick-space-note">Add more and we move you to a bigger size, up to {formatSize(capacity)}.</p> : null}
         </div>
         <Link to={backTo} className="od-btn od-pick-change">Change device</Link>
       </section>

@@ -1611,6 +1611,12 @@ body.od-modal-open {
   color: var(--site-text, #0f172a);
 }
 
+.od-pick-space-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--site-text-soft, #64748b);
+}
+
 .od-pick-change {
   white-space: nowrap;
 }
