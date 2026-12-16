@@ -38,7 +38,7 @@ export function courseFitsDevice(product, deviceKey) {
   return !allowed.length || allowed.includes(deviceKey);
 }
 
-/** { deviceKey, typeKey, storage, courses: [{ product, printable }] } or null. */
+/** { deviceKey, typeKey, courses: [{ product, printable }] } or null. The storage size isn't chosen: see pickStorage. */
 export function readSelection() {
   try {
     const value = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || "null");
@@ -99,12 +99,25 @@ export function loadOnDemandCatalog(axios, { fresh = false } = {}) {
   return catalogCache;
 }
 
-/** Device, type and storage objects for a selection, or nulls. */
-export function resolveDevice(settings, { deviceKey, typeKey, storage } = {}) {
+/**
+ * The storage size is picked for the customer: the smallest size of the type that holds
+ * everything they chose (the cheaper one when two sizes are equal). The server does the same.
+ */
+export function pickStorage(type, usedGb) {
+  const sizes = [...(type?.storages || [])].sort((a, b) => storageGb(a.label) - storageGb(b.label) || Number(a.price || 0) - Number(b.price || 0));
+  return sizes.find((s) => storageGb(s.label) >= usedGb) || null;
+}
+
+/** The biggest storage size of a device type: the most that can go on one device. */
+export function largestStorage(type) {
+  return (type?.storages || []).reduce((max, s) => (!max || storageGb(s.label) > storageGb(max.label) ? s : max), null);
+}
+
+/** Device and type objects for a selection, or nulls. */
+export function resolveDevice(settings, { deviceKey, typeKey } = {}) {
   const device = (settings?.devices || []).find((d) => d.key === deviceKey) || null;
   const type = device?.types.find((t) => t.key === typeKey) || null;
-  const size = type?.storages.find((s) => s.label === storage) || null;
-  return { device, type, size };
+  return { device, type };
 }
 
 /** A price estimate for a selection; the server works out the real one at checkout. */
@@ -115,12 +128,15 @@ export function estimateSelection(settings, products, selection) {
     const total = courses.reduce((s, c) => s + printedPrice(settings, c.product, c.printable) * Math.max(1, Number(c.quantity) || 1), 0);
     return { courses, device: null, type: null, size: null, devicePrice: 0, coursesTotal: 0, printTotal: total, usedGb: 0, capacity: 0, total };
   }
-  const { device, type, size } = resolveDevice(settings, selection);
-  const devicePrice = Number(size?.price || 0);
+  const { device, type } = resolveDevice(settings, selection);
   const coursesTotal = courses.reduce((s, c) => s + Number(c.product.price || 0), 0);
   const printTotal = courses.reduce((s, c) => s + (c.printable ? printedPrice(settings, c.product, c.printable) : 0), 0);
   const usedGb = Math.round(courses.reduce((s, c) => s + courseSize(c.product, device), 0) * 10000) / 10000;
-  return { courses, device, type, size, devicePrice, coursesTotal, printTotal, usedGb, capacity: storageGb(size?.label), total: devicePrice + coursesTotal + printTotal };
+  // size: the storage picked for these products. capacity: the most this type can hold.
+  const size = pickStorage(type, usedGb);
+  const devicePrice = Number(size?.price || 0);
+  const capacity = storageGb(largestStorage(type)?.label);
+  return { courses, device, type, size, devicePrice, coursesTotal, printTotal, usedGb, capacity, total: devicePrice + coursesTotal + printTotal };
 }
 
 /** How to play a course trailer link: a YouTube/Vimeo player, a video file, or just a link. */

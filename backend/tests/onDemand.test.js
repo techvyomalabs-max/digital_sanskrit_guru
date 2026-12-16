@@ -85,17 +85,27 @@ describe("OnDemand pricing", () => {
   const refuses = (fn, pattern) => assert.throws(fn, (e) => e instanceof OnDemandError && pattern.test(e.message));
 
   test("refuses courses that don't fit, aren't allowed, or a printed book that isn't offered", () => {
-    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: big._id }, { product: gita._id }]) }), /need 9 GB/);
+    const huge = { ...big, _id: "64a00000000000000000000b", sizeGb: 31 };
+    refuses(() => priceOnDemandBundle({ settings, storeSettings, products: [...products, huge], selection: select([{ product: huge._id }, { product: gita._id }]) }), /need 33 GB, but the biggest High Speed Pendrive holds 32 GB/);
     refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: sandhi._id }]) }), /can't be loaded on a Pendrive/);
     refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: big._id, printable: "softbind" }]) }), /printed book isn't available/);
   });
 
   test("refuses a missing course, an unknown device or storage, nothing chosen, and addresses abroad", () => {
     refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: "64a0000000000000000000ff" }]) }), /no longer available/);
-    refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }], { storage: "128 GB" }) }), /storage size/);
     refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }], { deviceKey: "floppy" }) }), /choose a device/);
     refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([]) }), /at least one product/);
     refuses(() => priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }]), shipping: { ...karnataka, country: "Singapore" } }), /within India only/);
+  });
+
+  test("picks the smallest storage size that holds the products, whatever the browser sends", () => {
+    const small = priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id }], { storage: "32 GB" }) });
+    assert.equal(small.device.storage, "8 GB");
+    assert.equal(small.device.price, 236);
+    const bigger = priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: big._id }, { product: gita._id }], { storage: "8 GB" }) });
+    assert.equal(bigger.device.storage, "32 GB");
+    assert.equal(bigger.device.usedGb, 9);
+    assert.equal(bigger.lines[0].price, 472);
   });
 
   test("ignores a price sent by the browser and counts each course once", () => {
@@ -270,7 +280,7 @@ describe("OnDemand sizes in MB", () => {
     const two = { ...small, _id: "64a00000000000000000000a" };
     assert.throws(
       () => priceOnDemandBundle({ settings: tiny, storeSettings, products: [small, two], selection: select([{ product: small._id }, { product: two._id }], { storage: "512 MB" }) }),
-      /need 1000 MB, but the 512 MB High Speed Pendrive holds 512 MB/
+      /need 1000 MB, but the biggest High Speed Pendrive holds 512 MB/
     );
   });
 });

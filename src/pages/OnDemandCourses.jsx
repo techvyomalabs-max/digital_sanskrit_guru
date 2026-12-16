@@ -12,6 +12,7 @@ import {
   formatRupees,
   loadOnDemandCatalog,
   onDemandProductPath,
+  pickStorage,
   printedPrice,
   readSelection,
   saveSelection, formatSize } from "../utils/onDemand";
@@ -115,7 +116,7 @@ function OnDemandCourses() {
   if (!saved || saved.mode === PRINTABLE_ONLY) return <Navigate to="/ondemand" replace />;
   if (failed) return <div className="od-page"><p className="od-empty" role="alert">We couldn't load the products. Please try again.</p></div>;
   if (!catalog) return <div className="od-page"><p className="od-empty">Loading…</p></div>;
-  if (!device || !type || !size) return <Navigate to="/ondemand" replace />;
+  if (!device || !type) return <Navigate to="/ondemand" replace />;
 
   const toggle = (p) => {
     setNote("");
@@ -128,7 +129,7 @@ function OnDemandCourses() {
       return;
     }
     if (usedGb + courseSize(p, device) > capacity) {
-      setNote(`That won't fit on ${size.label}. Remove a product, or go back and choose a bigger size.`);
+      setNote(`That won't fit: the biggest ${type.label} holds ${formatSize(capacity)}. Remove a product, or change to a device that holds more.`);
       return;
     }
     setPicked((prev) => ({ ...prev, [p._id]: "" }));
@@ -153,6 +154,10 @@ function OnDemandCourses() {
     const sizeGb = courseSize(p, device);
     const fits = isPicked || usedGb + sizeGb <= capacity;
     const byline = [p.category, p.teacherName].filter(Boolean).join(" · ");
+    // Adding this would need a bigger storage size: say so, with the extra cost
+    const nextSize = !isPicked && fits ? pickStorage(type, usedGb + sizeGb) : null;
+    const bumps = nextSize && size && nextSize.label !== size.label;
+    const extra = bumps ? Number(nextSize.price || 0) - Number(size.price || 0) : 0;
     return (
       <li key={p._id} className={`od-pick-item${isPicked ? " is-picked" : ""}${fits ? "" : " is-too-big"}`}>
         <div className="od-pick-row">
@@ -166,6 +171,7 @@ function OnDemandCourses() {
               {printAllowed && p.printableAvailable ? <span className="od-pick-tag">Printed book available</span> : null}
             </span>
             {!fits ? <span className="od-pick-why">Needs {formatSize(sizeGb)}, only {formatSize(freeGb)} free</span> : null}
+            {bumps ? <span className="od-pick-bump">Moves your device to {nextSize.label}{extra > 0 ? ` (+${formatRupees(extra)})` : ""}</span> : null}
           </div>
           <button
             type="button"
@@ -217,13 +223,15 @@ function OnDemandCourses() {
         <span className="od-pick-device-icon" aria-hidden="true"><HardDrive size={22} /></span>
         <div className="od-pick-device-info">
           <span className="od-pick-kicker">Your device</span>
-          <h1>{device.label} · {size.label}</h1>
-          <span className="od-pick-device-sub">{type.label}</span>
+          <h1>{device.label} · {type.label}</h1>
+          <span className="od-pick-device-sub">
+            {size ? <>Storage <strong>{size.label}</strong>, picked to fit your products</> : "Storage is picked to fit your products"}
+          </span>
         </div>
         <div className="od-pick-space" aria-live="polite">
           <div className="od-pick-space-head">
             <strong>{formatSize(freeGb)} free</strong>
-            <span>{formatSize(usedGb)} of {formatSize(capacity)} used</span>
+            <span>{formatSize(usedGb)} used · holds up to {formatSize(capacity)}</span>
           </div>
           <div className="od-capacity-track"><div className={`od-capacity-fill${usedPercent >= 100 ? " is-full" : ""}`} style={{ width: `${usedPercent}%` }} /></div>
         </div>
@@ -234,7 +242,7 @@ function OnDemandCourses() {
         <section className="od-card od-pick-browse" aria-labelledby="od-pick-title">
           <div className="od-pick-intro">
             <h2 id="od-pick-title">Add products to your device</h2>
-            <p>Everything you add is loaded on the same device. Add as many as fit in the free space.</p>
+            <p>Everything you add is loaded on the same device. We pick the storage size that holds them all, so you only pay for the space you need.</p>
           </div>
 
           <div className="od-pick-tools">
@@ -292,7 +300,10 @@ function OnDemandCourses() {
         <aside className="od-summary od-pick-summary" aria-label="Your bundle">
           <h2>Your bundle {chosenCount ? <span className="od-pick-count">{chosenCount}</span> : null}</h2>
           <div className="od-pick-line">
-            <span>{type.label} {size.label}</span>
+            <span>
+              {type.label} {size?.label || ""}
+              <small>Storage picked to fit your products</small>
+            </span>
             <strong>{est.devicePrice > 0 ? formatRupees(est.devicePrice) : "Included"}</strong>
           </div>
           {chosenProducts.length ? (

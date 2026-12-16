@@ -177,14 +177,26 @@ function normalizeOnDemandSettings(raw = {}) {
   };
 }
 
-function findSelection(settings, { deviceKey, typeKey, storage }) {
+function findSelection(settings, { deviceKey, typeKey }) {
   const device = settings.devices.find((d) => d.key === text(deviceKey) && d.active);
   if (!device) throw new OnDemandError(400, "Please choose a device.");
   const type = device.types.find((t) => t.key === text(typeKey));
   if (!type) throw new OnDemandError(400, "Please choose the device type.");
-  const chosen = type.storages.find((s) => s.label === storageLabel(storage));
-  if (!chosen) throw new OnDemandError(400, "Please choose the storage size.");
-  return { device, type, storage: chosen };
+  return { device, type };
+}
+
+/**
+ * The storage size is not chosen by the customer: it is the smallest size of the type
+ * that holds everything they picked (the cheaper one when two sizes are equal).
+ * Null when even the biggest size is too small.
+ */
+function pickStorage(type, usedGb) {
+  const sizes = [...(type?.storages || [])].sort((a, b) => a.gb - b.gb || a.price - b.price);
+  return sizes.find((s) => s.gb >= usedGb) || null;
+}
+
+function largestStorage(type) {
+  return (type?.storages || []).reduce((max, s) => (!max || s.gb > max.gb ? s : max), null);
 }
 
 /** A course can go on a device when it allows that device (no list means every device). */
@@ -212,7 +224,7 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
     return pricePrintableOnly({ settings, storeSettings, products, selection, shipping });
   }
 
-  const { device, type, storage } = findSelection(settings, selection);
+  const { device, type } = findSelection(settings, selection);
   const byId = new Map(products.map((p) => [String(p._id), p]));
 
   const requested = (Array.isArray(selection.courses) ? selection.courses : []).slice(0, MAX_COURSES + 1);
@@ -241,8 +253,10 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
   if (!courses.length) throw new OnDemandError(400, "Please choose at least one product.");
 
   const usedGb = roundSize(courses.reduce((sum, c) => sum + courseSizeGb(c.product, device), 0));
-  if (usedGb > storage.gb) {
-    throw new OnDemandError(400, `These products need ${formatSize(usedGb)}, but the ${storage.label} ${type.label} holds ${formatSize(storage.gb)}. Choose a bigger size or fewer products.`);
+  const storage = pickStorage(type, usedGb);
+  if (!storage) {
+    const biggest = largestStorage(type);
+    throw new OnDemandError(400, `These products need ${formatSize(usedGb)}, but the biggest ${type.label} holds ${formatSize(biggest?.gb || 0)}. Please remove some products.`);
   }
 
   const { country, isLocal } = deliveryPlace(storeSettings, shipping);
@@ -385,6 +399,8 @@ module.exports = {
   PRINTABLE_ONLY,
   printedPrice,
   storageGb,
+  pickStorage,
+  largestStorage,
   formatSize,
   storageLabel,
   normalizeOnDemandSettings,

@@ -8,7 +8,7 @@ import { loadRazorpayCheckout } from "../utils/loadRazorpay";
 import { getStatesForCountry } from "../utils/locationData";
 import { gstinError } from "../utils/gstin";
 import GstinFields from "../components/GstinFields";
-import { PRINTABLE_ONLY, clearSelection, onDemandProductPath, readSelection } from "../utils/onDemand";
+import { PRINTABLE_ONLY, clearSelection, formatSize, onDemandProductPath, readSelection } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./Checkout.css";
 import "./OnDemand.css";
@@ -406,6 +406,11 @@ function OnDemandCheckout() {
                     {line.hsnSac ? <span className="summary-item-hsn">HSN/SAC: {line.hsnSac}</span> : null}
                     <span className="summary-item-gst">GST: {Number(line.gstRate) || 0}%</span>
                   </div>
+                  {line.kind === "device" && quote?.device?.storage ? (
+                    <p className="od-checkout-storage">
+                      {quote.device.storage} storage, picked to fit your products ({formatSize(quote.device.usedGb)} used)
+                    </p>
+                  ) : null}
                 </div>
               );
             })}

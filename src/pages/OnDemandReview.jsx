@@ -93,7 +93,7 @@ function OnDemandReview() {
               <span className="od-course-ph" aria-hidden="true"><HardDrive size={22} /></span>
               <div>
                 <strong>{type.label} {size.label}</strong>
-                <small>{device.label} · {formatSize(est.usedGb)} of {formatSize(est.capacity)} used</small>
+                <small>{device.label} · storage picked to fit your products · {formatSize(est.usedGb)} of {size.label} used</small>
               </div>
               <span className="od-review-price">{est.devicePrice > 0 ? formatRupees(est.devicePrice) : "Included"}</span>
             </li>

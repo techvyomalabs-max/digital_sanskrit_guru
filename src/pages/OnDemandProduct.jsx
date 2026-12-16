@@ -18,6 +18,8 @@ import {
   readSelection,
   saveBundleToCart,
   saveSelection,
+  largestStorage,
+  pickStorage,
   storageGb,
   trailerEmbed, setPendingAction, takePendingAction, formatSize } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
@@ -27,16 +29,8 @@ import "./OnDemand.css";
 const DEVICE_ICONS = { "audio-device": Headphones, pendrive: Usb, ebook: BookOpen };
 const NO_IMAGE = "/no-image.webp";
 
-/** The smallest storage with room for this course and one more, else the smallest that fits. */
-function defaultStorage(type, device, product) {
-  const need = courseSize(product, device);
-  const list = type?.storages || [];
-  return (
-    list.find((s) => storageGb(s.label) >= need + (Number(device?.courseSizeGb) || 1)) ||
-    list.find((s) => storageGb(s.label) >= need) ||
-    list[0]
-  );
-}
+/** A type can take this product when its biggest storage size holds it. */
+const typeHolds = (type, needGb) => storageGb(largestStorage(type)?.label) >= needGb;
 
 function OnDemandProduct() {
   const { id } = useParams();
@@ -47,7 +41,6 @@ function OnDemandProduct() {
   const [mode, setMode] = useState("device");
   const [deviceKey, setDeviceKey] = useState("");
   const [typeKey, setTypeKey] = useState("");
-  const [storage, setStorage] = useState("");
   const [addPrint, setAddPrint] = useState(false);
   const [binding, setBinding] = useState("softbind");
   const [copies, setCopies] = useState(1);
@@ -76,12 +69,14 @@ function OnDemandProduct() {
   const printEnabled = settings?.printable?.enabled !== false && product?.printableAvailable === true;
   const device = devices.find((d) => d.key === deviceKey);
   const type = device?.types.find((t) => t.key === typeKey);
-  const size = type?.storages.find((s) => s.label === storage);
-  const capacity = storageGb(size?.label);
+  // The storage size isn't chosen here: it's the smallest that holds the products picked
   const thisSize = device ? courseSize(product, device) : 0;
+  const size = pickStorage(type, thisSize);
+  const capacity = storageGb(largestStorage(type)?.label);
   const leftGb = Math.max(0, Math.round((capacity - thisSize) * 10000) / 10000);
   const roomFor = device && Number(device.courseSizeGb) > 0 ? Math.floor(leftGb / Number(device.courseSizeGb)) : 0;
-  const fits = Boolean(size) && thisSize <= capacity;
+  const fits = Boolean(size);
+  const sortedSizes = [...(type?.storages || [])].sort((a, b) => storageGb(a.label) - storageGb(b.label));
   const showPrintAddOn = printEnabled && device?.key === "audio-device";
   const cheapestDevice = useMemo(() => {
     const prices = devices.flatMap((d) => d.types.flatMap((t) => t.storages.map((s) => Number(s.price || 0))));
@@ -92,8 +87,7 @@ function OnDemandProduct() {
     const d = devices.find((x) => x.key === key);
     if (!d) return;
     setDeviceKey(d.key);
-    setTypeKey(d.types[0]?.key || "");
-    setStorage(defaultStorage(d.types[0], d, product)?.label || "");
+    setTypeKey((d.types.find((t) => typeHolds(t, courseSize(product, d))) || d.types[0])?.key || "");
     if (d.key !== "audio-device") setAddPrint(false);
     setNote("");
   };
@@ -102,7 +96,6 @@ function OnDemandProduct() {
     const t = device?.types.find((x) => x.key === key);
     if (!t) return;
     setTypeKey(t.key);
-    setStorage(defaultStorage(t, device, product)?.label || "");
     setNote("");
   };
 
@@ -111,11 +104,10 @@ function OnDemandProduct() {
     const saved = readSelection();
     const start = devices.find((d) => d.key === saved?.deviceKey) || devices[0];
     if (start && !deviceKey) {
-      const t = start.types.find((x) => x.key === saved?.typeKey) || start.types[0];
+      const need = courseSize(product, start);
+      const t = start.types.find((x) => x.key === saved?.typeKey && typeHolds(x, need)) || start.types.find((x) => typeHolds(x, need)) || start.types[0];
       setDeviceKey(start.key);
       setTypeKey(t?.key || "");
-      const s = t?.storages.find((x) => x.label === saved?.storage && courseSize(product, start) <= storageGb(x.label)) || defaultStorage(t, start, product);
-      setStorage(s?.label || "");
     }
     if (!devices.length && printEnabled) setMode(PRINTABLE_ONLY);
     setNote("");
@@ -171,23 +163,22 @@ function OnDemandProduct() {
       navigate("/ondemand/checkout");
       return;
     }
-    if (!device || !type || !size) {
-      setNote("Please choose the device, type and storage.");
+    if (!device || !type) {
+      setNote("Please choose the device and its type.");
       return;
     }
     if (!fits) {
-      setNote(`This product needs ${formatSize(thisSize)}. Choose a bigger storage size.`);
+      setNote(`This product needs ${formatSize(thisSize)}, more than a ${type.label} can hold. Choose another type.`);
       return;
     }
-    // Keep other courses already picked for the same device and size
+    // Keep other products already picked for the same device and type
     const saved = readSelection();
-    const sameDevice = saved && saved.mode !== PRINTABLE_ONLY && saved.deviceKey === device.key && saved.typeKey === type.key && saved.storage === size.label;
+    const sameDevice = saved && saved.mode !== PRINTABLE_ONLY && saved.deviceKey === device.key && saved.typeKey === type.key;
     const others = sameDevice ? saved.courses.filter((c) => c.product !== product._id) : [];
     saveSelection({
       mode: "device",
       deviceKey: device.key,
       typeKey: type.key,
-      storage: size.label,
       sourceProduct: product._id,
       courses: [{ product: product._id, printable: showPrintAddOn && addPrint ? binding : "" }, ...others]
     });
@@ -350,7 +341,7 @@ function OnDemandProduct() {
         <div className="product-right">
           <div className="buy-box" ref={setBuyBoxEl}>
             <p className="buy-price">{formatRupees(product.price)}</p>
-            <p className="buy-box-note">Choose the device, type and storage next, then add more products that fit.</p>
+            <p className="buy-box-note">Choose the device next, then add more products. We pick the storage size that fits them.</p>
             {devices.length ? (
               <button type="button" className="add-cart-btn" onClick={() => openMode("device")}>
                 Buy on a device
@@ -394,8 +385,8 @@ function OnDemandProduct() {
         <div className="product-details-description">
           <h4>How OnDemand works</h4>
           <ul className="product-about-list">
-            <li>Choose the device, its type and storage size</li>
-            <li>Add more products that fit on it</li>
+            <li>Choose the device and its type</li>
+            <li>Add more products; we pick the storage size that holds them all</li>
             <li>Review your bundle and pay; we prepare and ship the device</li>
           </ul>
         </div>
@@ -493,31 +484,35 @@ function OnDemandProduct() {
                     <>
                       <p className="od-label"><span className="od-step-no">2</span>Type</p>
                       <div className="od-pills" role="radiogroup" aria-label="Device type">
-                        {device.types.map((t) => (
-                          <button key={t.key} type="button" role="radio" aria-checked={t.key === typeKey} className={`od-pill${t.key === typeKey ? " is-active" : ""}`} onClick={() => chooseType(t.key)}>
-                            {t.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      <p className="od-label"><span className="od-step-no">3</span>Storage</p>
-                      <div className="od-pills" role="radiogroup" aria-label="Storage size">
-                        {type?.storages.map((s) => {
-                          const tooSmall = thisSize > storageGb(s.label);
+                        {device.types.map((t) => {
+                          const tooSmall = !typeHolds(t, thisSize);
                           return (
-                            <button key={s.label} type="button" role="radio" aria-checked={s.label === storage} disabled={tooSmall} title={tooSmall ? "Too small for this product" : undefined} className={`od-pill od-pill-storage${s.label === storage ? " is-active" : ""}`} onClick={() => { setStorage(s.label); setNote(""); }}>
-                              <strong>{s.label}</strong>
-                              <small>{Number(s.price) > 0 ? formatRupees(s.price) : "Included"}</small>
+                            <button key={t.key} type="button" role="radio" aria-checked={t.key === typeKey} disabled={tooSmall} title={tooSmall ? "Too small for this product" : undefined} className={`od-pill${t.key === typeKey ? " is-active" : ""}`} onClick={() => chooseType(t.key)}>
+                              {t.label}
                             </button>
                           );
                         })}
                       </div>
 
                       {size ? (
-                        <div className="od-capacity-info">
-                          <p><span>This product</span><strong>{formatSize(thisSize)}</strong></p>
-                          <p><span>Space left</span><strong>{formatSize(leftGb)}</strong></p>
-                          <p><span>Room for</span><strong>about {roomFor} more product{roomFor === 1 ? "" : "s"}</strong></p>
+                        <div className="od-auto-size">
+                          <p className="od-auto-size-head">
+                            <HardDrive size={16} aria-hidden="true" />
+                            <span>Storage is picked for you: the smallest size that holds your products.</span>
+                          </p>
+                          <ul className="od-auto-size-list" aria-label="Storage sizes and prices">
+                            {sortedSizes.map((s) => (
+                              <li key={s.label} className={s.label === size.label ? "is-now" : ""}>
+                                <strong>{s.label}</strong>
+                                <small>{Number(s.price) > 0 ? formatRupees(s.price) : "Included"}</small>
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="od-capacity-info">
+                            <p><span>This product</span><strong>{formatSize(thisSize)}</strong></p>
+                            <p><span>Now</span><strong>{size.label}</strong></p>
+                            <p><span>Room for</span><strong>about {roomFor} more</strong></p>
+                          </div>
                         </div>
                       ) : null}
 
