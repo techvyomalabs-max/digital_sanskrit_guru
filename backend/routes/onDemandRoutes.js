@@ -9,6 +9,7 @@ const { notifyOnDemandOrder } = require("../utils/onDemandMessages");
 const { stockMap, inStock, returnStockForOrder, stockRows, adjustStock } = require("../utils/onDemandStock");
 const OnDemandStockLog = require("../models/OnDemandStockLog");
 const { computeOnDemandAnalytics } = require("../utils/onDemandAnalytics");
+const { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, REPORTS: FINANCE_REPORTS } = require("../utils/onDemandFinance");
 const { parseReportRange } = require("../utils/signupReport");
 const { savePrintFile, adoptUploadedPrintFile } = require("../utils/printFiles");
 const { createPresignedUpload, getMediaConfig, isPrintFileKey } = require("../utils/mediaPresign");
@@ -450,6 +451,57 @@ router.get("/admin/analytics", adminOnly, async (req, res) => {
     return res.json({ success: true, ...computeOnDemandAnalytics({ orders, previousOrders, unpaid, open, startDate, endDate }) });
   } catch (error) {
     return sendError(res, error, "Could not work out the OnDemand figures.");
+  }
+});
+
+// ── Admin: finance (the OnDemand tab of Finance & Taxes) ────────────────────
+
+const FINANCE_FIELDS = "invoiceNumber invoiceIssuedAt creditNote createdAt total paymentStatus paymentMeta billing shipping taxDetails items.kind items.name items.hsnSac items.gstRate items.tax user";
+
+async function financeOrders(period) {
+  const [invoiceOrders, creditOrders] = await Promise.all([
+    OnDemandOrder.find({ invoiceNumber: { $exists: true, $ne: null }, invoiceIssuedAt: { $gte: period.start, $lt: period.endExclusive } })
+      .select(FINANCE_FIELDS).populate("user", "name email").lean(),
+    OnDemandOrder.find({ "creditNote.number": { $exists: true, $ne: null }, "creditNote.issuedAt": { $gte: period.start, $lt: period.endExclusive } })
+      .select(FINANCE_FIELDS).populate("user", "name email").lean()
+  ]);
+  return { invoiceOrders, creditOrders };
+}
+
+// GET /api/ondemand/admin/finance?from=YYYY-MM-DD&to=YYYY-MM-DD - invoices, credit notes and GST
+router.get("/admin/finance", adminOnly, async (req, res) => {
+  try {
+    const period = parsePeriod(req.query);
+    if (period.error) return res.status(400).json({ message: period.error });
+    const [orders, storeSettings] = await Promise.all([financeOrders(period), StoreSettings.findOne().select("businessDetails").lean()]);
+    // Paid orders not invoiced yet: invoices are issued when an order ships
+    const notInvoiced = await OnDemandOrder.countDocuments({ paymentStatus: "Paid", invoiceNumber: null, "paymentMeta.paidAt": { $gte: period.start, $lt: period.endExclusive } });
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({
+      success: true,
+      period: { from: period.from, to: period.to },
+      businessState: storeSettings?.businessDetails?.state || "",
+      notInvoiced,
+      ...computeOnDemandFinance(orders)
+    });
+  } catch (error) {
+    return sendError(res, error, "Could not work out the OnDemand finance figures.");
+  }
+});
+
+// GET /api/ondemand/admin/finance/export?report=sales|lines|gst|credit-notes&from=&to=
+router.get("/admin/finance/export", adminOnly, async (req, res) => {
+  try {
+    const period = parsePeriod(req.query);
+    if (period.error) return res.status(400).json({ message: period.error });
+    const report = Object.prototype.hasOwnProperty.call(FINANCE_REPORTS, req.query.report) ? req.query.report : "sales";
+    const csv = onDemandFinanceCsv(report, await financeOrders(period));
+    await logAdminAction({ req, action: "ondemand.finance.export", entityType: "ondemand_finance", entityId: report, entityLabel: FINANCE_REPORTS[report], summary: `OnDemand ${report} report ${period.from} to ${period.to}` });
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="OnDemand_${report}_${period.from}_to_${period.to}.csv"`);
+    return res.send(csv);
+  } catch (error) {
+    return sendError(res, error, "Could not download the report.");
   }
 });
 
@@ -900,11 +952,16 @@ router.patch("/admin/orders/:id", adminOnly, async (req, res) => {
       order.paymentStatus = "Refunded";
       order.paymentMeta.refundedAmount = Math.round(amount * 100) / 100;
       order.paymentMeta.refundNote = clip(body.refundNote, 300);
+      order.paymentMeta.refundedAt = new Date();
       changes.push(`refund ₹${order.paymentMeta.refundedAmount}`);
     }
     if (!changes.length) return res.json({ order: order.toObject() });
 
     await order.save();
+    // A refund on an invoiced order gets a credit note (OCN/…) for GST
+    if (changes.some((c) => c.startsWith("refund"))) {
+      await OnDemandOrder.assignOnDemandCreditNote(order._id, order.paymentMeta.refundedAmount, order.paymentMeta.refundedAt || new Date());
+    }
     // A cancelled or refunded order puts its device back in stock (once, and only if not shipped)
     if (newStatus === "Cancelled" || changes.some((c) => c.startsWith("refund"))) {
       const { settings: od } = await loadOnDemandSettings();

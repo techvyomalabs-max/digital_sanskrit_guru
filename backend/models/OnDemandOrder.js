@@ -128,11 +128,18 @@ const onDemandOrderSchema = new mongoose.Schema(
       razorpayPaymentId: { type: String, default: "" },
       paidAt: { type: Date, default: null },
       refundedAmount: { type: Number, default: 0 },
-      refundNote: { type: String, default: "" }
+      refundNote: { type: String, default: "" },
+      refundedAt: { type: Date, default: null }
     },
 
     invoiceNumber: { type: String, default: undefined },
     invoiceIssuedAt: { type: Date, default: null },
+    // A refund on an invoiced order gets a credit note in its own series: OCN/2026-27/0001
+    creditNote: {
+      number: { type: String, default: undefined },
+      issuedAt: { type: Date, default: null },
+      amount: { type: Number, default: 0 }
+    },
     sellerDetails: {
       legalName: { type: String, default: "" },
       gstin: { type: String, default: "" },
@@ -146,6 +153,9 @@ const onDemandOrderSchema = new mongoose.Schema(
 );
 
 onDemandOrderSchema.index({ invoiceNumber: 1 }, { unique: true, sparse: true });
+onDemandOrderSchema.index({ "creditNote.number": 1 }, { unique: true, sparse: true });
+onDemandOrderSchema.index({ invoiceIssuedAt: 1 });
+onDemandOrderSchema.index({ "creditNote.issuedAt": 1 });
 onDemandOrderSchema.index({ "paymentMeta.razorpayPaymentId": 1 }, { unique: true, partialFilterExpression: { "paymentMeta.razorpayPaymentId": { $type: "string", $gt: "" } } });
 onDemandOrderSchema.index({ createdAt: -1 });
 
@@ -185,6 +195,39 @@ onDemandOrderSchema.pre("save", async function () {
   throw new Error("Could not find a free OnDemand invoice number");
 });
 
+// Credit notes: "OCN/2026-27/0001" (16 characters, GST's limit), numbered in the
+// financial year of the refund. Separate from DSG's "CN/..." series.
+const CREDIT_NOTE_PREFIX = "OCN";
+
+function formatOnDemandCreditNoteNumber(date, sequence) {
+  const seq = Math.max(1, Math.floor(Number(sequence) || 1));
+  return `${CREDIT_NOTE_PREFIX}/${financialYearOf(date).label}/${String(seq).padStart(4, "0")}`;
+}
+
+/** Gives a refunded, invoiced order its credit note number (once). Returns the number or "". */
+async function assignOnDemandCreditNote(orderId, amount, date = new Date()) {
+  const Counter = mongoose.model("Counter");
+  const OnDemandOrder = mongoose.model("OnDemandOrder");
+  const order = await OnDemandOrder.findById(orderId).select("invoiceNumber creditNote").lean();
+  if (!order?.invoiceNumber || order.creditNote?.number) return order?.creditNote?.number || "";
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const counter = await Counter.findByIdAndUpdate(
+      { _id: `onDemandCreditNote-${financialYearOf(date).label}` },
+      { $inc: { seq: 1 } },
+      { returnDocument: "after", upsert: true }
+    );
+    const number = formatOnDemandCreditNoteNumber(date, counter.seq);
+    if (await OnDemandOrder.exists({ "creditNote.number": number })) continue;
+    const saved = await OnDemandOrder.findOneAndUpdate(
+      { _id: orderId, "creditNote.number": null },
+      { $set: { "creditNote.number": number, "creditNote.issuedAt": date, "creditNote.amount": Math.round(Number(amount) * 100) / 100 } },
+      { returnDocument: "after" }
+    ).lean();
+    return saved?.creditNote?.number || "";
+  }
+  throw new Error("Could not find a free OnDemand credit note number");
+}
+
 const OnDemandOrder = mongoose.model("OnDemandOrder", onDemandOrderSchema);
 
 module.exports = OnDemandOrder;
@@ -192,3 +235,5 @@ module.exports.ORDER_STATUSES = ORDER_STATUSES;
 module.exports.PAYMENT_STATUSES = PAYMENT_STATUSES;
 module.exports.formatOnDemandInvoiceNumber = formatOnDemandInvoiceNumber;
 module.exports.isOnDemandInvoiceDue = isOnDemandInvoiceDue;
+module.exports.formatOnDemandCreditNoteNumber = formatOnDemandCreditNoteNumber;
+module.exports.assignOnDemandCreditNote = assignOnDemandCreditNote;
