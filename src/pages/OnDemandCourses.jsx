@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BookOpen, Check, HardDrive, Plus, Printer, Search, X } from "lucide-react";
+import { searchOnDemand, suggestOnDemand } from "../utils/onDemandSearch";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import {
   BINDING_LABELS,
@@ -15,6 +16,8 @@ import {
   pickStorage,
   printedPrice,
   readSelection,
+  deliveryWindow,
+  formatWindow,
   storageGb,
   saveSelection, formatSize } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
@@ -40,7 +43,7 @@ function OnDemandCourses() {
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState(() => Object.fromEntries((saved?.courses || []).map((c) => [c.product, c.printable || ""])));
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
+  const [cats, setCats] = useState([]); // categories picked; none = all
   const [sort, setSort] = useState("recommended");
   const [fitsOnly, setFitsOnly] = useState(false);
   const [shown, setShown] = useState(PAGE_SIZE);
@@ -82,17 +85,12 @@ function OnDemandCourses() {
   // Fits in the free space as it is, without moving to a bigger (dearer) size
   const fitsFree = (p) => device && courseSize(p, device) <= freeGb + 0.00005;
   const freeFits = fitting.filter((p) => !isPickedId(p._id) && fitsFree(p));
-  const q = query.trim().toLowerCase();
-  const words = q.split(/\s+/).filter(Boolean);
+  const q = query.trim();
   const browse = useMemo(() => {
     let list = fitting;
-    if (category) list = list.filter((p) => String(p.category || "").trim() === category);
-    if (words.length) {
-      list = list.filter((p) => {
-        const hay = `${p.name} ${p.category || ""} ${p.teacherName || ""} ${p.level || ""}`.toLowerCase();
-        return words.every((w) => hay.includes(w));
-      });
-    }
+    if (cats.length) list = list.filter((p) => cats.includes(String(p.category || "").trim()));
+    // DSG's search: typos, spelling variants (Gita / Geeta), Devanagari; best match first
+    list = searchOnDemand(list, q);
     if (fitsOnly && device) list = list.filter((p) => Object.prototype.hasOwnProperty.call(picked, p._id) || fitsFree(p));
     const by = {
       name: (a, b) => String(a.name).localeCompare(String(b.name)),
@@ -102,7 +100,8 @@ function OnDemandCourses() {
     }[sort];
     return by ? [...list].sort(by) : list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitting, picked, category, q, fitsOnly, sort, device, freeGb]);
+  }, [fitting, picked, cats, q, fitsOnly, sort, device, freeGb]);
+  const suggestion = useMemo(() => (q && !browse.length ? suggestOnDemand(fitting, q) : null), [fitting, q, browse.length]);
   const visible = browse.slice(0, shown);
   const resetPaging = () => setShown(PAGE_SIZE);
   const usedPercent = sizeGb > 0 ? Math.min(100, Math.round((usedGb / sizeGb) * 100)) : 0;
@@ -149,8 +148,8 @@ function OnDemandCourses() {
     navigate("/ondemand/review");
   };
 
-  const chooseCategory = (next) => {
-    setCategory(next);
+  const toggleCategory = (c) => {
+    setCats((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
     resetPaging();
   };
 
@@ -218,6 +217,7 @@ function OnDemandCourses() {
     );
   };
 
+  const eta = formatWindow(deliveryWindow(settings, { backorder: size?.inStock === false }));
   const backTo = saved.sourceProduct ? onDemandProductPath(saved.sourceProduct) : "/ondemand";
 
   return (
@@ -264,18 +264,21 @@ function OnDemandCourses() {
 
           {categories.length > 1 ? (
             <div className="od-pick-cats" role="group" aria-label="Categories">
-              {categories.map((c) => (
-                <button key={c} type="button" className={`od-pick-cat${category === c ? " is-on" : ""}`} aria-pressed={category === c} title={category === c ? "Show all categories" : undefined} onClick={() => chooseCategory(category === c ? "" : c)}>
-                  {c} {category === c ? <X size={14} aria-hidden="true" /> : <span>{categoryCounts[c] || 0}</span>}
-                </button>
-              ))}
+              {categories.map((c) => {
+                const on = cats.includes(c);
+                return (
+                  <button key={c} type="button" className={`od-pick-cat${on ? " is-on" : ""}`} aria-pressed={on} title={on ? "Remove this category" : undefined} onClick={() => toggleCategory(c)}>
+                    {c} {on ? <X size={14} aria-hidden="true" /> : <span>{categoryCounts[c] || 0}</span>}
+                  </button>
+                );
+              })}
             </div>
           ) : null}
 
           <div className="od-pick-meta">
             <span>
               {browse.length > visible.length ? `Showing ${visible.length} of ${browse.length}` : `${browse.length} product${browse.length === 1 ? "" : "s"}`}
-              {category ? ` in ${category}` : ""}
+              {cats.length ? ` in ${cats.join(", ")}` : ""}
             </span>
             <label className="od-fits-only">
               <input type="checkbox" checked={fitsOnly} onChange={(e) => { setFitsOnly(e.target.checked); resetPaging(); }} />
@@ -322,10 +325,12 @@ function OnDemandCourses() {
                   ? "No products are available for this device yet."
                   : fitsOnly && !freeFits.length
                     ? `Nothing else fits in the ${formatSize(freeGb)} free. Untick "Only what fits" to see products that move you to a bigger size.`
-                    : "No products match your search."}
+                    : suggestion
+                      ? <>No products match. Did you mean <button type="button" className="od-suggest-btn" onClick={() => { setQuery(suggestion); resetPaging(); }}>{suggestion}</button>?</>
+                      : "No products match your search. Check the spelling or try fewer words."}
               </p>
               {fitting.length ? (
-                <button type="button" className="od-btn" onClick={() => { setQuery(""); setFitsOnly(false); chooseCategory(""); }}>Show all products</button>
+                <button type="button" className="od-btn" onClick={() => { setQuery(""); setFitsOnly(false); setCats([]); resetPaging(); }}>Show all products</button>
               ) : null}
             </div>
           ) : (
@@ -375,7 +380,10 @@ function OnDemandCourses() {
             <p className="od-pick-empty">Nothing added yet. Tap <strong>Add</strong> on a product to load it on your device.</p>
           )}
           <p className="od-summary-total"><span>Total (incl. GST)</span><strong>{formatRupees(total)}</strong></p>
-          <p className="od-summary-hint">Delivery is added at checkout. Delivered within India.</p>
+          <p className="od-summary-hint">
+            {eta ? <>Arrives about <strong>{eta}</strong>. </> : null}
+            Delivery charge is added at checkout. Delivered within India.
+          </p>
           <button type="button" className="od-btn od-btn-primary" onClick={review} disabled={!chosenCount}>
             {chosenCount ? `Review bundle (${chosenCount})` : "Add a product to continue"}
           </button>

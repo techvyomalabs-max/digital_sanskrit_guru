@@ -159,6 +159,23 @@ function normalizeDevices(input) {
 }
 
 /** Settings as checkout uses them, with defaults for anything missing. */
+const wholeDays = (v, fallback, min, max) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+};
+
+/**
+ * When it should arrive, counted from `from` (payment): { from, to } dates, or null.
+ * Out of stock adds the restock days.
+ */
+function deliveryWindow(settings, { backorder = false, from = new Date() } = {}) {
+  const d = settings?.delivery;
+  if (!d) return null;
+  const extra = backorder ? Number(settings?.stock?.backorderDays) || 0 : 0;
+  const day = 86400000;
+  return { from: new Date(from.getTime() + (d.minDays + extra) * day), to: new Date(from.getTime() + (d.maxDays + extra) * day) };
+}
+
 function normalizeOnDemandSettings(raw = {}) {
   const printable = raw?.printable || {};
   const rate = Number(printable.gstRate);
@@ -168,8 +185,13 @@ function normalizeOnDemandSettings(raw = {}) {
     devices: normalizeDevices(raw?.devices),
     stock: {
       lowAt: Number.isInteger(Number(raw?.stock?.lowAt)) && Number(raw.stock.lowAt) >= 0 ? Math.min(Number(raw.stock.lowAt), 1000) : 5,
-      backorderNote: text(raw?.stock?.backorderNote).slice(0, 120) || "Ships in 7–10 days"
+      backorderNote: text(raw?.stock?.backorderNote).slice(0, 120) || "Ships in 7–10 days",
+      backorderDays: wholeDays(raw?.stock?.backorderDays, 7, 0, 60)
     },
+    delivery: (() => {
+      const minDays = wholeDays(raw?.delivery?.minDays, 5, 1, 60);
+      return { minDays, maxDays: Math.max(minDays, wholeDays(raw?.delivery?.maxDays, 8, 1, 90)) };
+    })(),
     printable: {
       enabled: printable.enabled !== false,
       softbind: nonNegative(printable.softbind, DEFAULT_PRINTABLE.softbind),
@@ -405,6 +427,7 @@ module.exports = {
   storageGb,
   pickStorage,
   largestStorage,
+  deliveryWindow,
   formatSize,
   storageLabel,
   normalizeOnDemandSettings,

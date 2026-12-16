@@ -66,6 +66,28 @@ export function clearSelection() {
 
 export const ONDEMAND_STATUS_STEPS = ["Placed", "Preparing device", "Shipped", "Delivered"];
 
+/** When a new order should arrive: { from, to } dates from the delivery days, plus restock time. */
+export function deliveryWindow(settings, { backorder = false, from = new Date() } = {}) {
+  const d = settings?.delivery;
+  if (!d?.minDays) return null;
+  const extra = backorder ? Number(settings?.backorderDays) || 0 : 0;
+  const day = 86400000;
+  return { from: new Date(from.getTime() + (d.minDays + extra) * day), to: new Date(from.getTime() + (d.maxDays + extra) * day) };
+}
+
+/** "21–24 Dec", "29 Dec – 2 Jan" (India time), or "" */
+export function formatWindow(win) {
+  if (!win?.from || !win?.to) return "";
+  const part = (d, opts) => new Date(d).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", ...opts });
+  const a = new Date(win.from);
+  const b = new Date(win.to);
+  const sameMonth = part(a, { month: "short", year: "numeric" }) === part(b, { month: "short", year: "numeric" });
+  if (part(a, { day: "numeric", month: "short" }) === part(b, { day: "numeric", month: "short" })) return part(a, { day: "numeric", month: "short" });
+  return sameMonth
+    ? `${part(a, { day: "numeric" })}–${part(b, { day: "numeric", month: "short" })}`
+    : `${part(a, { day: "numeric", month: "short" })} – ${part(b, { day: "numeric", month: "short" })}`;
+}
+
 /** Badge style for an order status on the admin pages. */
 export function statusBadgeClass(status) {
   if (status === "Delivered") return "aod-badge aod-badge-ok";
@@ -182,4 +204,31 @@ export async function saveBundleToCart(axios, token, selection) {
   const { data } = await axios.post("/api/ondemand/bundles", { selection }, { headers: { Authorization: `Bearer ${token}` } });
   refreshOnDemandCart();
   return data?.bundle;
+}
+
+const statusAt = (order, status) => (order.statusHistory || []).filter((h) => h.status === status).map((h) => h.at).pop() || null;
+
+/**
+ * The steps of an OnDemand order, with their dates, for My Orders:
+ * Ordered → Paid → Books printed (if any) → Device prepared (if a device) → Shipped → Delivered.
+ */
+export function orderTimeline(order) {
+  const lines = Array.isArray(order?.items) ? order.items : [];
+  const books = lines.filter((l) => l.kind === "printable");
+  const STAGES = ["Preparing device", "Shipped", "Delivered"];
+  const reached = (s) => STAGES.indexOf(order.status) >= STAGES.indexOf(s);
+  const steps = [
+    { label: "Ordered", done: true, at: order.createdAt },
+    { label: "Paid", done: ["Paid", "Refunded"].includes(order.paymentStatus), at: order.paymentMeta?.paidAt }
+  ];
+  if (books.length) {
+    steps.push({ label: books.length > 1 ? "Books printed" : "Book printed", done: Boolean(order.printedAt) || reached("Shipped"), at: order.printedAt });
+  }
+  if (order.mode !== PRINTABLE_ONLY) {
+    steps.push({ label: "Device prepared", done: reached("Preparing device"), at: statusAt(order, "Preparing device") });
+  }
+  steps.push({ label: "Shipped", done: Boolean(order.shippedAt) || reached("Shipped"), at: order.shippedAt, note: order.courier || "" });
+  const eta = formatWindow(order.expectedDelivery);
+  steps.push({ label: "Delivered", done: order.status === "Delivered", at: order.deliveredAt, note: order.status !== "Delivered" && eta ? `Expected ${eta}` : "" });
+  return steps;
 }

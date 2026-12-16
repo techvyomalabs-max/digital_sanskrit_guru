@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ArrowLeft, ArrowRight, CheckCircle2, Lock, Phone, Plus, ShieldCheck } from "lucide-react";
@@ -6,9 +6,10 @@ import { useAuth } from "../hooks/useAuth";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { loadRazorpayCheckout } from "../utils/loadRazorpay";
 import { getStatesForCountry } from "../utils/locationData";
+import { lookupPincode } from "../utils/pincodeLookup";
 import { gstinError } from "../utils/gstin";
 import GstinFields from "../components/GstinFields";
-import { PRINTABLE_ONLY, clearSelection, formatSize, onDemandProductPath, readSelection } from "../utils/onDemand";
+import { PRINTABLE_ONLY, clearSelection, formatSize, formatWindow, onDemandProductPath, readSelection } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./Checkout.css";
 import "./OnDemand.css";
@@ -93,6 +94,25 @@ function OnDemandCheckout() {
   }, [auth, selection, shipping, shippingReady, token]);
 
   const setDraftField = (key) => (event) => setDraft((prev) => ({ ...prev, [key]: event.target.value }));
+  const [pinNote, setPinNote] = useState("");
+  const pinSeq = useRef(0);
+  // PIN code first: fills the state and city from India Post (the customer can still change them)
+  const changePincode = async (event) => {
+    const pin = event.target.value.replace(/\D/g, "").slice(0, 6);
+    setDraft((prev) => ({ ...prev, pincode: pin }));
+    setPinNote("");
+    if (pin.length !== 6) return;
+    const seq = ++pinSeq.current;
+    setPinNote("Looking up…");
+    const found = await lookupPincode(pin);
+    if (seq !== pinSeq.current) return;
+    if (!found) {
+      setPinNote("Couldn't find this PIN code. Please check it, or fill in the city and state.");
+      return;
+    }
+    setDraft((prev) => ({ ...prev, state: found.state || prev.state, city: found.city || prev.city }));
+    setPinNote(`Filled in: ${[found.city, found.state].filter(Boolean).join(", ")}`);
+  };
 
   const openForm = (from = null) => {
     setDraft(from ? asShipping(from) : { ...EMPTY_ADDRESS, name: user?.name || "", phone: user?.phone || "" });
@@ -282,19 +302,20 @@ function OnDemandCheckout() {
                     <label className="checkout-form-label">Landmark
                       <input className="checkout-form-input" value={draft.landmark || ""} onChange={setDraftField("landmark")} maxLength={160} placeholder="Optional landmark" />
                     </label>
-                    <label className="checkout-form-label">City
-                      <input className="checkout-form-input" value={draft.city} onChange={setDraftField("city")} autoComplete="address-level2" maxLength={80} placeholder="e.g. Bengaluru" />
+                    <label className="checkout-form-label">PIN code
+                      <input className="checkout-form-input" value={draft.pincode} onChange={changePincode} inputMode="numeric" autoComplete="postal-code" maxLength={6} placeholder="e.g. 560040" aria-describedby="od-pin-note" />
+                      {pinNote ? <small id="od-pin-note" className="od-pin-note" role="status">{pinNote}</small> : null}
                     </label>
                   </div>
                   <div className="checkout-form-row two-col">
+                    <label className="checkout-form-label">City
+                      <input className="checkout-form-input" value={draft.city} onChange={setDraftField("city")} autoComplete="address-level2" maxLength={80} placeholder="e.g. Bengaluru" />
+                    </label>
                     <label className="checkout-form-label">State
                       <select className="checkout-form-input" value={draft.state} onChange={setDraftField("state")}>
                         <option value="">Choose a state</option>
                         {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
                       </select>
-                    </label>
-                    <label className="checkout-form-label">PIN code
-                      <input className="checkout-form-input" value={draft.pincode} onChange={setDraftField("pincode")} inputMode="numeric" autoComplete="postal-code" maxLength={6} placeholder="e.g. 560040" />
                     </label>
                   </div>
                   {formError ? <p className="checkout-form-error">{formError}</p> : null}
@@ -439,6 +460,12 @@ function OnDemandCheckout() {
                     )}
                   </span>
                 </div>
+                {formatWindow(quote.expectedDelivery) ? (
+                  <div className="summary-item od-eta-row">
+                    <span>Arrives about</span>
+                    <strong>{formatWindow(quote.expectedDelivery)}</strong>
+                  </div>
+                ) : null}
               </div>
               <div className="checkout-summary-grand-total">
                 <div className="grand-total-left">

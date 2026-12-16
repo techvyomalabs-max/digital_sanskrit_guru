@@ -28,6 +28,7 @@ import "./OnDemand.css";
 
 const DEVICE_ICONS = { "audio-device": Headphones, pendrive: Usb, ebook: BookOpen };
 const NO_IMAGE = "/no-image.webp";
+const HELP_PATH = "/faq";
 
 /** A type can take this product when its biggest storage size holds it. */
 const typeHolds = (type, needGb) => storageGb(largestStorage(type)?.label) >= needGb;
@@ -62,6 +63,9 @@ function OnDemandProduct() {
   }, []);
 
   const settings = catalog?.settings;
+  const deliveryText = settings?.delivery?.minDays
+    ? settings.delivery.minDays === settings.delivery.maxDays ? `${settings.delivery.minDays}` : `${settings.delivery.minDays}–${settings.delivery.maxDays}`
+    : "";
   const product = useMemo(() => (catalog?.products || []).find((p) => p._id === id) || null, [catalog, id]);
   useDocumentMetadata(product ? `${product.name} | OnDemand | Digital Sanskrit Guru` : "OnDemand | Digital Sanskrit Guru");
 
@@ -318,10 +322,11 @@ function OnDemandProduct() {
           <p className="product-category-line">
             Category: <Link to="/ondemand">{product.category || "OnDemand product"}</Link>
           </p>
-          {product.teacherName || product.level ? (
+          {product.teacherName || product.level || product.genre ? (
             <p className="product-category-line od-course-meta">
               {product.teacherName ? <span>Teacher: <strong>{product.teacherName}</strong></span> : null}
               {product.level ? <span>Level: <strong>{product.level}</strong></span> : null}
+              {product.genre ? <span>Genre: <strong>{product.genre}</strong></span> : null}
             </p>
           ) : null}
           <OnDemandSteps current={1} />
@@ -382,13 +387,15 @@ function OnDemandProduct() {
           </ul>
         </div>
 
-        <div className="product-details-description">
+        <div className="product-details-description od-how" id="how-it-works">
           <h4>How OnDemand works</h4>
-          <ul className="product-about-list">
-            <li>Choose the device and its type</li>
-            <li>Add more products; we pick the storage size that holds them all</li>
-            <li>Review your bundle and pay; we prepare and ship the device</li>
-          </ul>
+          <ol className="od-how-steps">
+            <li><strong>Choose a device</strong><span>An audio player, pendrive or e-book device, and its type.</span></li>
+            <li><strong>Add more products</strong><span>We pick the storage size that holds them all, so you only pay for the space you need.</span></li>
+            <li><strong>Review and pay</strong><span>See the full price with GST before you pay securely with Razorpay.</span></li>
+            <li><strong>We load and deliver it</strong><span>{deliveryText ? `Usually arrives in ${deliveryText} days, anywhere in India.` : "Delivered anywhere in India."} Track it in My Orders.</span></li>
+          </ol>
+          <p className="od-how-help">Questions? See <Link to={HELP_PATH}>Help &amp; FAQs</Link>.</p>
         </div>
 
         <div className="product-details-description product-seller-info">

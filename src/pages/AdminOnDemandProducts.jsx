@@ -21,6 +21,7 @@ const EMPTY = {
   category: "",
   teacherName: "",
   level: "",
+  genre: "",
   price: "",
   mrp: "",
   sizeValue: "",
@@ -240,6 +241,7 @@ function AdminOnDemandProducts() {
   }, [load]);
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category).filter(Boolean))].sort(), [products]);
+  const genres = useMemo(() => [...new Set(products.map((p) => p.genre).filter(Boolean))].sort(), [products]);
   const filtered = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     return products.filter((p) => {
@@ -247,7 +249,7 @@ function AdminOnDemandProducts() {
       if (filterShown === "shown" && !p.active) return false;
       if (filterShown === "hidden" && p.active) return false;
       if (!words.length) return true;
-      const text = [p.name, p.slug, p.category, p.teacherName, p.level].filter(Boolean).join(" ").toLowerCase();
+      const text = [p.name, p.slug, p.category, p.teacherName, p.level, p.genre].filter(Boolean).join(" ").toLowerCase();
       return words.every((w) => text.includes(w));
     });
   }, [products, query, filterCategory, filterShown]);
@@ -307,6 +309,7 @@ function AdminOnDemandProducts() {
       category: form.category,
       teacherName: form.teacherName,
       level: form.level,
+      genre: form.genre,
       price: Number(form.price),
       mrp: Number(form.mrp) || 0,
       sizeGb: (Number(form.sizeValue) || 0) / (form.sizeUnit === "MB" ? 1024 : 1),
@@ -464,6 +467,10 @@ function AdminOnDemandProducts() {
                   <select value={form.level} onChange={field("level")}>
                     {LEVELS.map((l) => <option key={l} value={l}>{l || "Not set"}</option>)}
                   </select>
+                </label>
+                <label className="aod-field">Genre
+                  <input value={form.genre || ""} onChange={field("genre")} maxLength={60} list="aod-genres" placeholder="e.g. Stotra, Vyakarana, Kavya" />
+                  <datalist id="aod-genres">{genres.map((g) => <option key={g} value={g} />)}</datalist>
                 </label>
                 <label className="aod-field">Sort order<input type="number" value={form.sortOrder} onChange={field("sortOrder")} /></label>
               </div>

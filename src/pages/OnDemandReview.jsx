@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BookOpen, HardDrive, Printer, ShieldCheck } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
-import { BINDING_LABELS, PRINTABLE_ONLY, estimateSelection, formatRupees, loadOnDemandCatalog, printedPrice, readSelection, saveBundleToCart, setPendingAction, takePendingAction, formatSize } from "../utils/onDemand";
+import { BINDING_LABELS, PRINTABLE_ONLY, estimateSelection, formatRupees, loadOnDemandCatalog, printedPrice, readSelection, saveBundleToCart, setPendingAction, takePendingAction, formatSize, deliveryWindow, formatWindow } from "../utils/onDemand";
 import { useAuth } from "../hooks/useAuth";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import "./OnDemand.css";
@@ -127,6 +127,11 @@ function OnDemandReview() {
             {est.printTotal > 0 ? <div><dt>Printed books</dt><dd>{formatRupees(est.printTotal)}</dd></div> : null}
           </dl>
           <p className="od-summary-total"><span>Total (incl. GST)</span><strong>{formatRupees(est.total)}</strong></p>
+          {formatWindow(deliveryWindow(settings, { backorder: est.size?.inStock === false })) ? (
+            <p className="od-eta">
+              Arrives about <strong>{formatWindow(deliveryWindow(settings, { backorder: est.size?.inStock === false }))}</strong> if you order today
+            </p>
+          ) : null}
           <p className="od-summary-hint">Delivery is added at checkout, once you enter the address.</p>
           <button type="button" className="od-btn od-btn-primary" onClick={() => navigate("/ondemand/checkout")}>Continue to checkout</button>
           <button type="button" className="od-btn od-btn-secondary-full" onClick={saveToCart} disabled={saving}>{saving ? "Saving…" : "Save bundle to cart"}</button>

@@ -78,6 +78,8 @@ const onDemandOrderSchema = new mongoose.Schema(
     },
     // Device stock (utils/onDemandStock.js): taken when paid, back when cancelled or refunded
     stockTaken: { type: Boolean, default: false },
+    // Delivery window promised at checkout (from the OnDemand delivery days, plus restock time)
+    expectedDelivery: { from: { type: Date, default: null }, to: { type: Date, default: null } },
     stockReturned: { type: Boolean, default: false },
     items: { type: [lineSchema], default: [] },
     shipping: addressSchema,

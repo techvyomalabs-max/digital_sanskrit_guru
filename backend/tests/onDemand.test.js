@@ -317,7 +317,20 @@ test("device stock: untracked sizes are always in stock; tracked ones need at le
 
 test("stock settings default to a low level of 5 and a ships-later message", () => {
   const { normalizeOnDemandSettings } = require("../utils/onDemandPricing");
-  assert.deepEqual(normalizeOnDemandSettings({}).stock, { lowAt: 5, backorderNote: "Ships in 7–10 days" });
-  assert.deepEqual(normalizeOnDemandSettings({ stock: { lowAt: 2, backorderNote: "  Ships in 2 weeks " } }).stock, { lowAt: 2, backorderNote: "Ships in 2 weeks" });
+  assert.deepEqual(normalizeOnDemandSettings({}).stock, { lowAt: 5, backorderNote: "Ships in 7–10 days", backorderDays: 7 });
+  assert.deepEqual(normalizeOnDemandSettings({ stock: { lowAt: 2, backorderNote: "  Ships in 2 weeks ", backorderDays: 14 } }).stock, { lowAt: 2, backorderNote: "Ships in 2 weeks", backorderDays: 14 });
   assert.equal(normalizeOnDemandSettings({ stock: { lowAt: -3 } }).stock.lowAt, 5);
+});
+
+test("delivery date: the set days after ordering, plus restock days when out of stock", () => {
+  const { normalizeOnDemandSettings, deliveryWindow } = require("../utils/onDemandPricing");
+  const s = normalizeOnDemandSettings({ delivery: { minDays: 4, maxDays: 6 }, stock: { backorderDays: 10 } });
+  const from = new Date("2026-12-16T06:00:00Z");
+  const day = 86400000;
+  assert.deepEqual(deliveryWindow(s, { from }), { from: new Date(from.getTime() + 4 * day), to: new Date(from.getTime() + 6 * day) });
+  assert.deepEqual(deliveryWindow(s, { from, backorder: true }), { from: new Date(from.getTime() + 14 * day), to: new Date(from.getTime() + 16 * day) });
+  assert.deepEqual(normalizeOnDemandSettings({}).delivery, { minDays: 5, maxDays: 8 });
+  // Latest is never before earliest; nonsense falls back to the defaults
+  assert.deepEqual(normalizeOnDemandSettings({ delivery: { minDays: 9, maxDays: 3 } }).delivery, { minDays: 9, maxDays: 9 });
+  assert.deepEqual(normalizeOnDemandSettings({ delivery: { minDays: -1, maxDays: "x" } }).delivery, { minDays: 5, maxDays: 8 });
 });

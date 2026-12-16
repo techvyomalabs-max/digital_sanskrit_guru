@@ -130,6 +130,8 @@ function Navbar({ bannerActive = false }) {
   const { showToast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
+  // On the OnDemand page the header search searches OnDemand products (results on that page)
+  const isOnDemandSearch = location.pathname === "/ondemand";
 
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef(null);
@@ -284,7 +286,7 @@ function Navbar({ bannerActive = false }) {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const queryFromUrl = params.get("q") || params.get("search") || "";
-    if (location.pathname === "/search") {
+    if (location.pathname === "/search" || location.pathname === "/ondemand") {
       setSearchQuery(queryFromUrl);
     } else if (location.pathname === "/" && queryFromUrl) {
       setSearchQuery(queryFromUrl);
@@ -438,6 +440,7 @@ function Navbar({ bannerActive = false }) {
   }, [searchResults]);
 
   const handleSearchKeyDown = (e) => {
+    if (isOnDemandSearch) return; // no store suggestions on the OnDemand page
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (navigableItems.length > 0) {
@@ -457,6 +460,12 @@ function Navbar({ bannerActive = false }) {
   const handleSearchSubmit = (e) => {
     e?.preventDefault?.();
     setIsSearchFocused(false);
+    if (isOnDemandSearch) {
+      const q = searchQuery.trim();
+      navigate(q ? `/ondemand?q=${encodeURIComponent(q)}` : "/ondemand", { replace: true });
+      searchInputRef.current?.blur();
+      return;
+    }
     if (activeSuggestionIndex >= 0 && navigableItems[activeSuggestionIndex]) {
       navigate(navigableItems[activeSuggestionIndex].url);
       setActiveSuggestionIndex(-1);
@@ -676,11 +685,17 @@ function Navbar({ bannerActive = false }) {
                   <input
                     ref={searchInputRef}
                     className="navbar-search"
-                    placeholder="Search products, courses, and topics"
-                    aria-label="Search products, courses, and topics"
+                    placeholder={isOnDemandSearch ? "Search OnDemand by name, teacher, topic or genre" : "Search products, courses, and topics"}
+                    aria-label={isOnDemandSearch ? "Search OnDemand products" : "Search products, courses, and topics"}
                     value={searchQuery}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
+                      if (isOnDemandSearch) {
+                        // Results update on the page as you type
+                        const q = e.target.value.trim();
+                        navigate(q ? `/ondemand?q=${encodeURIComponent(q)}` : "/ondemand", { replace: true });
+                        return;
+                      }
                       if (!hasLoadedCatalog.current) loadCatalog();
                       setIsSearchFocused(true);
                       setActiveSuggestionIndex(-1);
@@ -699,6 +714,8 @@ function Navbar({ bannerActive = false }) {
                         setIsSearchFocused(false);
                         if (location.pathname === "/search") {
                           navigate("/collection");
+                        } else if (isOnDemandSearch) {
+                          navigate("/ondemand", { replace: true });
                         } else if (searchInputRef.current) {
                           searchInputRef.current.focus();
                         }
@@ -714,7 +731,7 @@ function Navbar({ bannerActive = false }) {
                   </button>
                 </form>
 
-                {isSearchFocused && searchQuery.trim().length >= 2 && (
+                {isSearchFocused && !isOnDemandSearch && searchQuery.trim().length >= 2 && (
                   <div className="navbar-search-dropdown" role="listbox">
                     {/* Multilingual Indic AI Recognition Banner */}
                     {searchResults.isIndicSearch && searchResults.detectedLanguage && (

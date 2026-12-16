@@ -5,13 +5,16 @@ import { BookOpen, HardDrive, Printer, Truck } from "lucide-react";
 import "../../pages/OnDemand.css";
 import { useAuth } from "../../hooks/useAuth";
 import { formatDate } from "../../utils/date";
-import { ONDEMAND_STATUS_STEPS } from "../../utils/onDemand";
+import { orderTimeline } from "../../utils/onDemand";
 
 // OnDemand orders, drawn with the store's order cards on My Orders.
 // They stay separate orders (own collection and OD invoice series).
 const money = (v) => `₹${(Number(v) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const statusClass = (label) => `my-order-status status-${String(label).toLowerCase().replace(/\s+/g, "-")}`;
 const LINE_ICON = { device: HardDrive, course: BookOpen, printable: Printer };
+
+const dayTime = (d) =>
+  d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "";
 
 function OnDemandOrdersSection({ orders }) {
   const { token } = useAuth();
@@ -57,7 +60,6 @@ function OnDemandOrdersSection({ orders }) {
       {orders.map((order) => {
         const paid = order.paymentStatus === "Paid" || order.paymentStatus === "Refunded";
         const statusLabel = order.paymentStatus === "Refunded" ? "Refunded" : order.status === "Awaiting payment" ? "On Hold" : order.status;
-        const step = ONDEMAND_STATUS_STEPS.indexOf(order.status);
         const ref = `OD-${String(order._id).slice(-8).toUpperCase()}`;
         const lines = Array.isArray(order.items) ? order.items : [];
         return (
@@ -119,9 +121,20 @@ function OnDemandOrdersSection({ orders }) {
                   );
                 })}
 
-                {paid && step >= 0 && order.status !== "Cancelled" ? (
-                  <ol className="od-track" aria-label="Order progress">
-                    {ONDEMAND_STATUS_STEPS.map((s, i) => <li key={s} className={i <= step ? "is-done" : ""}>{s}</li>)}
+                {paid && order.status !== "Cancelled" && order.paymentStatus !== "Refunded" ? (
+                  <ol className="od-timeline" aria-label="Order progress">
+                    {orderTimeline(order).map((s, i, all) => {
+                      const current = s.done && !all[i + 1]?.done;
+                      return (
+                        <li key={s.label} className={`${s.done ? "is-done" : ""}${current ? " is-current" : ""}`} aria-current={current ? "step" : undefined}>
+                          <span className="od-timeline-dot" aria-hidden="true" />
+                          <strong>{s.label}</strong>
+                          {s.done && s.at ? <small>{dayTime(s.at)}</small> : null}
+                          {s.note ? <small className="od-timeline-note">{s.note}</small> : null}
+                          <span className="sr-only">{s.done ? " (done)" : " (to come)"}</span>
+                        </li>
+                      );
+                    })}
                   </ol>
                 ) : null}
               </div>

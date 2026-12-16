@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
-import { ArrowRight, ArrowUpDown, Heart, LayoutGrid, PackageSearch, RefreshCw, Search, SlidersHorizontal, WifiOff, X } from "lucide-react";
+import { ArrowRight, ArrowUpDown, Heart, LayoutGrid, PackageSearch, RefreshCw, SlidersHorizontal, WifiOff, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { formatRupees, loadOnDemandCatalog, onDemandProductPath } from "../utils/onDemand";
+import { searchOnDemand, suggestOnDemand } from "../utils/onDemandSearch";
 import { useOnDemandWishlist } from "../utils/onDemandWishlist";
 import { useToast } from "../hooks/useToast";
 import "./Collection.css";
@@ -14,20 +15,15 @@ import "./OnDemand.css";
 const NO_IMAGE = "/no-image.webp";
 const PAGE_SIZE = 24;
 
-/** Every word must appear in the name, category, teacher or level. */
-function matchesSearch(product, query) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const text = [product.name, product.category, product.teacherName, product.level].filter(Boolean).join(" ").toLowerCase();
-  return words.every((w) => text.includes(w));
-}
+const LEVEL_ORDER = ["Beginner", "Intermediate", "Advanced", "All levels"];
+const toggleIn = (list, value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
 function sortProducts(list, sort) {
   const next = [...list];
   if (sort === "priceLow") next.sort((a, b) => Number(a.price) - Number(b.price));
   else if (sort === "priceHigh") next.sort((a, b) => Number(b.price) - Number(a.price));
   else if (sort === "name") next.sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  return next; // "featured": the order set in admin
+  return next; // "featured": the order set in admin, or best match first when searching
 }
 
 /** A course card, drawn like the store's product cards. */
@@ -94,10 +90,14 @@ function OnDemand() {
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [category, setCategory] = useState("All");
+  // Several of each can be picked; none picked = all
+  const [picked, setPicked] = useState({ categories: [], levels: [], genres: [] });
   const [sort, setSort] = useState("featured");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  // The search is the header's search box: on this page it searches OnDemand (?q=)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get("q") || "";
+  const setQuery = (q) => setSearchParams(q ? { q } : {}, { replace: true });
   const [shown, setShown] = useState(PAGE_SIZE);
 
   useEffect(() => {
@@ -120,24 +120,40 @@ function OnDemand() {
     return map;
   }, [products]);
   const categories = ["All", ...Object.keys(counts).filter((c) => c !== "All").sort()];
-  const matching = useMemo(
-    () => sortProducts(
-      products.filter((p) => (category === "All" || (p.category || "Product") === category) && matchesSearch(p, query)),
-      sort
+  const levels = useMemo(() => LEVEL_ORDER.filter((l) => products.some((p) => p.level === l)), [products]);
+  const genres = useMemo(() => [...new Set(products.map((p) => p.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [products]);
+  const filterCount = picked.categories.length + picked.levels.length + picked.genres.length;
+  const filtered = useMemo(
+    () => products.filter((p) =>
+      (!picked.categories.length || picked.categories.includes(p.category || "Product")) &&
+      (!picked.levels.length || picked.levels.includes(p.level)) &&
+      (!picked.genres.length || picked.genres.includes(p.genre))
     ),
-    [products, category, query, sort]
+    [products, picked]
   );
+  const matching = useMemo(() => sortProducts(searchOnDemand(filtered, query), sort), [filtered, query, sort]);
+  // Nothing found: a corrected search that finds something, and popular products instead
+  const suggestion = useMemo(() => (query.trim() && !matching.length ? suggestOnDemand(products, query) : null), [products, query, matching.length]);
+  const popular = useMemo(() => (matching.length ? [] : products.slice(0, 4)), [products, matching.length]);
   const visible = matching.slice(0, shown);
   const left = matching.length - visible.length;
   const loading = !catalog && !failed;
   const enabled = catalog?.settings?.enabled !== false;
   const printable = catalog?.settings?.printable?.enabled !== false;
 
-  const chooseCategory = (next) => {
-    setCategory(next);
+  const toggleFilter = (kind, value) => {
+    setPicked((prev) => ({ ...prev, [kind]: toggleIn(prev[kind], value) }));
     setShown(PAGE_SIZE);
-    setFiltersOpen(false);
   };
+  const clearFilters = () => {
+    setPicked({ categories: [], levels: [], genres: [] });
+    setShown(PAGE_SIZE);
+  };
+  const chips = [
+    ...picked.categories.map((v) => ["categories", v]),
+    ...picked.levels.map((v) => ["levels", v]),
+    ...picked.genres.map((v) => ["genres", v])
+  ];
 
   const sortSelect = (id, extraClass = "") => (
     <div className={`collection-sort-box${extraClass}`}>
@@ -170,12 +186,18 @@ function OnDemand() {
                 </button>
               </div>
               <h3 className="collection-category-title">Categories</h3>
-              <div className="collection-device-row" role="list">
+              <div className="collection-device-row" role="group" aria-label="Categories (pick one or more)">
                 {categories.map((c) => {
                   const Icon = c === "All" ? LayoutGrid : getCategoryIcon(c);
-                  const isActive = category === c;
+                  const isActive = c === "All" ? !picked.categories.length : picked.categories.includes(c);
                   return (
-                    <button key={c} type="button" role="listitem" className={isActive ? "active" : ""} aria-current={isActive ? "true" : undefined} onClick={() => chooseCategory(c)}>
+                    <button
+                      key={c}
+                      type="button"
+                      className={isActive ? "active" : ""}
+                      aria-pressed={isActive}
+                      onClick={() => (c === "All" ? setPicked((prev) => ({ ...prev, categories: [] })) : toggleFilter("categories", c))}
+                    >
                       <span className="collection-category-icon" aria-hidden="true"><Icon size={16} /></span>
                       <span className="collection-category-name">{c === "All" ? "All products" : c}</span>
                       <span className="collection-category-count">{counts[c] || 0}</span>
@@ -183,7 +205,27 @@ function OnDemand() {
                   );
                 })}
               </div>
-              <button type="button" className="collection-mobile-reset-btn" onClick={() => chooseCategory("All")}>Reset filters</button>
+              {levels.length ? (
+                <>
+                  <h3 className="collection-category-title od-filter-title">Level</h3>
+                  <div className="od-filter-chips" role="group" aria-label="Level">
+                    {levels.map((l) => (
+                      <button key={l} type="button" className={`od-filter-chip${picked.levels.includes(l) ? " is-on" : ""}`} aria-pressed={picked.levels.includes(l)} onClick={() => toggleFilter("levels", l)}>{l}</button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              {genres.length ? (
+                <>
+                  <h3 className="collection-category-title od-filter-title">Genre</h3>
+                  <div className="od-filter-chips" role="group" aria-label="Genre">
+                    {genres.map((g) => (
+                      <button key={g} type="button" className={`od-filter-chip${picked.genres.includes(g) ? " is-on" : ""}`} aria-pressed={picked.genres.includes(g)} onClick={() => toggleFilter("genres", g)}>{g}</button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              <button type="button" className="collection-mobile-reset-btn" onClick={clearFilters}>Reset filters</button>
               <button type="button" className="collection-mobile-apply-btn" onClick={() => setFiltersOpen(false)}>View {matching.length} items</button>
             </div>
           </aside>
@@ -202,21 +244,10 @@ function OnDemand() {
               <div className="collection-mobile-toolbar">
                 <button type="button" className="collection-mobile-filter-btn" onClick={() => setFiltersOpen(true)} aria-label="Filters">
                   <SlidersHorizontal size={18} className="lucide-icon" />
-                  {category !== "All" ? <span className="filter-badge">1</span> : null}
+                  {filterCount ? <span className="filter-badge">{filterCount}</span> : null}
                 </button>
                 {sortSelect("od-sort-mobile", " collection-sort-box-mobile")}
               </div>
-
-              <label className="od-search od-collection-search">
-                <Search size={18} aria-hidden="true" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => { setQuery(e.target.value); setShown(PAGE_SIZE); }}
-                  placeholder="Search OnDemand by name, teacher or category"
-                  aria-label="Search OnDemand products"
-                />
-              </label>
 
               <div className="collection-main-head">
                 <div>
@@ -226,14 +257,17 @@ function OnDemand() {
                       : matching.length > visible.length
                         ? `Showing ${visible.length} of ${matching.length} products`
                         : `Showing ${matching.length} product${matching.length === 1 ? "" : "s"}`}
-                    {category !== "All" ? ` in ${category}` : ""}
+                    {query.trim() ? <> for “{query.trim()}” <button type="button" className="od-clear-filters" onClick={() => setQuery("")}>Clear search</button></> : null}
                   </div>
-                  {category !== "All" ? (
+                  {chips.length ? (
                     <div className="collection-active-filters">
-                      <button type="button" className="collection-filter-chip" onClick={() => chooseCategory("All")} aria-label={`Remove ${category} filter`}>
-                        {category}
-                        <X size={14} className="ui-inline-icon-end" aria-hidden="true" />
-                      </button>
+                      {chips.map(([kind, value]) => (
+                        <button key={`${kind}-${value}`} type="button" className="collection-filter-chip" onClick={() => toggleFilter(kind, value)} aria-label={`Remove ${value} filter`}>
+                          {value}
+                          <X size={14} className="ui-inline-icon-end" aria-hidden="true" />
+                        </button>
+                      ))}
+                      {chips.length > 1 ? <button type="button" className="od-clear-filters" onClick={clearFilters}>Clear all</button> : null}
                     </div>
                   ) : null}
                 </div>
@@ -271,13 +305,28 @@ function OnDemand() {
                 ) : visible.length ? (
                   visible.map((p) => <OnDemandCard key={p._id} product={p} printable={printable} />)
                 ) : (
-                  <div className="ux-state">
+                  <div className="ux-state od-no-results">
                     <span className="ux-state-icon" aria-hidden="true"><PackageSearch size={32} /></span>
-                    <h2>No products found</h2>
-                    <p>{query ? "Try a different search or another category." : "Try another category."}</p>
+                    <h2>{query.trim() ? `No products found for “${query.trim()}”` : "No products found"}</h2>
+                    {suggestion ? (
+                      <p>
+                        Did you mean{" "}
+                        <button type="button" className="od-suggest-btn" onClick={() => { setQuery(suggestion); setShown(PAGE_SIZE); }}>{suggestion}</button>?
+                      </p>
+                    ) : (
+                      <p>{query ? "Check the spelling, try fewer words, or remove a filter." : "Try removing a filter."}</p>
+                    )}
                     <div className="ux-state-actions">
-                      <button type="button" className="ux-btn ux-btn-primary" onClick={() => { setQuery(""); chooseCategory("All"); }}>Show all products</button>
+                      <button type="button" className="ux-btn ux-btn-primary" onClick={() => { setQuery(""); clearFilters(); }}>Show all products</button>
                     </div>
+                    {popular.length ? (
+                      <div className="od-popular">
+                        <h3>You may also like</h3>
+                        <div className="collection-grid">
+                          {popular.map((p) => <OnDemandCard key={p._id} product={p} printable={printable} />)}
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 )}
               </div>

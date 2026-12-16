@@ -13,6 +13,7 @@ const onDemandProductSchema = new mongoose.Schema(
     images: { type: [String], default: [] }, // more pictures after `image`
     teacherName: { type: String, default: "", trim: true, maxlength: 120 },
     level: { type: String, default: "", trim: true, maxlength: 40 },
+    genre: { type: String, default: "", trim: true, maxlength: 60 }, // e.g. Stotra, Vyakarana, Kavya (a filter on the shop)
     aboutPoints: { type: [String], default: [] }, // "About this course" bullets
     trailerUrl: { type: String, default: "", trim: true },
     // Printed book price for this course; 0: the OnDemand settings' price

@@ -24,7 +24,7 @@ const { logAdminAction } = require("../utils/adminAudit");
 const getRazorpayClient = require("../utils/razorpay");
 const { toMinorUnits } = require("../utils/currency");
 const { verifyRazorpayPaymentForOrder } = require("../utils/paymentVerification");
-const { OnDemandError, priceOnDemandBundle, normalizeOnDemandSettings, BINDINGS, PRINTABLE_ONLY } = require("../utils/onDemandPricing");
+const { OnDemandError, priceOnDemandBundle, normalizeOnDemandSettings, deliveryWindow, BINDINGS, PRINTABLE_ONLY } = require("../utils/onDemandPricing");
 const {
   loadOnDemandSettings,
   recordOnDemandPayment,
@@ -48,7 +48,7 @@ function sendError(res, error, fallback) {
   return res.status(500).json({ message: fallback });
 }
 
-const PUBLIC_PRODUCT_FIELDS = "name description image images category price mrp teacherName level aboutPoints trailerUrl sizeGb deviceSizes allowedDevices printableAvailable printablePrices sortOrder";
+const PUBLIC_PRODUCT_FIELDS = "name description image images category price mrp teacherName level genre aboutPoints trailerUrl sizeGb deviceSizes allowedDevices printableAvailable printablePrices sortOrder";
 
 /** What the shop shows of the settings (no tax codes or weights). */
 // stock: Map from stockMap(). Customers only see whether a size is in stock, not the count.
@@ -57,6 +57,8 @@ function publicSettings(settings, stock = new Map()) {
     enabled: settings.enabled,
     intro: settings.intro,
     backorderNote: settings.stock?.backorderNote || "",
+    delivery: settings.delivery,
+    backorderDays: settings.stock?.backorderDays || 0,
     devices: settings.devices
       .filter((d) => d.active)
       .map((d) => ({
@@ -127,6 +129,8 @@ async function priceRequest(body, { withShipping }) {
     priced.device.backorder = !available;
     priced.backorderNote = available ? "" : normalizeOnDemandSettings(saved || {}).stock.backorderNote;
   }
+  const eta = deliveryWindow(normalizeOnDemandSettings(saved || {}), { backorder: Boolean(priced.device?.backorder) });
+  priced.expectedDelivery = eta ? { from: eta.from, to: eta.to } : null;
   return { priced, storeSettings: storeSettings || {}, shipping };
 }
 
@@ -187,6 +191,7 @@ router.post("/checkout", protect, paymentRateLimiter, async (req, res) => {
       gstAmount: priced.gstAmount,
       total: priced.total,
       taxDetails: priced.taxDetails,
+      expectedDelivery: priced.expectedDelivery || undefined,
       statusHistory: [{ status: "Awaiting payment", by: "customer" }],
       sellerDetails: {
         legalName: text(business.legalName),
@@ -379,7 +384,7 @@ router.delete("/bundles/:id", protect, async (req, res) => {
 router.get("/my-orders", protect, async (req, res) => {
   try {
     const orders = await OnDemandOrder.find({ user: req.user, paymentStatus: { $in: ["Paid", "Refunded"] } })
-      .select("-sellerDetails -adminNote -taxDetails")
+      .select("-sellerDetails -adminNote -taxDetails -printedBy")
       .sort({ createdAt: -1 })
       .limit(100)
       .lean();
@@ -585,6 +590,7 @@ function cleanProduct(body = {}) {
       mrp,
       teacherName: clip(body.teacherName, 120),
       level,
+      genre: clip(body.genre, 60),
       aboutPoints: lines(body.aboutPoints, 12, 300),
       trailerUrl,
       // Stored in GB; sizes entered in MB arrive as fractions (1 GB = 1024 MB), kept to ~0.1 MB

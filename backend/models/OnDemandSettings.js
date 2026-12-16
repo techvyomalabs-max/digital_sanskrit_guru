@@ -41,7 +41,13 @@ const onDemandSettingsSchema = new mongoose.Schema(
     // Device stock: email super admins at this many left; what customers see when a size is out
     stock: {
       lowAt: { type: Number, default: 5, min: 0 },
-      backorderNote: { type: String, default: "Ships in 7–10 days", maxlength: 120 }
+      backorderNote: { type: String, default: "Ships in 7–10 days", maxlength: 120 },
+      backorderDays: { type: Number, default: 7, min: 0, max: 60 } // added to the delivery date when out of stock
+    },
+    // Delivery date shown to customers: this many days after payment (preparing + courier)
+    delivery: {
+      minDays: { type: Number, default: 5, min: 1, max: 60 },
+      maxDays: { type: Number, default: 8, min: 1, max: 90 }
     },
     printable: {
       enabled: { type: Boolean, default: true },

@@ -214,6 +214,22 @@ function AdminOnDemandSettings() {
         </section>
 
         <section className="aod-panel">
+          <h2>Delivery date</h2>
+          <p className="aod-muted">
+            Customers see "Arrives about 21–24 Dec" on Add products, Review and Checkout, counted from the day they order: preparing the device plus the courier.
+            It's saved on each order and shown in My Orders.
+          </p>
+          <div className="aod-form-grid" style={{ marginTop: 12 }}>
+            <label className="aod-field">Earliest (days after ordering)
+              <input type="number" min="1" max="60" step="1" value={settings.delivery?.minDays ?? 5} onChange={(e) => update((s) => { s.delivery = { ...s.delivery, minDays: Number(e.target.value) }; })} />
+            </label>
+            <label className="aod-field">Latest (days after ordering)
+              <input type="number" min="1" max="90" step="1" value={settings.delivery?.maxDays ?? 8} onChange={(e) => update((s) => { s.delivery = { ...s.delivery, maxDays: Number(e.target.value) }; })} />
+            </label>
+          </div>
+        </section>
+
+        <section className="aod-panel">
           <h2>Device stock</h2>
           <p className="aod-muted">
             Each paid order takes one device of the size picked for it; a cancelled or refunded order (not yet shipped) puts it back.
@@ -225,6 +241,9 @@ function AdminOnDemandSettings() {
             </label>
             <label className="aod-field">Message when out of stock
               <input maxLength={120} value={settings.stock?.backorderNote ?? ""} placeholder="Ships in 7–10 days" onChange={(e) => update((s) => { s.stock = { ...s.stock, backorderNote: e.target.value }; })} />
+            </label>
+            <label className="aod-field">Extra days when out of stock
+              <input type="number" min="0" max="60" step="1" value={settings.stock?.backorderDays ?? 7} onChange={(e) => update((s) => { s.stock = { ...s.stock, backorderDays: Number(e.target.value) }; })} />
             </label>
           </div>
           <OnDemandStockPanel auth={auth} lowAt={Number(settings.stock?.lowAt ?? 5)} />

@@ -21,6 +21,7 @@ export const ONDEMAND_CSV_COLUMNS = [
   "category",
   "teacher",
   "level",
+  "genre",
   "price",
   "mrp",
   "size",
@@ -47,6 +48,7 @@ export const ONDEMAND_FIELD_LABELS = {
   category: "Category",
   teacherName: "Teacher",
   level: "Level",
+  genre: "Genre",
   price: "Price",
   mrp: "M.R.P.",
   sizeGb: "Size",
@@ -98,6 +100,7 @@ export function productToPayload(p = {}) {
     category: text(p.category),
     teacherName: text(p.teacherName),
     level: text(p.level),
+    genre: text(p.genre),
     price: Number(p.price) || 0,
     mrp: Number(p.mrp) || 0,
     sizeGb: Number(p.sizeGb) || 0,
@@ -123,6 +126,7 @@ function productToRow(p) {
     category: v.category,
     teacher: v.teacherName,
     level: v.level,
+    genre: v.genre,
     price: v.price,
     mrp: v.mrp || "",
     size: sizeText(v.sizeGb),
@@ -158,6 +162,7 @@ export function buildOnDemandTemplate(devices = []) {
     category: "Chanting",
     teacher: "Dr. Ramesh Bhat",
     level: "Beginner",
+    genre: "Stotra",
     price: 1499,
     mrp: 1999,
     size: "300 MB",
@@ -204,6 +209,7 @@ function applyRow(row, has, base, devices) {
     if (text(v) && !level) problems.push(`level must be one of ${ONDEMAND_LEVELS.join(", ")}`);
     body.level = level || "";
   });
+  put("genre", (v) => { body.genre = text(v).slice(0, 60); });
   put("price", (v) => {
     const n = Number(text(v).replace(/[₹,\s]/g, ""));
     if (!text(v) || !Number.isFinite(n) || n < 0) problems.push("price must be a number, 0 or more");
