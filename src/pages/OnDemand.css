@@ -187,7 +187,8 @@
 .od-capacity-track {
   height: 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--site-border, #e2e8f0) 80%, transparent);
+  /* A light track in every theme, so the empty part never looks full */
+  background: color-mix(in srgb, var(--site-text, #0f172a) 8%, transparent);
   overflow: hidden;
 }
 
@@ -339,7 +340,6 @@
   color: var(--site-text-soft, #64748b);
 }
 
-.od-print select,
 .od-form-field input,
 .od-form-field select {
   width: 100%;
@@ -1455,5 +1455,47 @@ body.od-modal-open {
   .od-checkout-back {
     padding: 6px 4px;
     font-size: 13px;
+  }
+}
+
+/* Printed book add-on: small choice chips under a picked product */
+.od-print-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 4px;
+}
+
+.od-print-chip {
+  padding: 5px 12px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--site-surface, #ffffff);
+  color: var(--site-text, #0f172a);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.od-print-chip:hover {
+  border-color: var(--site-link, #0f62b3);
+}
+
+.od-print-chip.is-on {
+  border-color: var(--site-link, #0f62b3);
+  background: color-mix(in srgb, var(--site-link, #0f62b3) 10%, var(--site-surface, #ffffff));
+  color: var(--site-link, #0f62b3);
+  font-weight: 600;
+}
+
+.od-print-chip:focus-visible {
+  outline: 2px solid var(--site-link, #0f62b3);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .od-print {
+    padding-left: 12px;
   }
 }

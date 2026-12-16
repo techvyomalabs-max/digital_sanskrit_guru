@@ -143,15 +143,28 @@ function OnDemandCourses() {
                         <span className={`od-check${isPicked ? " is-on" : ""}`} aria-hidden="true">{isPicked ? <Check size={16} /> : null}</span>
                       </button>
                       {isPicked && printAllowed && p.printableAvailable ? (
-                        <label className="od-print">
-                          <Printer size={15} aria-hidden="true" />
-                          <span>Printed book</span>
-                          <select value={picked[p._id] || ""} onChange={(e) => setPicked((prev) => ({ ...prev, [p._id]: e.target.value }))}>
-                            <option value="">No, thanks</option>
-                            <option value="softbind">{BINDING_LABELS.softbind} (+{formatRupees(printedPrice(settings, p, "softbind"))})</option>
-                            <option value="hardbind">{BINDING_LABELS.hardbind} (+{formatRupees(printedPrice(settings, p, "hardbind"))})</option>
-                          </select>
-                        </label>
+                        <div className="od-print" role="radiogroup" aria-label={`Printed book for ${p.name}`}>
+                          <span className="od-print-label"><Printer size={15} aria-hidden="true" />Add the printed book?</span>
+                          {[
+                            ["", "No"],
+                            ["softbind", `${BINDING_LABELS.softbind} +${formatRupees(printedPrice(settings, p, "softbind"))}`],
+                            ["hardbind", `${BINDING_LABELS.hardbind} +${formatRupees(printedPrice(settings, p, "hardbind"))}`]
+                          ].map(([value, label]) => {
+                            const on = (picked[p._id] || "") === value;
+                            return (
+                              <button
+                                key={value || "none"}
+                                type="button"
+                                role="radio"
+                                aria-checked={on}
+                                className={`od-print-chip${on ? " is-on" : ""}`}
+                                onClick={() => setPicked((prev) => ({ ...prev, [p._id]: value }))}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       ) : null}
                     </li>
                   );
