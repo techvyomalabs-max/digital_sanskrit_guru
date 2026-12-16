@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { BookOpen, Check, Printer, Search, X } from "lucide-react";
+import { BookOpen, Check, HardDrive, Plus, Printer, Search, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import {
   BINDING_LABELS,
@@ -27,9 +27,9 @@ const SORTS = [
   ["size", "Smallest first"]
 ];
 
-// Step 2: the device is already chosen on the course page; add the other courses that fit.
-// With hundreds of products: chosen ones sit on top, the rest can be searched, filtered by
-// category, sorted, and are shown 30 at a time.
+// Step 2: the device is already chosen on the product page; add the other products that fit.
+// The top strip shows the device and its free space. The list can be searched, filtered by
+// category and sorted, and is shown 30 at a time. What's chosen sits in the bundle on the right.
 function OnDemandCourses() {
   useDocumentMetadata("Choose products | OnDemand | Digital Sanskrit Guru");
   const navigate = useNavigate();
@@ -102,32 +102,88 @@ function OnDemandCourses() {
   const usedPercent = capacity > 0 ? Math.min(100, Math.round((usedGb / capacity) * 100)) : 0;
   const printAllowed = settings?.printable?.enabled !== false && device?.key === "audio-device";
   const chosenCount = est.courses.length;
+  const freeGb = Math.max(0, Math.round((capacity - usedGb) * 10000) / 10000);
+  const categoryCounts = useMemo(() => {
+    const map = {};
+    fitting.forEach((p) => {
+      const c = String(p.category || "").trim();
+      if (c) map[c] = (map[c] || 0) + 1;
+    });
+    return map;
+  }, [fitting]);
 
   if (!saved || saved.mode === PRINTABLE_ONLY) return <Navigate to="/ondemand" replace />;
   if (failed) return <div className="od-page"><p className="od-empty" role="alert">We couldn't load the products. Please try again.</p></div>;
   if (!catalog) return <div className="od-page"><p className="od-empty">Loading…</p></div>;
   if (!device || !type || !size) return <Navigate to="/ondemand" replace />;
 
+  const toggle = (p) => {
+    setNote("");
+    if (Object.prototype.hasOwnProperty.call(picked, p._id)) {
+      setPicked((prev) => {
+        const next = { ...prev };
+        delete next[p._id];
+        return next;
+      });
+      return;
+    }
+    if (usedGb + courseSize(p, device) > capacity) {
+      setNote(`That won't fit on ${size.label}. Remove a product, or go back and choose a bigger size.`);
+      return;
+    }
+    setPicked((prev) => ({ ...prev, [p._id]: "" }));
+  };
+
+  const review = () => {
+    if (!chosenCount) {
+      setNote("Add at least one product.");
+      return;
+    }
+    saveSelection(selection);
+    navigate("/ondemand/review");
+  };
+
+  const chooseCategory = (next) => {
+    setCategory(next);
+    resetPaging();
+  };
+
   const renderCourse = (p) => {
-    const isPicked = Object.prototype.hasOwnProperty.call(picked, p._id);
+    const isPicked = isPickedId(p._id);
     const sizeGb = courseSize(p, device);
     const fits = isPicked || usedGb + sizeGb <= capacity;
+    const byline = [p.category, p.teacherName].filter(Boolean).join(" · ");
     return (
-      <li key={p._id} className={`od-course${isPicked ? " is-picked" : ""}${fits ? "" : " is-too-big"}`}>
-        <button type="button" className="od-course-main" onClick={() => toggle(p)} aria-pressed={isPicked}>
-          {p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="od-course-ph" aria-hidden="true"><BookOpen size={22} /></span>}
-          <span className="od-course-text">
-            <strong>{p.name}</strong>
-            <small>{[p.category, formatSize(sizeGb)].filter(Boolean).join(" · ")}</small>
-            <span className="od-course-price">{formatRupees(p.price)}</span>
-          </span>
-          <span className={`od-check${isPicked ? " is-on" : ""}`} aria-hidden="true">{isPicked ? <Check size={16} /> : null}</span>
-        </button>
+      <li key={p._id} className={`od-pick-item${isPicked ? " is-picked" : ""}${fits ? "" : " is-too-big"}`}>
+        <div className="od-pick-row">
+          {p.image ? <img className="od-pick-thumb" src={p.image} alt="" loading="lazy" /> : <span className="od-pick-thumb od-course-ph" aria-hidden="true"><BookOpen size={22} /></span>}
+          <div className="od-pick-text">
+            <strong className="od-pick-name">{p.name}</strong>
+            {byline ? <span className="od-pick-byline">{byline}</span> : null}
+            <span className="od-pick-facts">
+              <span className="od-pick-price">{formatRupees(p.price)}</span>
+              <span className="od-pick-size">{formatSize(sizeGb)}</span>
+              {printAllowed && p.printableAvailable ? <span className="od-pick-tag">Printed book available</span> : null}
+            </span>
+            {!fits ? <span className="od-pick-why">Needs {formatSize(sizeGb)}, only {formatSize(freeGb)} free</span> : null}
+          </div>
+          <button
+            type="button"
+            className={`od-pick-add${isPicked ? " is-on" : ""}`}
+            onClick={() => toggle(p)}
+            aria-pressed={isPicked}
+            aria-label={isPicked ? `Remove ${p.name}` : `Add ${p.name}`}
+            disabled={!fits}
+            title={isPicked ? "Remove from bundle" : undefined}
+          >
+            {isPicked ? <><Check size={16} aria-hidden="true" />Added</> : fits ? <><Plus size={16} aria-hidden="true" />Add</> : "Won't fit"}
+          </button>
+        </div>
         {isPicked && printAllowed && p.printableAvailable ? (
           <div className="od-print" role="radiogroup" aria-label={`Printed book for ${p.name}`}>
             <span className="od-print-label"><Printer size={15} aria-hidden="true" />Add the printed book?</span>
             {[
-              ["", "No"],
+              ["", "No thanks"],
               ["softbind", `${BINDING_LABELS.softbind} +${formatRupees(printedPrice(settings, p, "softbind"))}`],
               ["hardbind", `${BINDING_LABELS.hardbind} +${formatRupees(printedPrice(settings, p, "hardbind"))}`]
             ].map(([value, label]) => {
@@ -151,141 +207,132 @@ function OnDemandCourses() {
     );
   };
 
-  const toggle = (p) => {
-    setNote("");
-    if (Object.prototype.hasOwnProperty.call(picked, p._id)) {
-      setPicked((prev) => {
-        const next = { ...prev };
-        delete next[p._id];
-        return next;
-      });
-      return;
-    }
-    if (usedGb + courseSize(p, device) > capacity) {
-      setNote(`That won't fit on ${size.label}. Remove a product, or go back and choose a bigger size.`);
-      return;
-    }
-    setPicked((prev) => ({ ...prev, [p._id]: "" }));
-  };
-
-  const review = () => {
-    if (!chosenCount) {
-      setNote("Choose at least one product.");
-      return;
-    }
-    saveSelection(selection);
-    navigate("/ondemand/review");
-  };
-
   const backTo = saved.sourceProduct ? onDemandProductPath(saved.sourceProduct) : "/ondemand";
 
   return (
-    <div className="od-page has-mobile-bar">
+    <div className="od-page od-pick has-mobile-bar">
       <OnDemandSteps current={2} />
-      <header className="od-flow-head">
-        <div>
-          <h1 className="od-title">Choose products for your device</h1>
-          <p className="od-intro">
-            {device.label} · {type.label} · <strong>{size.label}</strong>
-          </p>
+
+      <section className="od-pick-device" aria-label="Your device">
+        <span className="od-pick-device-icon" aria-hidden="true"><HardDrive size={22} /></span>
+        <div className="od-pick-device-info">
+          <span className="od-pick-kicker">Your device</span>
+          <h1>{device.label} · {size.label}</h1>
+          <span className="od-pick-device-sub">{type.label}</span>
         </div>
-        <Link to={backTo} className="od-btn">Change device</Link>
-      </header>
+        <div className="od-pick-space" aria-live="polite">
+          <div className="od-pick-space-head">
+            <strong>{formatSize(freeGb)} free</strong>
+            <span>{formatSize(usedGb)} of {formatSize(capacity)} used</span>
+          </div>
+          <div className="od-capacity-track"><div className={`od-capacity-fill${usedPercent >= 100 ? " is-full" : ""}`} style={{ width: `${usedPercent}%` }} /></div>
+        </div>
+        <Link to={backTo} className="od-btn od-pick-change">Change device</Link>
+      </section>
 
       <div className="od-layout">
-        <div className="od-steps">
-          <section className="od-card" aria-label="Products">
-            <div className="od-capacity" aria-live="polite">
-              <div className="od-capacity-head">
-                <span>{formatSize(usedGb)} of {formatSize(capacity)} used</span>
-                <strong>{chosenCount} product{chosenCount === 1 ? "" : "s"}</strong>
-              </div>
-              <div className="od-capacity-track"><div className={`od-capacity-fill${usedPercent >= 100 ? " is-full" : ""}`} style={{ width: `${usedPercent}%` }} /></div>
-            </div>
+        <section className="od-card od-pick-browse" aria-labelledby="od-pick-title">
+          <div className="od-pick-intro">
+            <h2 id="od-pick-title">Add products to your device</h2>
+            <p>Everything you add is loaded on the same device. Add as many as fit in the free space.</p>
+          </div>
 
+          <div className="od-pick-tools">
             <label className="od-search">
               <Search size={16} aria-hidden="true" />
               <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); resetPaging(); }} placeholder="Search by name, teacher or category" aria-label="Search products" />
             </label>
+            <select className="od-pick-sort" value={sort} onChange={(e) => { setSort(e.target.value); resetPaging(); }} aria-label="Sort products">
+              {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
 
-            <div className="od-filters">
-              {categories.length > 1 ? (
-                <label>
-                  <select value={category} onChange={(e) => { setCategory(e.target.value); resetPaging(); }} aria-label="Category">
-                    <option value="">All categories</option>
-                    {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </label>
-              ) : null}
-              <label>
-                <select value={sort} onChange={(e) => { setSort(e.target.value); resetPaging(); }} aria-label="Sort">
-                  {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select>
-              </label>
-              <label className="od-fits-only">
-                <input type="checkbox" checked={fitsOnly} onChange={(e) => { setFitsOnly(e.target.checked); resetPaging(); }} />
-                Only what still fits
-              </label>
+          {categories.length > 1 ? (
+            <div className="od-pick-cats" role="group" aria-label="Categories">
+              <button type="button" className={`od-pick-cat${category ? "" : " is-on"}`} aria-pressed={!category} onClick={() => chooseCategory("")}>
+                All <span>{fitting.length}</span>
+              </button>
+              {categories.map((c) => (
+                <button key={c} type="button" className={`od-pick-cat${category === c ? " is-on" : ""}`} aria-pressed={category === c} onClick={() => chooseCategory(category === c ? "" : c)}>
+                  {c} <span>{categoryCounts[c] || 0}</span>
+                </button>
+              ))}
             </div>
+          ) : null}
 
-            {note ? <p className="od-note" role="alert">{note}</p> : null}
+          <div className="od-pick-meta">
+            <span>
+              {browse.length > visible.length ? `Showing ${visible.length} of ${browse.length}` : `${browse.length} product${browse.length === 1 ? "" : "s"}`}
+              {category ? ` in ${category}` : ""}
+            </span>
+            <label className="od-fits-only">
+              <input type="checkbox" checked={fitsOnly} onChange={(e) => { setFitsOnly(e.target.checked); resetPaging(); }} />
+              Hide what won't fit
+            </label>
+          </div>
 
-            {chosenProducts.length ? (
-              <div className="od-chosen">
-                <h2 className="od-list-title">In your bundle ({chosenProducts.length})</h2>
-                <ul className="od-chosen-list">
-                  {chosenProducts.map((p) => (
-                    <li key={p._id}>
-                      <span className="od-chosen-name">{p.name}</span>
-                      <span className="od-chosen-size">{formatSize(courseSize(p, device))}</span>
-                      <button type="button" className="od-chosen-remove" onClick={() => toggle(p)} aria-label={`Remove ${p.name}`}>
-                        <X size={14} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+          {note ? <p className="od-note" role="alert">{note}</p> : null}
 
-            {browse.length === 0 ? (
-              <p className="od-empty">
-                {!fitting.length
-                  ? "No products are available for this device yet."
-                  : "No products match. Try another search or category."}
-              </p>
-            ) : (
-              <>
-              <p className="od-list-count">Showing {visible.length} of {browse.length}</p>
-              <ul className="od-course-list">
-                {visible.map((p) => renderCourse(p))}
-              </ul>
+          {browse.length === 0 ? (
+            <div className="od-pick-none">
+              <p>{!fitting.length ? "No products are available for this device yet." : "No products match your search."}</p>
+              {fitting.length ? (
+                <button type="button" className="od-btn" onClick={() => { setQuery(""); setFitsOnly(false); chooseCategory(""); }}>Show all products</button>
+              ) : null}
+            </div>
+          ) : (
+            <>
+              <ul className="od-pick-list">{visible.map((p) => renderCourse(p))}</ul>
               {browse.length > visible.length ? (
                 <button type="button" className="od-btn od-show-more" onClick={() => setShown((n) => n + PAGE_SIZE)}>
                   Show {Math.min(PAGE_SIZE, browse.length - visible.length)} more ({browse.length - visible.length} left)
                 </button>
               ) : null}
-              </>
-            )}
-          </section>
-        </div>
+            </>
+          )}
+        </section>
 
-
-        <aside className="od-summary" aria-label="Your bundle">
-          <h2>Your bundle</h2>
-          <dl>
-            <div><dt>{type.label} {size.label}</dt><dd>{est.devicePrice > 0 ? formatRupees(est.devicePrice) : "Included"}</dd></div>
-            <div><dt>{chosenCount} product{chosenCount === 1 ? "" : "s"}</dt><dd>{formatRupees(est.coursesTotal)}</dd></div>
-            {est.printTotal > 0 ? <div><dt>Printed books</dt><dd>{formatRupees(est.printTotal)}</dd></div> : null}
-          </dl>
+        <aside className="od-summary od-pick-summary" aria-label="Your bundle">
+          <h2>Your bundle {chosenCount ? <span className="od-pick-count">{chosenCount}</span> : null}</h2>
+          <div className="od-pick-line">
+            <span>{type.label} {size.label}</span>
+            <strong>{est.devicePrice > 0 ? formatRupees(est.devicePrice) : "Included"}</strong>
+          </div>
+          {chosenProducts.length ? (
+            <ul className="od-pick-chosen">
+              {chosenProducts.map((p) => {
+                const binding = picked[p._id];
+                return (
+                  <li key={p._id}>
+                    <div className="od-pick-chosen-text">
+                      <span className="od-pick-chosen-name">{p.name}</span>
+                      <small>
+                        {formatSize(courseSize(p, device))}
+                        {binding ? ` · ${BINDING_LABELS[binding]} book +${formatRupees(printedPrice(settings, p, binding))}` : ""}
+                      </small>
+                    </div>
+                    <strong>{formatRupees(p.price)}</strong>
+                    <button type="button" className="od-pick-remove" onClick={() => toggle(p)} aria-label={`Remove ${p.name}`} title="Remove">
+                      <X size={15} aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="od-pick-empty">Nothing added yet. Tap <strong>Add</strong> on a product to load it on your device.</p>
+          )}
           <p className="od-summary-total"><span>Total (incl. GST)</span><strong>{formatRupees(total)}</strong></p>
           <p className="od-summary-hint">Delivery is added at checkout. Delivered within India.</p>
-          <button type="button" className="od-btn od-btn-primary" onClick={review} disabled={!chosenCount}>Review bundle</button>
+          <button type="button" className="od-btn od-btn-primary" onClick={review} disabled={!chosenCount}>
+            {chosenCount ? `Review bundle (${chosenCount})` : "Add a product to continue"}
+          </button>
         </aside>
       </div>
 
       <div className="od-mobile-bar">
         <p className="od-mobile-bar-total">
-          <span>{chosenCount} product{chosenCount === 1 ? "" : "s"} · incl. GST</span>
+          <span>{chosenCount} product{chosenCount === 1 ? "" : "s"} · {formatSize(freeGb)} free</span>
           <strong>{formatRupees(total)}</strong>
         </p>
         <button type="button" className="od-btn od-btn-primary" onClick={review} disabled={!chosenCount}>Review</button>
