@@ -73,8 +73,12 @@ const onDemandOrderSchema = new mongoose.Schema(
       storage: String,
       storageGb: Number,
       usedGb: Number,
-      price: Number
+      price: Number,
+      backorder: { type: Boolean, default: false } // out of stock when ordered: ships later
     },
+    // Device stock (utils/onDemandStock.js): taken when paid, back when cancelled or refunded
+    stockTaken: { type: Boolean, default: false },
+    stockReturned: { type: Boolean, default: false },
     items: { type: [lineSchema], default: [] },
     shipping: addressSchema,
     // Only filled for a GST invoice to a business; otherwise the invoice uses the shipping address

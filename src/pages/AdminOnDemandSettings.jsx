@@ -3,6 +3,7 @@ import axios from "axios";
 import { Plus, Settings2, X } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import AdminSidebar from "../components/admin/AdminSidebar";
+import OnDemandStockPanel from "../components/admin/OnDemandStockPanel";
 import "./AdminShared.css";
 import "./AdminDashboard.css";
 import "./AdminOnDemand.css";
@@ -210,6 +211,23 @@ function AdminOnDemandSettings() {
           >
             <Plus size={15} aria-hidden="true" />Add device
           </button>
+        </section>
+
+        <section className="aod-panel">
+          <h2>Device stock</h2>
+          <p className="aod-muted">
+            Each paid order takes one device of the size picked for it; a cancelled or refunded order (not yet shipped) puts it back.
+            When a size runs out, orders still go through and customers see the message below. Sizes you don't track are never out of stock.
+          </p>
+          <div className="aod-form-grid" style={{ marginTop: 12 }}>
+            <label className="aod-field">Email super admins at this many left
+              <input type="number" min="0" step="1" value={settings.stock?.lowAt ?? 5} onChange={(e) => update((s) => { s.stock = { ...s.stock, lowAt: Number(e.target.value) }; })} />
+            </label>
+            <label className="aod-field">Message when out of stock
+              <input maxLength={120} value={settings.stock?.backorderNote ?? ""} placeholder="Ships in 7–10 days" onChange={(e) => update((s) => { s.stock = { ...s.stock, backorderNote: e.target.value }; })} />
+            </label>
+          </div>
+          <OnDemandStockPanel auth={auth} lowAt={Number(settings.stock?.lowAt ?? 5)} />
         </section>
 
         <section className="aod-panel">

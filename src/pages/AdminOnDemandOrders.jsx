@@ -140,7 +140,10 @@ function AdminOnDemandOrders() {
                       {o.shipping?.name || o.user?.name}
                       <div className="aod-muted">{o.shipping?.city}{o.shipping?.state ? `, ${o.shipping.state}` : ""}</div>
                     </td>
-                    <td>{o.mode === "printable-only" ? "Printed book only" : `${o.device?.typeLabel || ""} ${o.device?.storage || ""}`}</td>
+                    <td>
+                      {o.mode === "printable-only" ? "Printed book only" : `${o.device?.typeLabel || ""} ${o.device?.storage || ""}`}
+                      {o.device?.backorder ? <span className="aod-badge aod-badge-warn" title="Out of stock when ordered">Waiting for stock</span> : null}
+                    </td>
                     <td className="num">{(o.items || []).filter((l) => l.kind === "course").length}</td>
                     <td className="num">{formatRupees(o.total)}</td>
                     <td>

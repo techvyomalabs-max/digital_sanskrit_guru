@@ -505,6 +505,7 @@ function OnDemandProduct() {
                               <li key={s.label} className={s.label === size.label ? "is-now" : ""}>
                                 <strong>{s.label}</strong>
                                 <small>{Number(s.price) > 0 ? formatRupees(s.price) : "Included"}</small>
+                                {s.inStock === false ? <small className="od-backorder">Ships later</small> : null}
                               </li>
                             ))}
                           </ul>

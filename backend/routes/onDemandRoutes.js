@@ -6,6 +6,8 @@ const OnDemandOrder = require("../models/OnDemandOrder");
 const OnDemandSavedBundle = require("../models/OnDemandSavedBundle");
 const OnDemandWishlist = require("../models/OnDemandWishlist");
 const { notifyOnDemandOrder } = require("../utils/onDemandMessages");
+const { stockMap, inStock, returnStockForOrder, stockRows, adjustStock } = require("../utils/onDemandStock");
+const OnDemandStockLog = require("../models/OnDemandStockLog");
 const { savePrintFile, adoptUploadedPrintFile } = require("../utils/printFiles");
 const { createPresignedUpload, getMediaConfig, isPrintFileKey } = require("../utils/mediaPresign");
 const { logPrinterEvent } = require("../utils/printerAccess");
@@ -46,17 +48,23 @@ function sendError(res, error, fallback) {
 const PUBLIC_PRODUCT_FIELDS = "name description image images category price mrp teacherName level aboutPoints trailerUrl sizeGb deviceSizes allowedDevices printableAvailable printablePrices sortOrder";
 
 /** What the shop shows of the settings (no tax codes or weights). */
-function publicSettings(settings) {
+// stock: Map from stockMap(). Customers only see whether a size is in stock, not the count.
+function publicSettings(settings, stock = new Map()) {
   return {
     enabled: settings.enabled,
     intro: settings.intro,
+    backorderNote: settings.stock?.backorderNote || "",
     devices: settings.devices
       .filter((d) => d.active)
       .map((d) => ({
         key: d.key,
         label: d.label,
         courseSizeGb: d.courseSizeGb,
-        types: d.types.map((t) => ({ key: t.key, label: t.label, storages: t.storages }))
+        types: d.types.map((t) => ({
+          key: t.key,
+          label: t.label,
+          storages: t.storages.map((s) => ({ ...s, inStock: inStock(stock, d.key, t.key, s.label) }))
+        }))
       })),
     printable: {
       enabled: settings.printable.enabled,
@@ -110,6 +118,12 @@ async function priceRequest(body, { withShipping }) {
     if (!/^\d{6}$/.test(shipping.pincode)) throw new OnDemandError(400, "Please enter a valid 6-digit PIN code.");
   }
   const priced = priceOnDemandBundle({ settings: saved || {}, storeSettings: storeSettings || {}, products, selection, shipping });
+  // Out of stock still sells: the customer is told it ships later
+  if (priced.device?.key) {
+    const available = inStock(await stockMap(), priced.device.key, priced.device.typeKey, priced.device.storage);
+    priced.device.backorder = !available;
+    priced.backorderNote = available ? "" : normalizeOnDemandSettings(saved || {}).stock.backorderNote;
+  }
   return { priced, storeSettings: storeSettings || {}, shipping };
 }
 
@@ -119,6 +133,7 @@ async function priceRequest(body, { withShipping }) {
 router.get("/catalog", async (req, res) => {
   try {
     const { settings } = await loadOnDemandSettings();
+    const stock = settings.enabled ? await stockMap() : new Map();
     const products = settings.enabled
       ? await OnDemandProduct.find({ isDeleted: { $ne: true }, active: true })
         .select(PUBLIC_PRODUCT_FIELDS)
@@ -127,7 +142,7 @@ router.get("/catalog", async (req, res) => {
         .lean()
       : [];
     res.setHeader("Cache-Control", "no-store");
-    return res.json({ settings: publicSettings(settings), products });
+    return res.json({ settings: publicSettings(settings, stock), products });
   } catch (error) {
     return sendError(res, error, "Could not load the OnDemand catalogue.");
   }
@@ -408,6 +423,43 @@ router.put("/admin/settings", adminOnly, async (req, res) => {
     return res.json({ settings: normalizeOnDemandSettings(saved) });
   } catch (error) {
     return sendError(res, error, "Could not save the OnDemand settings.");
+  }
+});
+
+// ── Admin: device stock ──────────────────────────────────────────────────────
+
+// GET /api/ondemand/admin/stock - every device size with its stock, and the recent history
+router.get("/admin/stock", adminOnly, async (req, res) => {
+  try {
+    const { settings } = await loadOnDemandSettings();
+    const [rows, log] = await Promise.all([stockRows(settings), OnDemandStockLog.find().sort({ createdAt: -1 }).limit(100).lean()]);
+    return res.json({ rows, log, lowAt: settings.stock.lowAt });
+  } catch (error) {
+    return sendError(res, error, "Could not load the stock.");
+  }
+});
+
+// POST /api/ondemand/admin/stock - { deviceKey, typeKey, storage, set | add | track: false, note }
+router.post("/admin/stock", adminOnly, async (req, res) => {
+  try {
+    const { settings } = await loadOnDemandSettings();
+    const body = req.body || {};
+    const who = (await User.findById(req.user).select("email").lean())?.email || "admin";
+    const row = await adjustStock(settings, {
+      deviceKey: text(body.deviceKey),
+      typeKey: text(body.typeKey),
+      storage: text(body.storage),
+      set: body.set,
+      add: body.add,
+      track: body.track,
+      note: body.note
+    }, who);
+    await logAdminAction({ req, action: "ondemand.stock.update", entityType: "ondemand_stock", entityId: `${row.deviceKey}/${row.typeKey}/${row.storage}`, entityLabel: `${row.typeKey} ${row.storage}`, summary: body.track === false ? "Stopped tracking stock" : body.set !== undefined ? `Stock counted: ${body.set}` : `Stock received: ${body.add}` });
+    const rows = await stockRows(settings);
+    return res.json({ rows });
+  } catch (error) {
+    if (error?.status === 400) return res.status(400).json({ message: error.message });
+    return sendError(res, error, "Could not update the stock.");
   }
 });
 
@@ -769,6 +821,12 @@ router.patch("/admin/orders/:id", adminOnly, async (req, res) => {
     if (!changes.length) return res.json({ order: order.toObject() });
 
     await order.save();
+    // A cancelled or refunded order puts its device back in stock (once, and only if not shipped)
+    if (newStatus === "Cancelled" || changes.some((c) => c.startsWith("refund"))) {
+      const { settings: od } = await loadOnDemandSettings();
+      const who = (await User.findById(req.user).select("email").lean())?.email || "admin";
+      await returnStockForOrder(order.toObject(), od, newStatus === "Cancelled" ? "cancelled" : "refunded", { by: who });
+    }
     await logAdminAction({ req, action: "ondemand.order.update", entityType: "ondemand_order", entityId: String(order._id), entityLabel: `OD-${String(order._id).slice(-8).toUpperCase()}`, summary: `OnDemand order: ${changes.join(", ")}` });
     const fresh = await OnDemandOrder.findById(order._id).populate("user", "name email phone").lean();
     // Tell the customer: shipped (with the invoice), delivered or cancelled

@@ -94,6 +94,7 @@ function OnDemandReview() {
               <div>
                 <strong>{type.label} {size.label}</strong>
                 <small>{device.label} · storage picked to fit your products · {formatSize(est.usedGb)} of {size.label} used</small>
+                {size.inStock === false && settings?.backorderNote ? <small className="od-backorder">{settings.backorderNote}</small> : null}
               </div>
               <span className="od-review-price">{est.devicePrice > 0 ? formatRupees(est.devicePrice) : "Included"}</span>
             </li>

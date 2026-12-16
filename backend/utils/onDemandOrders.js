@@ -38,6 +38,9 @@ async function recordOnDemandPayment(order, payment, { by = "checkout" } = {}) {
     { returnDocument: "after" }
   );
   if (!updated) return false;
+  // One device of the size picked leaves the stock (once per order)
+  const { settings } = await loadOnDemandSettings();
+  await require("./onDemandStock").takeStockForOrder(updated, settings, { by });
   // Order confirmed: email and WhatsApp, once (only the call that recorded the payment)
   await require("./onDemandMessages").notifyOnDemandOrder(updated, "Placed");
   return true;

@@ -232,6 +232,7 @@ function OnDemandCourses() {
           <span className="od-pick-device-sub">
             {size ? <>Storage <strong>{size.label}</strong>, picked to fit your products</> : "Storage is picked to fit your products"}
           </span>
+          {size && size.inStock === false && settings?.backorderNote ? <span className="od-backorder">{settings.backorderNote}</span> : null}
         </div>
         <div className="od-pick-space" aria-live="polite">
           <div className="od-pick-space-head">
@@ -345,6 +346,7 @@ function OnDemandCourses() {
             <span>
               {type.label} {size?.label || ""}
               <small>Storage picked to fit your products</small>
+              {size && size.inStock === false && settings?.backorderNote ? <small className="od-backorder">{settings.backorderNote}</small> : null}
             </span>
             <strong>{est.devicePrice > 0 ? formatRupees(est.devicePrice) : "Included"}</strong>
           </div>

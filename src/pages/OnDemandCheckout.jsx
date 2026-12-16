@@ -411,6 +411,9 @@ function OnDemandCheckout() {
                       {quote.device.storage} storage, picked to fit your products ({formatSize(quote.device.usedGb)} used)
                     </p>
                   ) : null}
+                  {line.kind === "device" && quote?.device?.backorder && quote?.backorderNote ? (
+                    <p className="od-checkout-storage od-backorder">{quote.backorderNote}</p>
+                  ) : null}
                 </div>
               );
             })}

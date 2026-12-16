@@ -305,3 +305,19 @@ describe("OnDemand size per device", () => {
     assert.equal(pen.device.usedGb, 4);
   });
 });
+
+test("device stock: untracked sizes are always in stock; tracked ones need at least one", () => {
+  const { inStock, keyOf } = require("../utils/onDemandStock");
+  const map = new Map([[keyOf("pendrive", "high-speed", "32 GB"), 0], [keyOf("pendrive", "high-speed", "64 GB"), 3], [keyOf("pendrive", "high-speed", "16 GB"), -2]]);
+  assert.equal(inStock(map, "pendrive", "high-speed", "8 GB"), true);
+  assert.equal(inStock(map, "pendrive", "high-speed", "64 GB"), true);
+  assert.equal(inStock(map, "pendrive", "high-speed", "32 GB"), false);
+  assert.equal(inStock(map, "pendrive", "high-speed", "16 GB"), false);
+});
+
+test("stock settings default to a low level of 5 and a ships-later message", () => {
+  const { normalizeOnDemandSettings } = require("../utils/onDemandPricing");
+  assert.deepEqual(normalizeOnDemandSettings({}).stock, { lowAt: 5, backorderNote: "Ships in 7–10 days" });
+  assert.deepEqual(normalizeOnDemandSettings({ stock: { lowAt: 2, backorderNote: "  Ships in 2 weeks " } }).stock, { lowAt: 2, backorderNote: "Ships in 2 weeks" });
+  assert.equal(normalizeOnDemandSettings({ stock: { lowAt: -3 } }).stock.lowAt, 5);
+});

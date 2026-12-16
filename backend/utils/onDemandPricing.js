@@ -166,6 +166,10 @@ function normalizeOnDemandSettings(raw = {}) {
     enabled: raw?.enabled !== false,
     intro: text(raw?.intro).slice(0, 600),
     devices: normalizeDevices(raw?.devices),
+    stock: {
+      lowAt: Number.isInteger(Number(raw?.stock?.lowAt)) && Number(raw.stock.lowAt) >= 0 ? Math.min(Number(raw.stock.lowAt), 1000) : 5,
+      backorderNote: text(raw?.stock?.backorderNote).slice(0, 120) || "Ships in 7–10 days"
+    },
     printable: {
       enabled: printable.enabled !== false,
       softbind: nonNegative(printable.softbind, DEFAULT_PRINTABLE.softbind),

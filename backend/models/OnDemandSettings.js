@@ -38,6 +38,11 @@ const onDemandSettingsSchema = new mongoose.Schema(
     enabled: { type: Boolean, default: true },
     intro: { type: String, default: "", maxlength: 600 },
     devices: { type: [deviceSchema], default: undefined },
+    // Device stock: email super admins at this many left; what customers see when a size is out
+    stock: {
+      lowAt: { type: Number, default: 5, min: 0 },
+      backorderNote: { type: String, default: "Ships in 7–10 days", maxlength: 120 }
+    },
     printable: {
       enabled: { type: Boolean, default: true },
       softbind: { type: Number, default: 299, min: 0 },
