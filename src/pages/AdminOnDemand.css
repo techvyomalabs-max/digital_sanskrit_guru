@@ -288,6 +288,35 @@
   background: var(--admin-surface, #ffffff);
 }
 
+.aod-storage-size,
+.aod-storage-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--admin-muted, #64748b);
+}
+
+.aod-storage .aod-storage-amount {
+  width: 64px;
+  font-weight: 700;
+}
+
+.aod-storage select {
+  padding: 5px 4px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 6px;
+  background: var(--admin-surface, #ffffff);
+  color: var(--admin-text, #0f172a);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.aod-storage-add {
+  align-self: center;
+}
+
 .aod-storage input {
   width: 80px;
   padding: 5px 7px;

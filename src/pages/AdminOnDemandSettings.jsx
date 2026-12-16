@@ -7,6 +7,32 @@ import "./AdminShared.css";
 import "./AdminDashboard.css";
 import "./AdminOnDemand.css";
 
+/** "16 GB" -> { amount: "16", unit: "GB" } for the size editor. */
+const splitSize = (label) => {
+  const m = String(label || "").trim().toUpperCase().match(/^(\d+(?:\.\d+)?)?\s*(GB|MB)?$/);
+  return { amount: m?.[1] || "", unit: m?.[2] || "GB" };
+};
+const sizeInGb = (label) => {
+  const { amount, unit } = splitSize(label);
+  const n = Number(amount) || 0;
+  return unit === "MB" ? n / 1024 : n;
+};
+
+/** A problem with a type's sizes, or "": blank, zero or repeated sizes. */
+function sizesProblem(settings) {
+  for (const d of settings?.devices || []) {
+    for (const t of d.types || []) {
+      const labels = t.storages.map((st) => {
+        const { amount, unit } = splitSize(st.label);
+        return Number(amount) > 0 ? `${Number(amount)} ${unit}` : "";
+      });
+      if (labels.some((l) => !l)) return `Enter every storage size for ${d.label} · ${t.label}, or remove the empty one.`;
+      if (new Set(labels).size !== labels.length) return `${d.label} · ${t.label} has the same storage size twice.`;
+    }
+  }
+  return "";
+}
+
 const slug = (v) => String(v || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 function AdminOnDemandSettings() {
@@ -15,7 +41,6 @@ function AdminOnDemandSettings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [newStorage, setNewStorage] = useState({});
 
   const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
 
@@ -36,11 +61,24 @@ function AdminOnDemandSettings() {
   };
 
   const save = async () => {
+    const problem = sizesProblem(settings);
+    if (problem) {
+      setError(problem);
+      setSuccess("");
+      return;
+    }
     setSaving(true);
     setError("");
     setSuccess("");
+    // Smallest size first, so the list reads in order
+    const tidy = structuredClone(settings);
+    tidy.devices.forEach((d) => d.types.forEach((t) => {
+      t.storages = t.storages
+        .map((st) => { const { amount, unit } = splitSize(st.label); return { ...st, label: `${Number(amount)} ${unit}` }; })
+        .sort((a, b) => sizeInGb(a.label) - sizeInGb(b.label));
+    }));
     try {
-      const { data } = await axios.put("/api/ondemand/admin/settings", { settings }, auth());
+      const { data } = await axios.put("/api/ondemand/admin/settings", { settings: tidy }, auth());
       setSettings(data.settings);
       setSuccess("OnDemand settings saved.");
     } catch (err) {
@@ -50,20 +88,15 @@ function AdminOnDemandSettings() {
     }
   };
 
-  const addStorage = (di, ti) => {
-    const key = `${di}-${ti}`;
-    const label = String(newStorage[key] || "").trim().toUpperCase().replace(/^(\d+(?:\.\d+)?)\s*(GB|MB)$/, "$1 $2");
-    if (!/^\d+(\.\d+)?\s(GB|MB)$/.test(label)) {
-      setError('Enter a size like "16 GB".');
-      return;
-    }
-    setError("");
+  const setSize = (di, ti, si, amount, unit) =>
     update((s) => {
-      const list = s.devices[di].types[ti].storages;
-      if (!list.some((x) => x.label === label)) list.push({ label, price: 0 });
+      s.devices[di].types[ti].storages[si].label = `${amount} ${unit}`.trim();
     });
-    setNewStorage((prev) => ({ ...prev, [key]: "" }));
-  };
+
+  const addStorage = (di, ti) =>
+    update((s) => {
+      s.devices[di].types[ti].storages.push({ label: " GB", price: 0 });
+    });
 
   if (!settings) {
     return (
@@ -121,21 +154,42 @@ function AdminOnDemandSettings() {
                       <button type="button" className="aod-icon-btn" aria-label={`Remove ${t.label}`} onClick={() => update((s) => { s.devices[di].types.splice(ti, 1); })}><X size={16} /></button>
                     )}
                   </div>
-                  <span className="aod-muted">Storage sizes and their price (₹, 0 = included)</span>
+                  <span className="aod-muted">Storage sizes and their price (₹, 0 = included). The customer gets the smallest size that holds their products.</span>
                   <div className="aod-storages">
-                    {t.storages.map((st, si) => (
-                      <span key={st.label} className="aod-storage">
-                        <strong>{st.label}</strong>
-                        <input type="number" min="0" step="1" aria-label={`Price for ${st.label}`} value={st.price} onChange={(e) => update((s) => { s.devices[di].types[ti].storages[si].price = Number(e.target.value); })} />
-                        {t.storages.length > 1 && (
-                          <button type="button" className="aod-icon-btn" aria-label={`Remove ${st.label}`} onClick={() => update((s) => { s.devices[di].types[ti].storages.splice(si, 1); })}><X size={14} /></button>
-                        )}
-                      </span>
-                    ))}
-                    <span className="aod-storage">
-                      <input placeholder="64 GB" aria-label="New storage size" value={newStorage[`${di}-${ti}`] || ""} onChange={(e) => setNewStorage((prev) => ({ ...prev, [`${di}-${ti}`]: e.target.value }))} />
-                      <button type="button" className="aod-icon-btn" aria-label="Add storage size" onClick={() => addStorage(di, ti)}><Plus size={16} /></button>
-                    </span>
+                    {t.storages.map((st, si) => {
+                      const { amount, unit } = splitSize(st.label);
+                      return (
+                        <span key={si} className="aod-storage">
+                          <span className="aod-storage-size">
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              inputMode="decimal"
+                              className="aod-storage-amount"
+                              aria-label={`Storage size ${si + 1} for ${t.label}`}
+                              placeholder="Size"
+                              value={amount}
+                              onChange={(e) => setSize(di, ti, si, e.target.value, unit)}
+                            />
+                            <select aria-label={`Unit for storage size ${si + 1}`} value={unit} onChange={(e) => setSize(di, ti, si, amount, e.target.value)}>
+                              <option value="GB">GB</option>
+                              <option value="MB">MB</option>
+                            </select>
+                          </span>
+                          <span className="aod-storage-price">
+                            ₹
+                            <input type="number" min="0" step="1" aria-label={`Price for ${st.label || "this size"}`} value={st.price} onChange={(e) => update((s) => { s.devices[di].types[ti].storages[si].price = Number(e.target.value); })} />
+                          </span>
+                          {t.storages.length > 1 && (
+                            <button type="button" className="aod-icon-btn" aria-label={`Remove ${st.label || "this size"}`} onClick={() => update((s) => { s.devices[di].types[ti].storages.splice(si, 1); })}><X size={14} /></button>
+                          )}
+                        </span>
+                      );
+                    })}
+                    <button type="button" className="aod-btn aod-storage-add" onClick={() => addStorage(di, ti)}>
+                      <Plus size={15} aria-hidden="true" />Add size
+                    </button>
                   </div>
                 </div>
               ))}
