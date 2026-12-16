@@ -249,12 +249,9 @@ function OnDemandCourses() {
 
           {categories.length > 1 ? (
             <div className="od-pick-cats" role="group" aria-label="Categories">
-              <button type="button" className={`od-pick-cat${category ? "" : " is-on"}`} aria-pressed={!category} onClick={() => chooseCategory("")}>
-                All <span>{fitting.length}</span>
-              </button>
               {categories.map((c) => (
-                <button key={c} type="button" className={`od-pick-cat${category === c ? " is-on" : ""}`} aria-pressed={category === c} onClick={() => chooseCategory(category === c ? "" : c)}>
-                  {c} <span>{categoryCounts[c] || 0}</span>
+                <button key={c} type="button" className={`od-pick-cat${category === c ? " is-on" : ""}`} aria-pressed={category === c} title={category === c ? "Show all categories" : undefined} onClick={() => chooseCategory(category === c ? "" : c)}>
+                  {c} {category === c ? <X size={14} aria-hidden="true" /> : <span>{categoryCounts[c] || 0}</span>}
                 </button>
               ))}
             </div>
