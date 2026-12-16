@@ -1499,3 +1499,123 @@ body.od-modal-open {
     padding-left: 12px;
   }
 }
+
+/* Add products: filters, chosen list, paging */
+.od-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+
+.od-filters select {
+  padding: 8px 10px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--site-surface, #ffffff);
+  color: var(--site-text, #0f172a);
+  font: inherit;
+  font-size: 14px;
+  max-width: 100%;
+}
+
+.od-fits-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--site-text-soft, #64748b);
+  cursor: pointer;
+}
+
+.od-list-title {
+  margin: 14px 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.od-chosen {
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--site-text, #0f172a) 3%, var(--site-surface, #ffffff));
+}
+
+.od-chosen .od-list-title {
+  margin-top: 0;
+}
+
+.od-chosen-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-chosen-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--site-surface, #ffffff);
+  font-size: 13px;
+}
+
+.od-chosen-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 260px;
+}
+
+.od-chosen-size {
+  color: var(--site-text-soft, #64748b);
+  white-space: nowrap;
+}
+
+.od-chosen-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--site-text-soft, #64748b);
+  cursor: pointer;
+}
+
+.od-chosen-remove:hover {
+  background: color-mix(in srgb, var(--site-text, #0f172a) 8%, transparent);
+  color: var(--site-text, #0f172a);
+}
+
+.od-list-count {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  color: var(--site-text-soft, #64748b);
+}
+
+.od-show-more {
+  display: block;
+  margin: 14px auto 0;
+}
+
+@media (max-width: 560px) {
+  .od-chosen-name {
+    max-width: 170px;
+  }
+
+  .od-filters select {
+    flex: 1 1 140px;
+  }
+}
