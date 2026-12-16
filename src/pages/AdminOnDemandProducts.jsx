@@ -4,6 +4,7 @@ import { BookOpen, ChevronLeft, ChevronRight, ImagePlus, Pencil, Plus, Trash2, X
 import { useAuth } from "../hooks/useAuth";
 import { useDialog } from "../hooks/useDialog";
 import AdminSidebar from "../components/admin/AdminSidebar";
+import OnDemandBulkImport from "../components/admin/OnDemandBulkImport";
 import { formatRupees, formatSize } from "../utils/onDemand";
 import { uploadImageDataUrl } from "../utils/mediaUpload";
 import "./AdminShared.css";
@@ -510,6 +511,10 @@ function AdminOnDemandProducts() {
             </div>
           </form>
         )}
+
+        {!form && settings ? (
+          <OnDemandBulkImport products={products} devices={devices} auth={auth} onDone={load} />
+        ) : null}
 
         {!loading && products.length > 0 && (
           <div className="aod-toolbar aod-products-toolbar">

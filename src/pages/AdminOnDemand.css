@@ -542,3 +542,152 @@
   margin-left: auto;
   font-size: 13px;
 }
+
+/* OnDemand products: bulk import / export */
+.aod-import {
+  margin-bottom: 16px;
+}
+
+.aod-import-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.aod-import-head > div {
+  flex: 1 1 360px;
+}
+
+.aod-import-head h2 {
+  margin: 0 0 2px;
+  font-size: 16px;
+}
+
+.aod-import-head p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.aod-import-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--admin-accent, #c2620a) 12%, transparent);
+  color: var(--admin-accent, #c2620a);
+}
+
+.aod-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aod-import-actions .aod-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aod-import-help {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.aod-import-help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.aod-import-help ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+
+.aod-import-plan {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--admin-border, #e2e8f0);
+}
+
+.aod-import-plan h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.aod-import-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.aod-import-block {
+  margin-bottom: 14px;
+}
+
+.aod-import-block h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.aod-import-item {
+  padding: 8px 10px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 8px;
+  margin-bottom: 6px;
+  font-size: 13.5px;
+}
+
+.aod-import-item summary {
+  cursor: pointer;
+}
+
+.aod-import-table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.aod-import-table th,
+.aod-import-table td {
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--admin-border, #e2e8f0);
+}
+
+.aod-import-table th {
+  width: 140px;
+  font-weight: 600;
+  color: var(--admin-muted, #64748b);
+}
+
+.aod-import-from {
+  color: #b91c1c;
+  text-decoration: line-through;
+  word-break: break-word;
+}
+
+.aod-import-to {
+  color: #15803d;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.aod-import-list {
+  max-height: 280px;
+  margin: 0;
+  padding-left: 18px;
+  overflow-y: auto;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.aod-import-warn {
+  color: #b45309;
+}
