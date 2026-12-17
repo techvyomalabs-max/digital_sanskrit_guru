@@ -35,6 +35,9 @@ const {
   onDemandInvoicePdf,
   onDemandExportCsv
 } = require("../utils/onDemandOrders");
+// Backup for the Razorpay webhook: marks waiting OnDemand orders paid if Razorpay has the payment.
+// Started here, with OnDemand's routes, so no DSG file is involved.
+require("../utils/onDemandPaymentSweep").startOnDemandPaymentSweep();
 
 // OnDemand device bundles inside DSG: their own products, settings and orders
 // (models/OnDemand*.js). Nothing here reads or writes DSG's products or orders.

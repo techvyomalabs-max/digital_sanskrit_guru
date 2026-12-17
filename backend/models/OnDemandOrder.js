@@ -131,7 +131,10 @@ const onDemandOrderSchema = new mongoose.Schema(
       paidAt: { type: Date, default: null },
       refundedAmount: { type: Number, default: 0 },
       refundNote: { type: String, default: "" },
-      refundedAt: { type: Date, default: null }
+      refundedAt: { type: Date, default: null },
+      // Backup payment check (utils/onDemandPaymentSweep.js): when it last asked Razorpay, and how often
+      autoCheckedAt: { type: Date, default: null },
+      autoChecks: { type: Number, default: 0 }
     },
 
     invoiceNumber: { type: String, default: undefined },
