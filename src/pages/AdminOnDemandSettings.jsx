@@ -214,7 +214,7 @@ function AdminOnDemandSettings() {
         </section>
 
         <section className="aod-panel">
-          <h2>Delivery date</h2>
+          <h2>Delivery date and shipping time</h2>
           <p className="aod-muted">
             Customers see "Arrives about 21–24 Dec" on Add products, Review and Checkout, counted from the day they order: preparing the device plus the courier.
             It's saved on each order and shown in My Orders.
@@ -225,6 +225,17 @@ function AdminOnDemandSettings() {
             </label>
             <label className="aod-field">Latest (days after ordering)
               <input type="number" min="1" max="90" step="1" value={settings.delivery?.maxDays ?? 8} onChange={(e) => update((s) => { s.delivery = { ...s.delivery, maxDays: Number(e.target.value) }; })} />
+            </label>
+          </div>
+          <p className="aod-muted" style={{ marginTop: 14 }}>
+            On OnDemand Orders, a paid order not shipped yet turns amber ("Due soon") and then red ("Late") after these many days.
+          </p>
+          <div className="aod-form-grid" style={{ marginTop: 8 }}>
+            <label className="aod-field">Due soon after (days)
+              <input type="number" min="1" max="60" step="1" value={settings.sla?.amberDays ?? 2} onChange={(e) => update((s) => { s.sla = { ...s.sla, amberDays: Number(e.target.value) }; })} />
+            </label>
+            <label className="aod-field">Late after (days)
+              <input type="number" min="2" max="90" step="1" value={settings.sla?.redDays ?? 4} onChange={(e) => update((s) => { s.sla = { ...s.sla, redDays: Number(e.target.value) }; })} />
             </label>
           </div>
         </section>

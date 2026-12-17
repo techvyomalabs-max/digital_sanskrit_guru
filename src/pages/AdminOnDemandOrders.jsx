@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
-import { ChevronLeft, ChevronRight, Download, Usb } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Download, Usb } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import { formatDate } from "../utils/date";
@@ -27,11 +27,15 @@ function AdminOnDemandOrders() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [sla, setSla] = useState(""); // "", "late", "due", "open": paid orders not shipped, by days waiting
+  const [slaCounts, setSlaCounts] = useState({ late: 0, due: 0 });
+  const [slaDays, setSlaDays] = useState({ amberDays: 2, redDays: 4 });
+  const [pendingBusy, setPendingBusy] = useState(false);
 
   const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
   const params = useCallback(
-    () => ({ status: status || undefined, payment: payment || undefined, q: search || undefined, from: from || undefined, to: to || undefined }),
-    [from, payment, search, status, to]
+    () => ({ status: status || undefined, payment: payment || undefined, q: search || undefined, from: from || undefined, to: to || undefined, sla: sla || undefined }),
+    [from, payment, search, sla, status, to]
   );
 
   const load = useCallback(async () => {
@@ -41,6 +45,8 @@ function AdminOnDemandOrders() {
       const { data } = await axios.get("/api/ondemand/admin/orders", { ...auth(), params: { ...params(), page, limit: 25 } });
       setOrders(Array.isArray(data?.orders) ? data.orders : []);
       setCounts(data?.counts || {});
+      setSlaCounts(data?.slaCounts || { late: 0, due: 0 });
+      if (data?.sla) setSlaDays(data.sla);
       setTotalPages(Math.max(1, Number(data?.totalPages) || 1));
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to load OnDemand orders.");
@@ -70,6 +76,28 @@ function AdminOnDemandOrders() {
     }
   };
 
+  const downloadPending = async () => {
+    setPendingBusy(true);
+    try {
+      const res = await axios.get("/api/ondemand/admin/orders/pending/export", { ...auth(), responseType: "blob" });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ondemand-pending-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("The download failed. Please try again.");
+    } finally {
+      setPendingBusy(false);
+    }
+  };
+
+  const chooseSla = (next) => {
+    setSla((prev) => (prev === next ? "" : next));
+    setPage(1);
+  };
+
   const paidTotal = STATUS_TABS.filter(Boolean).reduce((s, k) => s + (counts[k] || 0), 0);
 
   return (
@@ -81,6 +109,25 @@ function AdminOnDemandOrders() {
             <h1><Usb size={24} className="ui-inline-icon" aria-hidden="true" />OnDemand Orders</h1>
             <p className="admin-header-subtitle">Device bundles ordered from the OnDemand section. Kept apart from store orders, with their own OD invoice series.</p>
           </div>
+        </div>
+
+        <div className="aod-sla-bar" role="group" aria-label="Orders waiting to ship">
+          <button type="button" className={`aod-sla-card is-late${sla === "late" ? " is-active" : ""}`} aria-pressed={sla === "late"} onClick={() => chooseSla("late")}>
+            <AlertTriangle size={18} aria-hidden="true" />
+            <strong>{slaCounts.late}</strong>
+            <span>Late: paid {slaDays.redDays}+ days ago, not shipped</span>
+          </button>
+          <button type="button" className={`aod-sla-card is-due${sla === "due" ? " is-active" : ""}`} aria-pressed={sla === "due"} onClick={() => chooseSla("due")}>
+            <Clock size={18} aria-hidden="true" />
+            <strong>{slaCounts.due}</strong>
+            <span>Due soon: paid {slaDays.amberDays}–{slaDays.redDays - 1} days ago</span>
+          </button>
+          <button type="button" className={`aod-sla-card${sla === "open" ? " is-active" : ""}`} aria-pressed={sla === "open"} onClick={() => chooseSla("open")}>
+            <span>All waiting to ship, oldest first</span>
+          </button>
+          <button type="button" className="aod-btn aod-sla-download" onClick={downloadPending} disabled={pendingBusy}>
+            <Download size={15} aria-hidden="true" />{pendingBusy ? "Preparing…" : "Pending orders (CSV)"}
+          </button>
         </div>
 
         <div className="aod-tabs" role="tablist" aria-label="Filter by status">
@@ -149,6 +196,11 @@ function AdminOnDemandOrders() {
                     <td>
                       <span className={statusBadgeClass(o.status)}>{o.status}</span>
                       {o.paymentStatus !== "Paid" && <div className="aod-muted">Payment: {o.paymentStatus}</div>}
+                      {o.sla ? (
+                        <div className={`aod-sla-tag is-${o.sla.level}`} title="Days since payment, not shipped yet">
+                          {o.sla.level === "late" ? "Late" : o.sla.level === "due" ? "Due soon" : "On time"} · {o.sla.days} day{o.sla.days === 1 ? "" : "s"}
+                        </div>
+                      ) : null}
                     </td>
                     <td>{o.invoiceNumber || <span className="aod-muted">At dispatch</span>}</td>
                   </tr>

@@ -49,6 +49,11 @@ const onDemandSettingsSchema = new mongoose.Schema(
       minDays: { type: Number, default: 5, min: 1, max: 60 },
       maxDays: { type: Number, default: 8, min: 1, max: 90 }
     },
+    // Orders list colours: days since payment before an unshipped order is amber, then red
+    sla: {
+      amberDays: { type: Number, default: 2, min: 1, max: 60 },
+      redDays: { type: Number, default: 4, min: 1, max: 90 }
+    },
     printable: {
       enabled: { type: Boolean, default: true },
       softbind: { type: Number, default: 299, min: 0 },

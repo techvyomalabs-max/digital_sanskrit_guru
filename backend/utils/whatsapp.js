@@ -264,6 +264,20 @@ function sendWhatsAppOnDemandUpdate(order, user, status) {
       })
     );
   }
+  // Extra OnDemand updates go out only once their template is approved at Meta and its name
+  // is set on the server (WHATSAPP_TEMPLATE_ONDEMAND_PREPARING / _PRINTED / _REFUNDED).
+  // Each template takes {{1}} the customer's name and {{2}} the order code.
+  const extra = {
+    "Preparing device": process.env.WHATSAPP_TEMPLATE_ONDEMAND_PREPARING,
+    "Books printed": process.env.WHATSAPP_TEMPLATE_ONDEMAND_PRINTED,
+    Refunded: process.env.WHATSAPP_TEMPLATE_ONDEMAND_REFUNDED
+  };
+  if (Object.prototype.hasOwnProperty.call(extra, status)) {
+    if (!extra[status]) return Promise.resolve({ skipped: true, reason: `No WhatsApp template set for ${status}` });
+    return dispatch(label(`${status.toLowerCase()} update`), order, user, (ws, to) =>
+      sendTemplate(ws, { to, name: extra[status], bodyParams: [name, code] })
+    );
+  }
   if (status === "Delivered" || status === "Cancelled") {
     return dispatch(label(`${status.toLowerCase()} update`), order, user, (ws, to) =>
       sendTemplate(ws, { to, name: status === "Delivered" ? TEMPLATES.orderDelivered : TEMPLATES.orderCancelled, bodyParams: [name, code] })

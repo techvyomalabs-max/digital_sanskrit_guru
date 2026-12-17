@@ -12,7 +12,8 @@ const { sendWhatsAppOnDemandUpdate } = require("./whatsapp");
 const { siteLink } = require("./siteLinks");
 
 const SITE_NAME = "Digital Sanskrit Guru";
-const NOTIFY_STATUSES = ["Placed", "Shipped", "Delivered", "Cancelled"];
+// "Books printed" and "Refunded" aren't order statuses: they're sent when that happens
+const NOTIFY_STATUSES = ["Placed", "Preparing device", "Books printed", "Shipped", "Delivered", "Cancelled", "Refunded"];
 
 const money = (v) => `₹${(Math.round((Number(v) || 0) * 100) / 100).toFixed(2)}`;
 const codeOf = (order) => `OD-${String(order?._id || "").slice(-8).toUpperCase()}`;
@@ -54,6 +55,8 @@ function itemsTable(order) {
     </table>`;
 }
 
+const longDate = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+
 function addressLine(order) {
   const s = order.shipping || {};
   return escapeHtml([s.name, s.address, s.city, s.state, s.pincode].filter(Boolean).join(", "));
@@ -94,6 +97,37 @@ function buildEmail(order, user, status) {
       body: `<h2>Your order is on its way, ${name}!</h2>
         <p>OnDemand order <strong>${code}</strong> has been dispatched.${order.invoiceNumber ? " Your tax invoice is attached." : ""}</p>
         ${tracking}
+        ${button}`
+    };
+  }
+  if (status === "Preparing device") {
+    return {
+      subject: `We're preparing your OnDemand order ${code}`,
+      body: `<h2>Your device is being prepared, ${name}</h2>
+        <p>We're loading your products onto the device for OnDemand order <strong>${code}</strong>.
+        We'll email you with the tracking number as soon as it's dispatched.</p>
+        ${order.expectedDelivery?.to ? `<p>It should reach you by <strong>${escapeHtml(longDate(order.expectedDelivery.to))}</strong>.</p>` : ""}
+        ${button}`
+    };
+  }
+  if (status === "Books printed") {
+    const more = order.mode === "printable-only" ? "We'll pack and dispatch them next." : "We'll dispatch them with your device.";
+    return {
+      subject: `Your books for OnDemand order ${code} are printed`,
+      body: `<h2>Your books are printed, ${name}</h2>
+        <p>The printed books for OnDemand order <strong>${code}</strong> are ready. ${more}
+        We'll email you with the tracking number once it's on its way.</p>
+        ${button}`
+    };
+  }
+  if (status === "Refunded") {
+    const amount = Number(order.paymentMeta?.refundedAmount || 0);
+    const cn = order.creditNote?.number ? ` Credit note <strong>${escapeHtml(order.creditNote.number)}</strong> has been issued against invoice ${escapeHtml(order.invoiceNumber || "")}.` : "";
+    return {
+      subject: `Refund for your OnDemand order ${code}`,
+      body: `<h2>Your refund is on its way</h2>
+        <p>Hi ${name}, we've refunded <strong>₹${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+        for OnDemand order <strong>${code}</strong> to the way you paid. Banks usually take 5–7 working days to show it.${cn}</p>
         ${button}`
     };
   }

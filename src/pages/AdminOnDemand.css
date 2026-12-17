@@ -841,3 +841,82 @@
   font-weight: 600;
   color: #b45309;
 }
+
+/* OnDemand Orders: waiting-to-ship (SLA) cards and tags */
+.aod-sla-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.aod-sla-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 10px;
+  background: var(--admin-surface, #ffffff);
+  color: var(--admin-text, #0f172a);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aod-sla-card strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aod-sla-card.is-late {
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.aod-sla-card.is-due {
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.aod-sla-card.is-active {
+  box-shadow: 0 0 0 2px var(--admin-accent, #c2620a);
+}
+
+.aod-sla-card:focus-visible {
+  outline: 2px solid var(--admin-accent, #c2620a);
+  outline-offset: 2px;
+}
+
+.aod-sla-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.aod-sla-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.aod-sla-tag.is-ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.aod-sla-tag.is-due {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.aod-sla-tag.is-late {
+  background: #fee2e2;
+  color: #b91c1c;
+}

@@ -273,6 +273,9 @@ router.post("/orders/:id/printed", printerOnly, async (req, res) => {
       order.statusHistory.push({ status: order.status, at: order.printedAt, by: "printer", note: `Books printed by ${order.printedBy}` });
       await order.save();
       await logPrinterEvent(req, req.adminUser, { type: "mark-printed", order: order._id, orderCode: codeOf(order) });
+      // Tell the customer their books are printed (once)
+      const fresh = await OnDemandOrder.findById(order._id).populate("user", "name email phone").lean();
+      await notifyOnDemandOrder(fresh, "Books printed");
     }
     return res.json({ ok: true });
   } catch (err) {

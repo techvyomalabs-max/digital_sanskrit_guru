@@ -8,6 +8,8 @@ const OnDemandWishlist = require("../models/OnDemandWishlist");
 const { notifyOnDemandOrder } = require("../utils/onDemandMessages");
 const { stockMap, inStock, returnStockForOrder, stockRows, adjustStock } = require("../utils/onDemandStock");
 const OnDemandStockLog = require("../models/OnDemandStockLog");
+const { slaOf, slaFilter, OPEN_STATUSES } = require("../utils/onDemandSla");
+const { pendingOrdersCsv } = require("../utils/onDemandPending");
 const { computeOnDemandAnalytics } = require("../utils/onDemandAnalytics");
 const { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, REPORTS: FINANCE_REPORTS } = require("../utils/onDemandFinance");
 const { parseReportRange } = require("../utils/signupReport");
@@ -877,17 +879,65 @@ router.get("/admin/orders", adminOnly, async (req, res) => {
   try {
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 25));
+    const { settings } = await loadOnDemandSettings();
+    const now = new Date();
     const filter = orderFilter(req.query);
-    const [orders, total, grouped] = await Promise.all([
-      OnDemandOrder.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate("user", "name email").select("-taxDetails -sellerDetails").lean(),
+    // ?sla=late|due|ok|open: paid orders not shipped yet, by how long they have waited
+    const slaLevel = text(req.query.sla);
+    const bySla = slaFilter(slaLevel, settings.sla, now);
+    if (bySla) {
+      const status = filter.status;
+      const { $or: slaOr, ...slaRest } = bySla;
+      Object.assign(filter, slaRest);
+      if (status && OPEN_STATUSES.includes(status)) filter.status = status;
+      // Keep a search ($or) and the waiting time ($or) both
+      if (slaOr) {
+        if (filter.$or) {
+          filter.$and = [{ $or: filter.$or }, { $or: slaOr }];
+          delete filter.$or;
+        } else {
+          filter.$or = slaOr;
+        }
+      }
+    }
+    // Oldest first when looking at what's waiting
+    const sort = bySla ? { "paymentMeta.paidAt": 1, createdAt: 1 } : { createdAt: -1 };
+    const [orders, total, grouped, late, due] = await Promise.all([
+      OnDemandOrder.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).populate("user", "name email").select("-taxDetails -sellerDetails").lean(),
       OnDemandOrder.countDocuments(filter),
-      OnDemandOrder.aggregate([{ $match: { paymentStatus: { $in: ["Paid", "Refunded"] } } }, { $group: { _id: "$status", count: { $sum: 1 } } }])
+      OnDemandOrder.aggregate([{ $match: { paymentStatus: { $in: ["Paid", "Refunded"] } } }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
+      OnDemandOrder.countDocuments(slaFilter("late", settings.sla, now)),
+      OnDemandOrder.countDocuments(slaFilter("due", settings.sla, now))
     ]);
     const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
     for (const row of grouped) counts[row._id] = row.count;
-    return res.json({ orders, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), counts });
+    return res.json({
+      orders: orders.map((o) => ({ ...o, sla: slaOf(o, settings.sla, now) })),
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      counts,
+      slaCounts: { late, due },
+      sla: settings.sla
+    });
   } catch (error) {
     return sendError(res, error, "Could not load OnDemand orders.");
+  }
+});
+
+// GET /api/ondemand/admin/orders/pending/export - paid orders not shipped yet, oldest first (CSV)
+router.get("/admin/orders/pending/export", adminOnly, async (req, res) => {
+  try {
+    const { settings } = await loadOnDemandSettings();
+    const now = new Date();
+    const orders = await OnDemandOrder.find(slaFilter("open", settings.sla, now)).sort({ "paymentMeta.paidAt": 1 }).limit(5000).populate("user", "name email phone").lean();
+    await logAdminAction({ req, action: "ondemand.orders.export", entityType: "ondemand_order", entityId: "pending", entityLabel: "Pending OnDemand orders", summary: `Downloaded ${orders.length} pending OnDemand orders` });
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="ondemand-pending-${new Date().toISOString().slice(0, 10)}.csv"`);
+    return res.send(pendingOrdersCsv(orders, settings.sla, now));
+  } catch (error) {
+    return sendError(res, error, "Could not download the pending orders.");
   }
 });
 
@@ -976,10 +1026,14 @@ router.patch("/admin/orders/:id", adminOnly, async (req, res) => {
     }
     await logAdminAction({ req, action: "ondemand.order.update", entityType: "ondemand_order", entityId: String(order._id), entityLabel: `OD-${String(order._id).slice(-8).toUpperCase()}`, summary: `OnDemand order: ${changes.join(", ")}` });
     const fresh = await OnDemandOrder.findById(order._id).populate("user", "name email phone").lean();
-    // Tell the customer: shipped (with the invoice), delivered or cancelled
+    // Tell the customer: preparing, shipped (with the invoice), delivered or cancelled
     // (not for an order that was never paid, or a move back to "Placed")
-    if (["Shipped", "Delivered", "Cancelled"].includes(newStatus) && ["Paid", "Refunded"].includes(fresh.paymentStatus)) {
+    if (["Preparing device", "Shipped", "Delivered", "Cancelled"].includes(newStatus) && ["Paid", "Refunded"].includes(fresh.paymentStatus)) {
       await notifyOnDemandOrder(fresh, newStatus);
+    }
+    // And when a refund is recorded (with the credit note number when there is one)
+    if (changes.some((c) => c.startsWith("refund")) && fresh.paymentStatus === "Refunded") {
+      await notifyOnDemandOrder(fresh, "Refunded");
     }
     return res.json({ order: fresh });
   } catch (error) {

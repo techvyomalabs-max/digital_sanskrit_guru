@@ -192,6 +192,10 @@ function normalizeOnDemandSettings(raw = {}) {
       const minDays = wholeDays(raw?.delivery?.minDays, 5, 1, 60);
       return { minDays, maxDays: Math.max(minDays, wholeDays(raw?.delivery?.maxDays, 8, 1, 90)) };
     })(),
+    sla: (() => {
+      const amberDays = wholeDays(raw?.sla?.amberDays, 2, 1, 60);
+      return { amberDays, redDays: Math.max(amberDays + 1, wholeDays(raw?.sla?.redDays, 4, 1, 90)) };
+    })(),
     printable: {
       enabled: printable.enabled !== false,
       softbind: nonNegative(printable.softbind, DEFAULT_PRINTABLE.softbind),
