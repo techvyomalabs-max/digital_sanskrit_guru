@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { BookOpen, Download, FileText, Landmark, Receipt, Search, Undo2, Users } from "lucide-react";
+import { BookOpen, Download, FileText, Filter, Landmark, Receipt, Search, Undo2, Users, X } from "lucide-react";
 import { downloadFromApi } from "../../utils/downloadInvoice";
+import { OnDemandDailySales, OnDemandRazorpayCheck } from "./OnDemandFinanceExtras";
+import "./OnDemandFinance.css";
 
 const PAGE_SIZE = 50;
 const REPORTS = [
@@ -10,6 +12,18 @@ const REPORTS = [
   { value: "gst", label: "GST summary (HSN/SAC)", help: "Taxable value and tax by HSN/SAC and rate, invoices less credit notes, for GSTR-1." },
   { value: "credit-notes", label: "Credit notes", help: "Refunds on invoiced orders (OCN/…), with the tax reversed in proportion." }
 ];
+
+const VIEWS = [
+  { value: "registers", label: "Registers & GST" },
+  { value: "daily", label: "Daily sales" },
+  { value: "razorpay", label: "Razorpay check" }
+];
+const NO_FILTERS = { type: "", supply: "", state: "", refund: "" };
+const FILTER_LABELS = {
+  type: { b2b: "B2B (with GSTIN)", b2c: "B2C" },
+  supply: { intra: "Intra-state", inter: "Inter-state" },
+  refund: { none: "Not refunded", refunded: "Refunded" }
+};
 
 const rupees = (v) => `₹${(Number(v) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (v) => (v ? new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "—");
@@ -37,24 +51,54 @@ function Kpi({ label, icon, value, note, tag = "blue" }) {
  * from their own endpoint; DSG's figures, numbers and code are not touched.
  */
 function OnDemandFinanceTab({ period, token }) {
+  const [view, setView] = useState("registers");
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(period.from || "") && /^\d{4}-\d{2}-\d{2}$/.test(period.to || "") && period.from <= period.to;
+  const switcher = (
+    <div className="od-fin-views fin-period-toggle" role="tablist" aria-label="OnDemand finance view">
+      {VIEWS.map((v) => (
+        <button key={v.value} type="button" role="tab" aria-selected={view === v.value} className={`fin-toggle-btn ${view === v.value ? "active" : ""}`} onClick={() => setView(v.value)}>{v.label}</button>
+      ))}
+    </div>
+  );
+  if (!valid) return <p className="pricing-message error" style={{ margin: "0 0 20px" }}>Please select a valid period.</p>;
+  return (
+    <div className="od-fin">
+      {switcher}
+      {view === "daily" ? <OnDemandDailySales period={period} token={token} /> : view === "razorpay" ? <OnDemandRazorpayCheck period={period} token={token} /> : <OnDemandRegisters period={period} token={token} />}
+    </div>
+  );
+}
+
+/** Invoices, credit notes and GST for the period, with filters that also apply to the downloads. */
+function OnDemandRegisters({ period, token }) {
   const [result, setResult] = useState({ key: "", data: null, error: "" });
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [report, setReport] = useState("sales");
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
-  const key = `${period.from}|${period.to}`;
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(period.from || "") && /^\d{4}-\d{2}-\d{2}$/.test(period.to || "") && period.from <= period.to;
-  const loading = valid && result.key !== key;
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [lastData, setLastData] = useState(null);
+  const filterParams = useMemo(() => Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), [filters]);
+  const key = `${period.from}|${period.to}|${JSON.stringify(filterParams)}`;
+  const loading = result.key !== key;
   const data = result.key === key ? result.data : null;
-  const error = !valid ? "Please select a valid period." : result.key === key ? result.error : "";
+  const error = result.key === key ? result.error : "";
+  const activeFilters = Object.keys(filterParams).length;
+  const setFilter = (name, value) => {
+    setFilters((f) => ({ ...f, [name]: value }));
+    setPage(1);
+  };
 
   useEffect(() => {
-    if (!valid) return undefined;
     let active = true;
     axios
-      .get("/api/ondemand/admin/finance", { params: { from: period.from, to: period.to }, headers: { Authorization: `Bearer ${token}` } })
-      .then((res) => active && setResult({ key, data: res.data, error: "" }))
+      .get("/api/ondemand/admin/finance", { params: { from: period.from, to: period.to, ...filterParams }, headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => {
+        if (!active) return;
+        setResult({ key, data: res.data, error: "" });
+        setLastData(res.data);
+      })
       .catch((err) => {
         if (!active) return;
         const denied = err.response?.status === 403;
@@ -63,24 +107,24 @@ function OnDemandFinanceTab({ period, token }) {
     return () => {
       active = false;
     };
-  }, [key, valid, period.from, period.to, token]);
+  }, [key, period.from, period.to, filterParams, token]);
 
   const invoices = useMemo(() => {
-    const list = data?.invoices || [];
+    const list = (data || lastData)?.invoices || [];
     const q = search.trim().toLowerCase();
     if (!q) return list;
     return list.filter((i) => [i.invoiceNumber, i.orderRef, i.customer, i.email, i.gstin, i.placeOfSupply].some((v) => String(v || "").toLowerCase().includes(q)));
-  }, [data, search]);
+  }, [data, lastData, search]);
   const pages = Math.max(1, Math.ceil(invoices.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const shown = invoices.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const s = data?.summary;
+  const s = (data || lastData)?.summary;
 
   const download = async () => {
     setDownloading(true);
     setDownloadError("");
     try {
-      const params = new URLSearchParams({ report, from: period.from, to: period.to });
+      const params = new URLSearchParams({ report, from: period.from, to: period.to, ...filterParams });
       await downloadFromApi(`/api/ondemand/admin/finance/export?${params}`, token, `OnDemand_${report}.csv`);
     } catch (err) {
       setDownloadError(err?.message || "Could not download the report.");
@@ -90,7 +134,8 @@ function OnDemandFinanceTab({ period, token }) {
   };
 
   if (error) return <p className="pricing-message error" style={{ margin: "0 0 20px" }}>{error}</p>;
-  if (loading || !data) {
+  // While new figures load after a filter change, keep showing the last ones (dimmed)
+  if ((loading || !data) && !lastData) {
     return (
       <div className="admin-dashboard-loading" style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "40px" }}>
         <div className="admin-dashboard-spinner" />
@@ -99,14 +144,45 @@ function OnDemandFinanceTab({ period, token }) {
     );
   }
 
+  const shownData = data || lastData;
+  const states = shownData.states || [];
+  const filterBar = (
+    <div className="od-fin-filters" role="group" aria-label="Filter OnDemand invoices and credit notes">
+      <span className="od-fin-filters-label"><Filter size={14} aria-hidden="true" />Filter</span>
+      <select value={filters.type} onChange={(e) => setFilter("type", e.target.value)} aria-label="Customer type">
+        <option value="">All customers</option>
+        {Object.entries(FILTER_LABELS.type).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+      <select value={filters.supply} onChange={(e) => setFilter("supply", e.target.value)} aria-label="Supply">
+        <option value="">Intra and inter-state</option>
+        {Object.entries(FILTER_LABELS.supply).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+      <select value={filters.state} onChange={(e) => setFilter("state", e.target.value)} aria-label="Place of supply">
+        <option value="">All states</option>
+        {filters.state && !states.includes(filters.state) ? <option value={filters.state}>{filters.state}</option> : null}
+        {states.map((st) => <option key={st} value={st}>{st}</option>)}
+      </select>
+      <select value={filters.refund} onChange={(e) => setFilter("refund", e.target.value)} aria-label="Refunds">
+        <option value="">Refunded or not</option>
+        {Object.entries(FILTER_LABELS.refund).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+      {activeFilters ? (
+        <button type="button" className="od-fin-clear" onClick={() => { setFilters(NO_FILTERS); setPage(1); }}>
+          <X size={14} aria-hidden="true" />Clear
+        </button>
+      ) : null}
+      {activeFilters ? <span className="od-fin-filters-note">Figures, GST summary and downloads below use these filters.</span> : null}
+    </div>
+  );
+
   return (
-    <>
+    <div className={loading ? "od-fin-refreshing" : ""} aria-busy={loading}>
       <div className="fin-ledger-card od-fin-intro">
         <div className="od-fin-export">
           <p style={{ margin: 0, color: "var(--admin-muted)", fontSize: 13.5 }}>
             OnDemand invoices (<strong>OD/…</strong>) and credit notes (<strong>OCN/…</strong>) have their own series, separate from DSG.
             Invoices are dated by payment and issued when an order ships.
-            {data.notInvoiced ? <> <strong>{data.notInvoiced}</strong> order{data.notInvoiced === 1 ? " paid in this period is" : "s paid in this period are"} not shipped yet, so not invoiced.</> : null}
+            {shownData.notInvoiced ? <> <strong>{shownData.notInvoiced}</strong> order{shownData.notInvoiced === 1 ? " paid in this period is" : "s paid in this period are"} not shipped yet, so not invoiced.</> : null}
           </p>
           <div className="fin-export-buttons-row">
             <label className="fin-report-picker">
@@ -121,6 +197,7 @@ function OnDemandFinanceTab({ period, token }) {
         </div>
         <p className="fin-report-help">{REPORTS.find((r) => r.value === report)?.help}</p>
         {downloadError ? <p className="pricing-message error">{downloadError}</p> : null}
+        {filterBar}
         <div className="fin-draft-disclaimer">Draft figures — confirm credit-note and digital-sale treatment with your accountant before filing.</div>
       </div>
 
@@ -154,7 +231,7 @@ function OnDemandFinanceTab({ period, token }) {
               </tr>
             </thead>
             <tbody>
-              {data.gst.length ? data.gst.map((g) => (
+              {shownData.gst.length ? shownData.gst.map((g) => (
                 <tr key={`${g.hsnSac}-${g.rate}`}>
                   <td style={cell}><span className="fin-order-code-badge">{g.hsnSac}</span></td>
                   <td style={num}>{g.rate}%</td>
@@ -176,7 +253,7 @@ function OnDemandFinanceTab({ period, token }) {
         <div className="fin-ledger-header">
           <div className="fin-ledger-title-wrap">
             <h3><BookOpen size={18} className="ui-inline-icon" aria-hidden="true" />OnDemand invoices</h3>
-            <span className="fin-ledger-count-badge">{invoices.length} of {data.invoices.length} invoices</span>
+            <span className="fin-ledger-count-badge">{invoices.length} of {shownData.invoices.length} invoices</span>
           </div>
           <div className="fin-ledger-controls">
             <div className="fin-search-box">
@@ -227,7 +304,7 @@ function OnDemandFinanceTab({ period, token }) {
                   </td>
                 </tr>
               )) : (
-                <tr><td colSpan="10" style={{ ...cell, textAlign: "center", padding: 24, color: "var(--admin-muted)" }}>{data.invoices.length ? "No invoices match your search." : "No OnDemand invoices in this period."}</td></tr>
+                <tr><td colSpan="10" style={{ ...cell, textAlign: "center", padding: 24, color: "var(--admin-muted)" }}>{shownData.invoices.length ? "No invoices match your search." : "No OnDemand invoices in this period."}</td></tr>
               )}
             </tbody>
           </table>
@@ -245,7 +322,7 @@ function OnDemandFinanceTab({ period, token }) {
         <div className="fin-ledger-header">
           <div className="fin-ledger-title-wrap">
             <h3><Undo2 size={18} className="ui-inline-icon" aria-hidden="true" />OnDemand credit notes</h3>
-            <span className="fin-ledger-count-badge">{data.creditNotes.length} in this period</span>
+            <span className="fin-ledger-count-badge">{shownData.creditNotes.length} in this period</span>
           </div>
         </div>
         <div className="admin-table-wrap" style={{ borderColor: "var(--admin-border)" }}>
@@ -265,7 +342,7 @@ function OnDemandFinanceTab({ period, token }) {
               </tr>
             </thead>
             <tbody>
-              {data.creditNotes.length ? data.creditNotes.map((cn) => (
+              {shownData.creditNotes.length ? shownData.creditNotes.map((cn) => (
                 <tr key={cn.creditNoteNumber}>
                   <td style={{ ...cell, whiteSpace: "nowrap" }}><span className="fin-order-code-badge">{cn.creditNoteNumber}</span></td>
                   <td style={{ ...cell, whiteSpace: "nowrap" }}>{day(cn.creditNoteDate)}</td>
@@ -285,7 +362,7 @@ function OnDemandFinanceTab({ period, token }) {
           </table>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

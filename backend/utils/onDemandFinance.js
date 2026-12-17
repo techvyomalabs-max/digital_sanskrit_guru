@@ -199,6 +199,46 @@ function onDemandFinanceCsv(report, { invoiceOrders = [], creditOrders = [] }) {
   return toCsv(rows);
 }
 
+// ── Filters (customer type, supply, state, refunds) ───────────────────────────
+
+const FILTER_VALUES = { type: ["b2b", "b2c"], supply: ["intra", "inter"], refund: ["none", "refunded"] };
+
+/** Reads ?type=b2b|b2c&supply=intra|inter&state=…&refund=none|refunded; unknown values are ignored. */
+function parseFilters(query = {}) {
+  const out = {};
+  for (const [k, allowed] of Object.entries(FILTER_VALUES)) if (allowed.includes(text(query[k]))) out[k] = text(query[k]);
+  const state = text(query.state).slice(0, 80);
+  if (state) out.state = state;
+  return out;
+}
+
+function matchesFilters(order, f = {}) {
+  const party = partyOf(order);
+  if (f.type && (f.type === "b2b") !== party.b2b) return false;
+  if (f.supply === "intra" && party.taxType !== "CGST + SGST") return false;
+  if (f.supply === "inter" && party.taxType !== "IGST") return false;
+  if (f.state && party.placeOfSupply.toLowerCase() !== f.state.toLowerCase()) return false;
+  const refunded = Number(order.paymentMeta?.refundedAmount) > 0 || order.paymentStatus === "Refunded";
+  if (f.refund === "refunded" && !refunded) return false;
+  if (f.refund === "none" && refunded) return false;
+  return true;
+}
+
+/** Keeps the invoices and credit notes that match; states lists every place of supply before filtering. */
+function filterFinanceOrders({ invoiceOrders = [], creditOrders = [] }, filters = {}) {
+  const byName = new Map(); // one entry per state, however its case was typed
+  for (const o of [...invoiceOrders, ...creditOrders]) {
+    const st = partyOf(o).placeOfSupply;
+    if (!byName.has(st.toLowerCase())) byName.set(st.toLowerCase(), st);
+  }
+  const states = [...byName.values()].sort((a, b) => a.localeCompare(b));
+  return {
+    invoiceOrders: invoiceOrders.filter((o) => matchesFilters(o, filters)),
+    creditOrders: creditOrders.filter((o) => matchesFilters(o, filters)),
+    states
+  };
+}
+
 /** ?from=YYYY-MM-DD&to=YYYY-MM-DD in India time ("to" included); default this month. */
 function parsePeriod(query = {}) {
   let from = text(query.from);
@@ -217,4 +257,4 @@ function parsePeriod(query = {}) {
   return { from, to, start, endExclusive };
 }
 
-module.exports = { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, REPORTS, taxParts };
+module.exports = { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, parseFilters, filterFinanceOrders, REPORTS, taxParts };

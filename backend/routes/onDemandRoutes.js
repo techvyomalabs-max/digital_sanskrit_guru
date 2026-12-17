@@ -11,7 +11,8 @@ const OnDemandStockLog = require("../models/OnDemandStockLog");
 const { slaOf, slaFilter, OPEN_STATUSES } = require("../utils/onDemandSla");
 const { pendingOrdersCsv } = require("../utils/onDemandPending");
 const { computeOnDemandAnalytics } = require("../utils/onDemandAnalytics");
-const { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, REPORTS: FINANCE_REPORTS } = require("../utils/onDemandFinance");
+const { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, parseFilters, filterFinanceOrders, REPORTS: FINANCE_REPORTS } = require("../utils/onDemandFinance");
+const { dailySales, dailySalesCsv, reconcile, reconcileCsv, fetchRazorpay } = require("../utils/onDemandReconcile");
 const { parseReportRange } = require("../utils/signupReport");
 const { savePrintFile, adoptUploadedPrintFile } = require("../utils/printFiles");
 const { createPresignedUpload, getMediaConfig, isPrintFileKey } = require("../utils/mediaPresign");
@@ -480,7 +481,9 @@ router.get("/admin/finance", adminOnly, async (req, res) => {
   try {
     const period = parsePeriod(req.query);
     if (period.error) return res.status(400).json({ message: period.error });
-    const [orders, storeSettings] = await Promise.all([financeOrders(period), StoreSettings.findOne().select("businessDetails").lean()]);
+    const filters = parseFilters(req.query);
+    const [allOrders, storeSettings] = await Promise.all([financeOrders(period), StoreSettings.findOne().select("businessDetails").lean()]);
+    const { states, ...orders } = filterFinanceOrders(allOrders, filters);
     // Paid orders not invoiced yet: invoices are issued when an order ships
     const notInvoiced = await OnDemandOrder.countDocuments({ paymentStatus: "Paid", invoiceNumber: null, "paymentMeta.paidAt": { $gte: period.start, $lt: period.endExclusive } });
     res.setHeader("Cache-Control", "no-store");
@@ -489,6 +492,8 @@ router.get("/admin/finance", adminOnly, async (req, res) => {
       period: { from: period.from, to: period.to },
       businessState: storeSettings?.businessDetails?.state || "",
       notInvoiced,
+      filters,
+      states,
       ...computeOnDemandFinance(orders)
     });
   } catch (error) {
@@ -502,13 +507,80 @@ router.get("/admin/finance/export", adminOnly, async (req, res) => {
     const period = parsePeriod(req.query);
     if (period.error) return res.status(400).json({ message: period.error });
     const report = Object.prototype.hasOwnProperty.call(FINANCE_REPORTS, req.query.report) ? req.query.report : "sales";
-    const csv = onDemandFinanceCsv(report, await financeOrders(period));
-    await logAdminAction({ req, action: "ondemand.finance.export", entityType: "ondemand_finance", entityId: report, entityLabel: FINANCE_REPORTS[report], summary: `OnDemand ${report} report ${period.from} to ${period.to}` });
+    const filters = parseFilters(req.query);
+    const { states: _states, ...orders } = filterFinanceOrders(await financeOrders(period), filters);
+    const csv = onDemandFinanceCsv(report, orders);
+    const filterNote = Object.entries(filters).map(([k, v]) => `${k}=${v}`).join(", ");
+    await logAdminAction({ req, action: "ondemand.finance.export", entityType: "ondemand_finance", entityId: report, entityLabel: FINANCE_REPORTS[report], summary: `OnDemand ${report} report ${period.from} to ${period.to}${filterNote ? ` (${filterNote})` : ""}` });
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="OnDemand_${report}_${period.from}_to_${period.to}.csv"`);
     return res.send(csv);
   } catch (error) {
     return sendError(res, error, "Could not download the report.");
+  }
+});
+
+// GET /api/ondemand/admin/finance/daily?from=&to=[&format=csv] - sales, refunds and invoices per day
+router.get("/admin/finance/daily", adminOnly, async (req, res) => {
+  try {
+    const period = parsePeriod(req.query);
+    if (period.error) return res.status(400).json({ message: period.error });
+    const range = { $gte: period.start, $lt: period.endExclusive };
+    const fields = "total createdAt paymentStatus paymentMeta invoiceIssuedAt items.kind items.quantity";
+    const [paidOrders, refundedOrders, invoicedOrders] = await Promise.all([
+      OnDemandOrder.find({ paymentStatus: { $in: ["Paid", "Refunded"] }, $or: [{ "paymentMeta.paidAt": range }, { "paymentMeta.paidAt": null, createdAt: range }] }).select(fields).lean(),
+      OnDemandOrder.find({ "paymentMeta.refundedAmount": { $gt: 0 }, "paymentMeta.refundedAt": range }).select(fields).lean(),
+      OnDemandOrder.find({ invoiceNumber: { $exists: true, $ne: null }, invoiceIssuedAt: range }).select(fields).lean()
+    ]);
+    const result = dailySales(period, { paidOrders, refundedOrders, invoicedOrders });
+    if (req.query.format === "csv") {
+      await logAdminAction({ req, action: "ondemand.finance.export", entityType: "ondemand_finance", entityId: "daily", entityLabel: "OnDemand daily sales", summary: `OnDemand daily sales ${period.from} to ${period.to}` });
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="OnDemand_daily_sales_${period.from}_to_${period.to}.csv"`);
+      return res.send(dailySalesCsv(result));
+    }
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ success: true, period: { from: period.from, to: period.to }, ...result });
+  } catch (error) {
+    return sendError(res, error, "Could not work out the OnDemand daily sales.");
+  }
+});
+
+// GET /api/ondemand/admin/finance/reconcile?from=&to=[&format=csv] - OnDemand orders against
+// Razorpay. Only reads from Razorpay; DSG's payments on the same account are skipped.
+router.get("/admin/finance/reconcile", adminOnly, async (req, res) => {
+  try {
+    const period = parsePeriod(req.query);
+    if (period.error) return res.status(400).json({ message: period.error });
+    if (period.endExclusive - period.start > 93 * 86400000) return res.status(400).json({ message: "Check at most three months at a time against Razorpay." });
+    let fetched;
+    try {
+      fetched = await fetchRazorpay(getRazorpayClient(), period);
+    } catch (gatewayError) {
+      console.error("[OnDemand] Razorpay check failed:", gatewayError?.error?.description || gatewayError?.statusCode || gatewayError?.message);
+      return res.status(502).json({ message: "Couldn't reach Razorpay. Try again in a minute." });
+    }
+    const range = { $gte: period.start, $lt: period.endExclusive };
+    const rzpOrderIds = [...new Set(fetched.payments.map((p) => p.order_id).filter(Boolean))];
+    const paymentIds = fetched.payments.map((p) => p.id).filter(Boolean);
+    const orders = await OnDemandOrder.find({
+      $or: [
+        { "paymentMeta.razorpayOrderId": { $in: rzpOrderIds } },
+        { "paymentMeta.razorpayPaymentId": { $in: paymentIds } },
+        { paymentStatus: { $in: ["Paid", "Refunded"] }, "paymentMeta.paidAt": range }
+      ]
+    }).select("total createdAt paymentStatus paymentMeta invoiceNumber shipping.name user").populate("user", "name").lean();
+    const result = reconcile({ payments: fetched.payments, orders, onDemandRzpOrderIds: fetched.onDemandRzpOrderIds, period });
+    if (req.query.format === "csv") {
+      await logAdminAction({ req, action: "ondemand.finance.export", entityType: "ondemand_finance", entityId: "reconcile", entityLabel: "OnDemand Razorpay check", summary: `OnDemand Razorpay check ${period.from} to ${period.to}` });
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="OnDemand_razorpay_check_${period.from}_to_${period.to}.csv"`);
+      return res.send(reconcileCsv(result));
+    }
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ success: true, period: { from: period.from, to: period.to }, truncated: fetched.truncated, checkedAt: new Date().toISOString(), ...result });
+  } catch (error) {
+    return sendError(res, error, "Could not check OnDemand payments against Razorpay.");
   }
 });
 
