@@ -5,7 +5,6 @@ import { downloadFromApi } from "../../utils/downloadInvoice";
 import { OnDemandDailySales, OnDemandRazorpayCheck } from "./OnDemandFinanceExtras";
 import "./OnDemandFinance.css";
 
-const PAGE_SIZE = 50;
 const REPORTS = [
   { value: "sales", label: "Sales register", help: "One row per OnDemand invoice: customer, GSTIN, place of supply, taxable value and CGST/SGST/IGST." },
   { value: "lines", label: "Invoice lines", help: "One row per invoice line and delivery part, with HSN/SAC and GST rate." },
@@ -46,6 +45,20 @@ function Kpi({ label, icon, value, note, tag = "blue" }) {
   );
 }
 
+/** Previous / Next for a list the server sends a page at a time. */
+function Pager({ list, onPage, busy, label }) {
+  if (!list || list.pages <= 1) return null;
+  const from = (list.page - 1) * list.size + 1;
+  const to = Math.min(list.total, list.page * list.size);
+  return (
+    <div className="fin-pagination od-fin-pager">
+      <button type="button" className="fin-page-btn" disabled={busy || list.page <= 1} onClick={() => onPage(list.page - 1)}>Previous</button>
+      <span>{from}–{to} of {list.total} {label} · Page {list.page} of {list.pages}</span>
+      <button type="button" className="fin-page-btn" disabled={busy || list.page >= list.pages} onClick={() => onPage(list.page + 1)}>Next</button>
+    </div>
+  );
+}
+
 /**
  * The OnDemand tab of Finance & Taxes. OnDemand invoices (OD/…) and credit notes (OCN/…)
  * from their own endpoint; DSG's figures, numbers and code are not touched.
@@ -73,51 +86,56 @@ function OnDemandFinanceTab({ period, token }) {
 function OnDemandRegisters({ period, token }) {
   const [result, setResult] = useState({ key: "", data: null, error: "" });
   const [search, setSearch] = useState("");
+  const [q, setQ] = useState(""); // the search sent to the server, a moment after typing stops
   const [page, setPage] = useState(1);
+  const [cnPage, setCnPage] = useState(1);
   const [report, setReport] = useState("sales");
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
   const [filters, setFilters] = useState(NO_FILTERS);
   const [lastData, setLastData] = useState(null);
   const filterParams = useMemo(() => Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), [filters]);
-  const key = `${period.from}|${period.to}|${JSON.stringify(filterParams)}`;
+  // base: what the totals depend on; key: also the list pages and search
+  const base = `${period.from}|${period.to}|${JSON.stringify(filterParams)}`;
+  const key = `${base}|${q}|${page}|${cnPage}`;
   const loading = result.key !== key;
+  const loadingTotals = result.base !== base;
   const data = result.key === key ? result.data : null;
   const error = result.key === key ? result.error : "";
   const activeFilters = Object.keys(filterParams).length;
   const setFilter = (name, value) => {
     setFilters((f) => ({ ...f, [name]: value }));
     setPage(1);
+    setCnPage(1);
   };
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setQ(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
   useEffect(() => {
     let active = true;
     axios
-      .get("/api/ondemand/admin/finance", { params: { from: period.from, to: period.to, ...filterParams }, headers: { Authorization: `Bearer ${token}` } })
+      .get("/api/ondemand/admin/finance", { params: { from: period.from, to: period.to, ...filterParams, ...(q ? { q } : {}), page, cnPage }, headers: { Authorization: `Bearer ${token}` } })
       .then((res) => {
         if (!active) return;
-        setResult({ key, data: res.data, error: "" });
+        setResult({ key, base, data: res.data, error: "" });
         setLastData(res.data);
       })
       .catch((err) => {
         if (!active) return;
         const denied = err.response?.status === 403;
-        setResult({ key, data: null, error: denied ? "You don't have access to OnDemand. A super admin can add the OnDemand page to your role." : err.response?.data?.message || "Could not load the OnDemand finance figures." });
+        setResult({ key, base, data: null, error: denied ? "You don't have access to OnDemand. A super admin can add the OnDemand page to your role." : err.response?.data?.message || "Could not load the OnDemand finance figures." });
       });
     return () => {
       active = false;
     };
-  }, [key, period.from, period.to, filterParams, token]);
+  }, [key, base, period.from, period.to, filterParams, q, page, cnPage, token]);
 
-  const invoices = useMemo(() => {
-    const list = (data || lastData)?.invoices || [];
-    const q = search.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((i) => [i.invoiceNumber, i.orderRef, i.customer, i.email, i.gstin, i.placeOfSupply].some((v) => String(v || "").toLowerCase().includes(q)));
-  }, [data, lastData, search]);
-  const pages = Math.max(1, Math.ceil(invoices.length / PAGE_SIZE));
-  const current = Math.min(page, pages);
-  const shown = invoices.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const s = (data || lastData)?.summary;
 
   const download = async () => {
@@ -145,6 +163,9 @@ function OnDemandRegisters({ period, token }) {
   }
 
   const shownData = data || lastData;
+  const inv = shownData.invoices; // { rows, total, page, pages, all }
+  const cns = shownData.creditNotes; // { rows, total, page, pages }
+  const listBusy = loading && !loadingTotals ? " od-fin-list-busy" : "";
   const states = shownData.states || [];
   const filterBar = (
     <div className="od-fin-filters" role="group" aria-label="Filter OnDemand invoices and credit notes">
@@ -167,7 +188,7 @@ function OnDemandRegisters({ period, token }) {
         {Object.entries(FILTER_LABELS.refund).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
       {activeFilters ? (
-        <button type="button" className="od-fin-clear" onClick={() => { setFilters(NO_FILTERS); setPage(1); }}>
+        <button type="button" className="od-fin-clear" onClick={() => { setFilters(NO_FILTERS); setPage(1); setCnPage(1); }}>
           <X size={14} aria-hidden="true" />Clear
         </button>
       ) : null}
@@ -176,7 +197,7 @@ function OnDemandRegisters({ period, token }) {
   );
 
   return (
-    <div className={loading ? "od-fin-refreshing" : ""} aria-busy={loading}>
+    <div className={loading && loadingTotals ? "od-fin-refreshing" : ""} aria-busy={loading}>
       <div className="fin-ledger-card od-fin-intro">
         <div className="od-fin-export">
           <p style={{ margin: 0, color: "var(--admin-muted)", fontSize: 13.5 }}>
@@ -249,16 +270,16 @@ function OnDemandRegisters({ period, token }) {
         </div>
       </div>
 
-      <div className="fin-ledger-card">
+      <div className={`fin-ledger-card${listBusy}`}>
         <div className="fin-ledger-header">
           <div className="fin-ledger-title-wrap">
             <h3><BookOpen size={18} className="ui-inline-icon" aria-hidden="true" />OnDemand invoices</h3>
-            <span className="fin-ledger-count-badge">{invoices.length} of {shownData.invoices.length} invoices</span>
+            <span className="fin-ledger-count-badge">{inv.total === inv.all ? `${inv.all} invoice${inv.all === 1 ? "" : "s"}` : `${inv.total} of ${inv.all} invoices`}</span>
           </div>
           <div className="fin-ledger-controls">
             <div className="fin-search-box">
               <span className="fin-search-icon"><Search size={16} aria-hidden="true" /></span>
-              <input type="text" placeholder="Search invoice, customer, GSTIN, state..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="fin-search-input" />
+              <input type="text" placeholder="Search invoice, customer, GSTIN, state..." value={search} onChange={(e) => setSearch(e.target.value)} className="fin-search-input" aria-label="Search OnDemand invoices" />
             </div>
           </div>
         </div>
@@ -279,50 +300,44 @@ function OnDemandRegisters({ period, token }) {
               </tr>
             </thead>
             <tbody>
-              {shown.length ? shown.map((inv) => (
-                <tr key={inv.orderId}>
-                  <td style={{ ...cell, whiteSpace: "nowrap" }}><span className="fin-order-code-badge">{inv.invoiceNumber}</span></td>
-                  <td style={{ ...cell, whiteSpace: "nowrap" }}>{day(inv.invoiceDate)}</td>
+              {inv.rows.length ? inv.rows.map((row) => (
+                <tr key={row.orderId}>
+                  <td style={{ ...cell, whiteSpace: "nowrap" }}><span className="fin-order-code-badge">{row.invoiceNumber}</span></td>
+                  <td style={{ ...cell, whiteSpace: "nowrap" }}>{day(row.invoiceDate)}</td>
                   <td style={cell}>
-                    <div style={{ fontWeight: 600, color: "var(--admin-text)" }}>{inv.customer || "—"}</div>
-                    <small style={{ color: "var(--admin-muted)" }}>{inv.gstin ? `GSTIN ${inv.gstin}` : inv.email}</small>
+                    <div style={{ fontWeight: 600, color: "var(--admin-text)" }}>{row.customer || "—"}</div>
+                    <small style={{ color: "var(--admin-muted)" }}>{row.gstin ? `GSTIN ${row.gstin}` : row.email}</small>
                   </td>
                   <td style={cell}>
-                    <div style={{ fontWeight: 600, color: "var(--admin-text)" }}>{inv.placeOfSupply}</div>
-                    {inv.taxType === "Not recorded" ? null : (
-                      <span className={`fin-pos-pill ${inv.taxType === "IGST" ? "inter" : "intra"}`}>{inv.taxType === "IGST" ? "Inter-state" : "Intra-state"}</span>
+                    <div style={{ fontWeight: 600, color: "var(--admin-text)" }}>{row.placeOfSupply}</div>
+                    {row.taxType === "Not recorded" ? null : (
+                      <span className={`fin-pos-pill ${row.taxType === "IGST" ? "inter" : "intra"}`}>{row.taxType === "IGST" ? "Inter-state" : "Intra-state"}</span>
                     )}
                   </td>
-                  <td style={{ ...num, fontWeight: 600 }}>{rupees(inv.taxable)}</td>
-                  <td style={num}>{dash(inv.cgst)}</td>
-                  <td style={num}>{dash(inv.sgst)}</td>
-                  <td style={num}>{dash(inv.igst)}</td>
-                  <td style={{ ...num, fontWeight: 700 }}>{rupees(inv.invoiceTotal)}</td>
+                  <td style={{ ...num, fontWeight: 600 }}>{rupees(row.taxable)}</td>
+                  <td style={num}>{dash(row.cgst)}</td>
+                  <td style={num}>{dash(row.sgst)}</td>
+                  <td style={num}>{dash(row.igst)}</td>
+                  <td style={{ ...num, fontWeight: 700 }}>{rupees(row.invoiceTotal)}</td>
                   <td style={{ ...cell, whiteSpace: "nowrap" }}>
-                    {inv.orderRef}
-                    {inv.paymentStatus === "Refunded" ? <small style={{ display: "block", color: "#b45309" }}>Refunded</small> : null}
+                    {row.orderRef}
+                    {row.paymentStatus === "Refunded" ? <small style={{ display: "block", color: "#b45309" }}>Refunded</small> : null}
                   </td>
                 </tr>
               )) : (
-                <tr><td colSpan="10" style={{ ...cell, textAlign: "center", padding: 24, color: "var(--admin-muted)" }}>{shownData.invoices.length ? "No invoices match your search." : "No OnDemand invoices in this period."}</td></tr>
+                <tr><td colSpan="10" style={{ ...cell, textAlign: "center", padding: 24, color: "var(--admin-muted)" }}>{inv.all ? "No invoices match your search." : "No OnDemand invoices in this period."}</td></tr>
               )}
             </tbody>
           </table>
         </div>
-        {pages > 1 ? (
-          <div className="fin-pagination" style={{ display: "flex", gap: 8, justifyContent: "center", padding: 12 }}>
-            <button type="button" className="fin-page-btn" disabled={current <= 1} onClick={() => setPage(current - 1)}>Previous</button>
-            <span style={{ alignSelf: "center", color: "var(--admin-muted)" }}>Page {current} of {pages}</span>
-            <button type="button" className="fin-page-btn" disabled={current >= pages} onClick={() => setPage(current + 1)}>Next</button>
-          </div>
-        ) : null}
+        <Pager list={inv} onPage={setPage} busy={loading} label="invoices" />
       </div>
 
-      <div className="fin-ledger-card">
+      <div className={`fin-ledger-card${listBusy}`}>
         <div className="fin-ledger-header">
           <div className="fin-ledger-title-wrap">
             <h3><Undo2 size={18} className="ui-inline-icon" aria-hidden="true" />OnDemand credit notes</h3>
-            <span className="fin-ledger-count-badge">{shownData.creditNotes.length} in this period</span>
+            <span className="fin-ledger-count-badge">{cns.total} in this period</span>
           </div>
         </div>
         <div className="admin-table-wrap" style={{ borderColor: "var(--admin-border)" }}>
@@ -342,7 +357,7 @@ function OnDemandRegisters({ period, token }) {
               </tr>
             </thead>
             <tbody>
-              {shownData.creditNotes.length ? shownData.creditNotes.map((cn) => (
+              {cns.rows.length ? cns.rows.map((cn) => (
                 <tr key={cn.creditNoteNumber}>
                   <td style={{ ...cell, whiteSpace: "nowrap" }}><span className="fin-order-code-badge">{cn.creditNoteNumber}</span></td>
                   <td style={{ ...cell, whiteSpace: "nowrap" }}>{day(cn.creditNoteDate)}</td>
@@ -361,6 +376,7 @@ function OnDemandRegisters({ period, token }) {
             </tbody>
           </table>
         </div>
+        <Pager list={cns} onPage={setCnPage} busy={loading} label="credit notes" />
       </div>
     </div>
   );

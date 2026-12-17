@@ -13,6 +13,25 @@
   pointer-events: none;
 }
 
+.od-fin-list-busy {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.od-fin-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+}
+
+.od-fin-pager span {
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+
 .od-fin-filters {
   display: flex;
   flex-wrap: wrap;

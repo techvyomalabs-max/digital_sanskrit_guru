@@ -239,6 +239,28 @@ function filterFinanceOrders({ invoiceOrders = [], creditOrders = [] }, filters 
   };
 }
 
+// ── Paging (lists are sent a page at a time; totals are always over everything) ─
+
+const PAGE_SIZE = 50;
+
+/** One page of rows. page is 1-based and kept within range. */
+function pageOf(rows = [], page = 1, size = PAGE_SIZE) {
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / size));
+  const current = Math.min(Math.max(1, Number.parseInt(page, 10) || 1), pages);
+  return { rows: rows.slice((current - 1) * size, current * size), total, page: current, pages, size };
+}
+
+/** Rows whose given fields contain the search text (case ignored). */
+function searchRows(rows = [], q = "", keys = []) {
+  const needle = text(q).toLowerCase().slice(0, 100);
+  if (!needle) return rows;
+  return rows.filter((r) => keys.some((k) => String(r[k] ?? "").toLowerCase().includes(needle)));
+}
+
+const INVOICE_SEARCH = ["invoiceNumber", "orderRef", "customer", "email", "gstin", "placeOfSupply", "paymentId"];
+const CREDIT_NOTE_SEARCH = ["creditNoteNumber", "invoiceNumber", "orderRef", "customer", "gstin", "placeOfSupply", "reason"];
+
 /** ?from=YYYY-MM-DD&to=YYYY-MM-DD in India time ("to" included); default this month. */
 function parsePeriod(query = {}) {
   let from = text(query.from);
@@ -257,4 +279,4 @@ function parsePeriod(query = {}) {
   return { from, to, start, endExclusive };
 }
 
-module.exports = { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, parseFilters, filterFinanceOrders, REPORTS, taxParts };
+module.exports = { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, parseFilters, filterFinanceOrders, pageOf, searchRows, INVOICE_SEARCH, CREDIT_NOTE_SEARCH, PAGE_SIZE, REPORTS, taxParts };

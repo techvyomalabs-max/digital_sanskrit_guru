@@ -110,3 +110,28 @@ test("finance filters: customer type, supply, state and refunds", () => {
   const refunded = run({ refund: "refunded" });
   assert.deepEqual([refunded.invoiceOrders.length, refunded.creditOrders.length], [1, 1]);
 });
+
+test("lists come a page at a time, and search narrows them first", () => {
+  const { pageOf, searchRows, INVOICE_SEARCH } = require("../utils/onDemandFinance");
+  const rows = Array.from({ length: 120 }, (_, i) => ({ invoiceNumber: `OD/2026-27/${String(i + 1).padStart(4, "0")}`, customer: i % 2 ? "Asha" : "Ravi" }));
+  assert.deepEqual({ ...pageOf(rows, 1), rows: pageOf(rows, 1).rows.length }, { rows: 50, total: 120, page: 1, pages: 3, size: 50 });
+  assert.equal(pageOf(rows, 3).rows.length, 20);
+  assert.equal(pageOf(rows, 99).page, 3); // past the end: last page
+  assert.equal(pageOf(rows, "x").page, 1);
+  assert.deepEqual(pageOf([], 2), { rows: [], total: 0, page: 1, pages: 1, size: 50 });
+  const ravi = searchRows(rows, " RAVI ", INVOICE_SEARCH);
+  assert.equal(ravi.length, 60);
+  assert.equal(pageOf(ravi, 2).rows[0].invoiceNumber, "OD/2026-27/0101");
+  assert.equal(searchRows(rows, "", INVOICE_SEARCH).length, 120);
+});
+
+test("a Razorpay check is kept for 15 minutes for paging, and the oldest go first", () => {
+  const { cachedCheck, keepCheck } = require("../utils/onDemandReconcile");
+  const t0 = 1_000_000;
+  keepCheck("u1|2026-12-01|2026-12-31", { n: 1 }, t0);
+  assert.deepEqual(cachedCheck("u1|2026-12-01|2026-12-31", t0 + 14 * 60000), { n: 1 });
+  assert.equal(cachedCheck("u1|2026-12-01|2026-12-31", t0 + 16 * 60000), null);
+  for (let i = 0; i < 35; i += 1) keepCheck(`k${i}`, { i }, t0);
+  assert.equal(cachedCheck("k0", t0), null);
+  assert.deepEqual(cachedCheck("k34", t0), { i: 34 });
+});

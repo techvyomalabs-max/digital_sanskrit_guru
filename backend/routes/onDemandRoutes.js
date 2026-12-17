@@ -11,8 +11,8 @@ const OnDemandStockLog = require("../models/OnDemandStockLog");
 const { slaOf, slaFilter, OPEN_STATUSES } = require("../utils/onDemandSla");
 const { pendingOrdersCsv } = require("../utils/onDemandPending");
 const { computeOnDemandAnalytics } = require("../utils/onDemandAnalytics");
-const { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, parseFilters, filterFinanceOrders, REPORTS: FINANCE_REPORTS } = require("../utils/onDemandFinance");
-const { dailySales, dailySalesCsv, reconcile, reconcileCsv, fetchRazorpay } = require("../utils/onDemandReconcile");
+const { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, parseFilters, filterFinanceOrders, pageOf, searchRows, INVOICE_SEARCH, CREDIT_NOTE_SEARCH, REPORTS: FINANCE_REPORTS } = require("../utils/onDemandFinance");
+const { dailySales, dailySalesCsv, reconcile, reconcileCsv, fetchRazorpay, cachedCheck, keepCheck } = require("../utils/onDemandReconcile");
 const { parseReportRange } = require("../utils/signupReport");
 const { savePrintFile, adoptUploadedPrintFile } = require("../utils/printFiles");
 const { createPresignedUpload, getMediaConfig, isPrintFileKey } = require("../utils/mediaPresign");
@@ -476,7 +476,9 @@ async function financeOrders(period) {
   return { invoiceOrders, creditOrders };
 }
 
-// GET /api/ondemand/admin/finance?from=YYYY-MM-DD&to=YYYY-MM-DD - invoices, credit notes and GST
+// GET /api/ondemand/admin/finance?from=YYYY-MM-DD&to=YYYY-MM-DD - invoices, credit notes and GST.
+// Totals and the GST summary cover the whole (filtered) period; the invoice and credit note
+// lists come a page at a time: &page=&q= for invoices, &cnPage= for credit notes.
 router.get("/admin/finance", adminOnly, async (req, res) => {
   try {
     const period = parsePeriod(req.query);
@@ -486,6 +488,8 @@ router.get("/admin/finance", adminOnly, async (req, res) => {
     const { states, ...orders } = filterFinanceOrders(allOrders, filters);
     // Paid orders not invoiced yet: invoices are issued when an order ships
     const notInvoiced = await OnDemandOrder.countDocuments({ paymentStatus: "Paid", invoiceNumber: null, "paymentMeta.paidAt": { $gte: period.start, $lt: period.endExclusive } });
+    const { summary, gst, invoices, creditNotes } = computeOnDemandFinance(orders);
+    const q = String(req.query.q || "").trim().slice(0, 100);
     res.setHeader("Cache-Control", "no-store");
     return res.json({
       success: true,
@@ -494,7 +498,11 @@ router.get("/admin/finance", adminOnly, async (req, res) => {
       notInvoiced,
       filters,
       states,
-      ...computeOnDemandFinance(orders)
+      summary,
+      gst,
+      q,
+      invoices: { ...pageOf(searchRows(invoices, q, INVOICE_SEARCH), req.query.page), all: invoices.length },
+      creditNotes: pageOf(creditNotes, req.query.cnPage)
     });
   } catch (error) {
     return sendError(res, error, "Could not work out the OnDemand finance figures.");
@@ -546,31 +554,39 @@ router.get("/admin/finance/daily", adminOnly, async (req, res) => {
   }
 });
 
-// GET /api/ondemand/admin/finance/reconcile?from=&to=[&format=csv] - OnDemand orders against
-// Razorpay. Only reads from Razorpay; DSG's payments on the same account are skipped.
+// GET /api/ondemand/admin/finance/reconcile?from=&to=[&show=issues|all&page=][&refresh=1][&format=csv]
+// OnDemand orders against Razorpay. Only reads from Razorpay; DSG's payments on the same account
+// are skipped. Totals cover the whole check; the rows come a page at a time. A check is kept for
+// 15 minutes so paging doesn't call Razorpay again; refresh=1 checks again.
 router.get("/admin/finance/reconcile", adminOnly, async (req, res) => {
   try {
     const period = parsePeriod(req.query);
     if (period.error) return res.status(400).json({ message: period.error });
     if (period.endExclusive - period.start > 93 * 86400000) return res.status(400).json({ message: "Check at most three months at a time against Razorpay." });
-    let fetched;
-    try {
-      fetched = await fetchRazorpay(getRazorpayClient(), period);
-    } catch (gatewayError) {
-      console.error("[OnDemand] Razorpay check failed:", gatewayError?.error?.description || gatewayError?.statusCode || gatewayError?.message);
-      return res.status(502).json({ message: "Couldn't reach Razorpay. Try again in a minute." });
+    const cacheKey = `${req.user?._id}|${period.from}|${period.to}`;
+    let check = req.query.refresh === "1" ? null : cachedCheck(cacheKey);
+    if (!check) {
+      let fetched;
+      try {
+        fetched = await fetchRazorpay(getRazorpayClient(), period);
+      } catch (gatewayError) {
+        console.error("[OnDemand] Razorpay check failed:", gatewayError?.error?.description || gatewayError?.statusCode || gatewayError?.message);
+        return res.status(502).json({ message: "Couldn't reach Razorpay. Try again in a minute." });
+      }
+      const range = { $gte: period.start, $lt: period.endExclusive };
+      const rzpOrderIds = [...new Set(fetched.payments.map((p) => p.order_id).filter(Boolean))];
+      const paymentIds = fetched.payments.map((p) => p.id).filter(Boolean);
+      const orders = await OnDemandOrder.find({
+        $or: [
+          { "paymentMeta.razorpayOrderId": { $in: rzpOrderIds } },
+          { "paymentMeta.razorpayPaymentId": { $in: paymentIds } },
+          { paymentStatus: { $in: ["Paid", "Refunded"] }, "paymentMeta.paidAt": range }
+        ]
+      }).select("total createdAt paymentStatus paymentMeta invoiceNumber shipping.name user").populate("user", "name").lean();
+      check = { result: reconcile({ payments: fetched.payments, orders, onDemandRzpOrderIds: fetched.onDemandRzpOrderIds, period }), truncated: fetched.truncated, checkedAt: new Date().toISOString() };
+      keepCheck(cacheKey, check);
     }
-    const range = { $gte: period.start, $lt: period.endExclusive };
-    const rzpOrderIds = [...new Set(fetched.payments.map((p) => p.order_id).filter(Boolean))];
-    const paymentIds = fetched.payments.map((p) => p.id).filter(Boolean);
-    const orders = await OnDemandOrder.find({
-      $or: [
-        { "paymentMeta.razorpayOrderId": { $in: rzpOrderIds } },
-        { "paymentMeta.razorpayPaymentId": { $in: paymentIds } },
-        { paymentStatus: { $in: ["Paid", "Refunded"] }, "paymentMeta.paidAt": range }
-      ]
-    }).select("total createdAt paymentStatus paymentMeta invoiceNumber shipping.name user").populate("user", "name").lean();
-    const result = reconcile({ payments: fetched.payments, orders, onDemandRzpOrderIds: fetched.onDemandRzpOrderIds, period });
+    const { result } = check;
     if (req.query.format === "csv") {
       await logAdminAction({ req, action: "ondemand.finance.export", entityType: "ondemand_finance", entityId: "reconcile", entityLabel: "OnDemand Razorpay check", summary: `OnDemand Razorpay check ${period.from} to ${period.to}` });
       res.setHeader("Content-Type", "text/csv; charset=utf-8");
@@ -578,7 +594,18 @@ router.get("/admin/finance/reconcile", adminOnly, async (req, res) => {
       return res.send(reconcileCsv(result));
     }
     res.setHeader("Cache-Control", "no-store");
-    return res.json({ success: true, period: { from: period.from, to: period.to }, truncated: fetched.truncated, checkedAt: new Date().toISOString(), ...result });
+    const show = req.query.show === "all" ? "all" : "issues";
+    const issueRows = result.rows.filter((r) => r.issues.length);
+    return res.json({
+      success: true,
+      period: { from: period.from, to: period.to },
+      truncated: check.truncated,
+      checkedAt: check.checkedAt,
+      totals: result.totals,
+      counts: { issues: issueRows.length, all: result.rows.length },
+      show,
+      ...pageOf(show === "all" ? result.rows : issueRows, req.query.page)
+    });
   } catch (error) {
     return sendError(res, error, "Could not check OnDemand payments against Razorpay.");
   }

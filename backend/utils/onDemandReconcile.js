@@ -213,6 +213,31 @@ function reconcile({ payments = [], orders = [], onDemandRzpOrderIds = [], perio
   return { totals, rows };
 }
 
+// ── Keeping a check for a few minutes ───────────────────────────────────────
+// Paging through a check's results mustn't call Razorpay again for every page, so each
+// admin's latest checks are kept in memory for 15 minutes ("Check again" always refreshes).
+// With several server processes a page may land on one without it; that one just checks again.
+
+const CACHE_MS = 15 * 60 * 1000;
+const CACHE_MAX = 30;
+const checks = new Map();
+
+function cachedCheck(key, now = Date.now()) {
+  const hit = checks.get(key);
+  if (!hit) return null;
+  if (now - hit.at > CACHE_MS) {
+    checks.delete(key);
+    return null;
+  }
+  return hit.value;
+}
+
+function keepCheck(key, value, now = Date.now()) {
+  checks.delete(key);
+  checks.set(key, { at: now, value });
+  while (checks.size > CACHE_MAX) checks.delete(checks.keys().next().value);
+}
+
 // ── CSV ─────────────────────────────────────────────────────────────────────
 
 const csvCell = (value) => {
@@ -257,4 +282,4 @@ function reconcileCsv(result) {
   return toCsv(rows);
 }
 
-module.exports = { dailySales, reconcile, fetchRazorpay, isOnDemandRzpOrder, dailySalesCsv, reconcileCsv, ISSUE_TEXT };
+module.exports = { dailySales, reconcile, fetchRazorpay, isOnDemandRzpOrder, dailySalesCsv, reconcileCsv, cachedCheck, keepCheck, ISSUE_TEXT };

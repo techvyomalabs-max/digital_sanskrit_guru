@@ -164,26 +164,34 @@ export function OnDemandRazorpayCheck({ period, token }) {
   const key = `${period.from}|${period.to}`;
   const [result, setResult] = useState({ key: "", data: null, error: "" });
   const [loading, setLoading] = useState(false);
-  const [onlyIssues, setOnlyIssues] = useState(true);
+  const [paging, setPaging] = useState(false);
   const dl = useDownload(token);
   const data = result.key === key ? result.data : null;
   const error = result.key === key ? result.error : "";
 
-  const run = async () => {
-    setLoading(true);
+  // refresh: check Razorpay again. Otherwise the server pages through its last check.
+  const load = async ({ refresh = false, show = data?.show || "issues", page = 1 } = {}) => {
+    if (refresh) setLoading(true);
+    else setPaging(true);
     try {
-      const res = await axios.get("/api/ondemand/admin/finance/reconcile", { params: { from: period.from, to: period.to }, headers: { Authorization: `Bearer ${token}` } });
+      const res = await axios.get("/api/ondemand/admin/finance/reconcile", {
+        params: { from: period.from, to: period.to, show, page, ...(refresh ? { refresh: 1 } : {}) },
+        headers: { Authorization: `Bearer ${token}` }
+      });
       setResult({ key, data: res.data, error: "" });
     } catch (err) {
-      setResult({ key, data: null, error: errorText(err, "Could not check against Razorpay.") });
+      setResult({ key, data: refresh ? null : data, error: errorText(err, "Could not check against Razorpay.") });
     } finally {
       setLoading(false);
+      setPaging(false);
     }
   };
+  const run = () => load({ refresh: true, show: "issues" });
   const download = () => dl.run(`/api/ondemand/admin/finance/reconcile?${new URLSearchParams({ from: period.from, to: period.to, format: "csv" })}`, "OnDemand_razorpay_check.csv");
 
   const t = data?.totals;
-  const rows = data ? (onlyIssues ? data.rows.filter((r) => r.issues.length) : data.rows) : [];
+  const rows = data?.rows || [];
+  const onlyIssues = data?.show !== "all";
 
   return (
     <>
@@ -223,14 +231,14 @@ export function OnDemandRazorpayCheck({ period, token }) {
             <div className="fin-ledger-header">
               <div className="fin-ledger-title-wrap">
                 <h3><CheckCircle2 size={18} className="ui-inline-icon" aria-hidden="true" />Payments</h3>
-                <span className="fin-ledger-count-badge">{rows.length} shown</span>
+                <span className="fin-ledger-count-badge">{data.total} {onlyIssues ? "to check" : "payments"}</span>
               </div>
               <div className="fin-period-toggle" role="group" aria-label="Which payments to show">
-                <button type="button" className={`fin-toggle-btn ${onlyIssues ? "active" : ""}`} onClick={() => setOnlyIssues(true)}>To check ({t.issues})</button>
-                <button type="button" className={`fin-toggle-btn ${!onlyIssues ? "active" : ""}`} onClick={() => setOnlyIssues(false)}>All ({data.rows.length})</button>
+                <button type="button" className={`fin-toggle-btn ${onlyIssues ? "active" : ""}`} disabled={paging} onClick={() => load({ show: "issues" })}>To check ({data.counts.issues})</button>
+                <button type="button" className={`fin-toggle-btn ${!onlyIssues ? "active" : ""}`} disabled={paging} onClick={() => load({ show: "all" })}>All ({data.counts.all})</button>
               </div>
             </div>
-            <div className="admin-table-wrap" style={{ borderColor: "var(--admin-border)" }}>
+            <div className={`admin-table-wrap${paging ? " od-fin-list-busy" : ""}`} style={{ borderColor: "var(--admin-border)" }} aria-busy={paging}>
               <table className="admin-table">
                 <thead>
                   <tr>
@@ -275,11 +283,18 @@ export function OnDemandRazorpayCheck({ period, token }) {
                       <td style={num}>{r.fee ? rupees(r.fee) : "—"}</td>
                     </tr>
                   )) : (
-                    <tr><td colSpan="7" style={{ ...cell, textAlign: "center", padding: 24, ...muted }}>{data.rows.length ? "Every OnDemand payment in this period matches." : "No OnDemand payments at Razorpay in this period."}</td></tr>
+                    <tr><td colSpan="7" style={{ ...cell, textAlign: "center", padding: 24, ...muted }}>{data.counts.all ? "Every OnDemand payment in this period matches." : "No OnDemand payments at Razorpay in this period."}</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
+            {data.pages > 1 ? (
+              <div className="fin-pagination od-fin-pager">
+                <button type="button" className="fin-page-btn" disabled={paging || data.page <= 1} onClick={() => load({ page: data.page - 1 })}>Previous</button>
+                <span>{(data.page - 1) * data.size + 1}–{Math.min(data.total, data.page * data.size)} of {data.total} · Page {data.page} of {data.pages}</span>
+                <button type="button" className="fin-page-btn" disabled={paging || data.page >= data.pages} onClick={() => load({ page: data.page + 1 })}>Next</button>
+              </div>
+            ) : null}
           </div>
         </>
       ) : !loading && !error ? (
