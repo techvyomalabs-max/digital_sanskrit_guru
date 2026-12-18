@@ -48,8 +48,9 @@ const INFO_COLUMNS = [
   "lastUpdatedBy"
 ];
 
-// "sku" is added at the end so the existing columns keep their places
-export const PRODUCT_CSV_HEADERS = [...IMPORT_COLUMNS, ...INFO_COLUMNS, "sku"];
+// "sku" and "trailerVideoUrl" are added at the end so the existing columns keep their places.
+// Bulk Import reads both.
+export const PRODUCT_CSV_HEADERS = [...IMPORT_COLUMNS, ...INFO_COLUMNS, "sku", "trailerVideoUrl"];
 export const PRODUCT_CSV_NUMERIC = new Set([
   "price",
   "internationalPrice",
@@ -130,7 +131,8 @@ export function productToCsvRow(product, productsById = new Map()) {
     createdAt: dateOrBlank(product?.createdAt),
     updatedAt: dateOrBlank(product?.updatedAt),
     lastUpdatedBy: product?.lastUpdatedByName || product?.lastUpdatedByEmail || "",
-    sku: product?.sku || ""
+    sku: product?.sku || "",
+    trailerVideoUrl: product?.trailerVideoUrl || ""
   };
 }
 
