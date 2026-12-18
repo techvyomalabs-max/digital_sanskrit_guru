@@ -53,6 +53,9 @@ import { scoreProduct, getSearchSuggestion, searchWebsite } from "../../utils/se
 import { recordSearchQuery } from "../../utils/recommendationEngine";
 import "./Navbar.css";
 import { productPath } from "../../utils/productLink";
+import { formatResolvedPrice } from "../../utils/currency";
+import { getProductPriceDetails } from "../../utils/productPricing";
+import { isOptionsParent } from "../../utils/productOptions";
 import { isChatbotEnabled } from "../../utils/chatbotEnabled";
 import { openChatAssistant, CHAT_UNREAD_EVENT } from "../../utils/chatEvents";
 
@@ -857,7 +860,11 @@ function Navbar({ bannerActive = false }) {
                                     <span className="navbar-search-item-reason">{product._matchReason}</span>
                                   )}
                                   {product.price !== undefined && (
-                                    <span className="navbar-search-item-price">₹{product.price}</span>
+                                    <span className="navbar-search-item-price">
+                                      {/* Same price and currency as the product cards, for the visitor's country */}
+                                      {isOptionsParent(product) ? "From " : ""}
+                                      {formatResolvedPrice(getProductPriceDetails(product, activeAddress?.country))}
+                                    </span>
                                   )}
                                 </div>
                               </div>
