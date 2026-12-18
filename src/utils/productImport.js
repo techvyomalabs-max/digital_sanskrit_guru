@@ -27,7 +27,8 @@ export const IMPORT_FIELD_LABELS = {
   digitalType: "Digital type",
   hsnSac: "HSN/SAC",
   gstRate: "GST %",
-  sku: "SKU"
+  sku: "SKU",
+  trailerVideoUrl: "Trailer video"
 };
 
 const FORMAT_FROM_MAIN = "set from its main product; change it on the main product";
@@ -140,6 +141,24 @@ const readSku = (cell) => {
   return /^[A-Za-z0-9._/-]+$/.test(sku) ? { value: sku } : { error: `"${cell}" may only use letters, numbers and - _ . /` };
 };
 
+// Trailer video: a YouTube, Vimeo or direct video link (http/https). Blank = leave as it is;
+// "NA" or "-" removes it.
+const readTrailerVideo = (cell) => {
+  if (isBlank(cell)) return { keep: true };
+  const link = String(cell).trim();
+  if (/^(na|n\/a|-+)$/i.test(link)) return { value: "" };
+  if (link.length > 500) return { error: "is longer than 500 characters" };
+  let url;
+  try {
+    url = new URL(link);
+  } catch {
+    return { error: `"${link}" is not a link` };
+  }
+  return ["http:", "https:"].includes(url.protocol) && !/\s/.test(link)
+    ? { value: link }
+    : { error: `"${link}" is not a web link (it should start with https://)` };
+};
+
 // GST %: a number such as 0, 5, 18 ("18%" is fine). Blank = leave as it is. The server checks the slab.
 const readGstRate = (cell) => {
   if (isBlank(cell)) return { keep: true };
@@ -213,7 +232,8 @@ const CURRENT = {
   digitalType: (p) => text(p?.digitalType),
   hsnSac: (p) => String(p?.hsnSac || "").replace(/\s+/g, ""),
   gstRate: (p) => (isBlank(p?.gstRate) ? null : Number(p.gstRate)),
-  sku: (p) => String(p?.sku || "").trim()
+  sku: (p) => String(p?.sku || "").trim(),
+  trailerVideoUrl: (p) => String(p?.trailerVideoUrl || "").trim()
 };
 
 // The row's value for each field, given the columns the file has. Absent column = not changed.
@@ -247,6 +267,8 @@ function readRowFields(row, columns, product) {
   if (has("hsnsac")) put("hsnSac", readHsnSac(row.hsnsac));
   if (has("gstrate")) put("gstRate", readGstRate(row.gstrate));
   if (has("sku")) put("sku", readSku(row.sku));
+  const trailerCol = ["trailervideourl", "trailer_video_url", "trailer video"].find(has);
+  if (trailerCol) put("trailerVideoUrl", readTrailerVideo(row[trailerCol]));
 
   // Images: the "images" column is the whole list (one per line); "image" is the first one.
   // Editing only "image" puts that image first and keeps the rest.
@@ -306,6 +328,8 @@ export function toNewProductPayload(rawRow) {
   const market = readJsonList(row.marketprices);
   const images = lines(row.images).length ? lines(row.images) : lines(row.image);
   const stock = readNumber(row.stock, { integer: true });
+  const trailerCell = row.trailervideourl ?? row.trailer_video_url ?? row["trailer video"];
+  const trailer = readTrailerVideo(trailerCell);
   return {
     name,
     price: price.value,
@@ -317,7 +341,8 @@ export function toNewProductPayload(rawRow) {
     description: text(row.description),
     aboutProduct: lines(row.aboutproduct ?? row.about_product).join("\n"),
     category: text(row.category) || "General",
-    stock: stock.value ?? 0
+    stock: stock.value ?? 0,
+    ...(trailer.value ? { trailerVideoUrl: trailer.value } : {})
   };
 }
 

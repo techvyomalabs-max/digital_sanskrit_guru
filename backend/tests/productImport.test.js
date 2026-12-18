@@ -196,3 +196,40 @@ test("SKU: set from the file on products and their types; blank keeps it; NA cle
   const cleared = planProductImport([{ id: "w1", sku: "NA" }], cols, [main, paper, web]);
   assert.deepEqual(cleared.updates[0].payload, { sku: "" });
 });
+
+test("trailer video: exported, imported, cleared with NA, bad links refused, new products get it", async () => {
+  const { planProductImport, toNewProductPayload, buildProductsCsv, PRODUCT_CSV_HEADERS, readImportFile } = await load();
+  assert.equal(PRODUCT_CSV_HEADERS.at(-1), "trailerVideoUrl");
+  assert.equal(PRODUCT_CSV_HEADERS.at(-2), "sku"); // existing columns keep their places
+
+  const withVideo = { ...gita, trailerVideoUrl: "https://youtu.be/abc123" };
+  const cols = new Set(["id", "trailervideourl"]);
+  const plan = (cell, product = gita) => planProductImport([{ id: product._id, trailerVideoUrl: cell }], cols, [product]);
+
+  const added = plan("https://www.youtube.com/watch?v=abc123");
+  assert.deepEqual(added.updates[0].payload, { trailerVideoUrl: "https://www.youtube.com/watch?v=abc123" });
+  assert.equal(added.updates[0].changes[0].label, "Trailer video");
+
+  assert.equal(plan("", withVideo).unchanged, 1); // blank = leave as it is
+  assert.equal(plan("https://youtu.be/abc123", withVideo).unchanged, 1);
+  assert.deepEqual(plan("NA", withVideo).updates[0].payload, { trailerVideoUrl: "" });
+  assert.deepEqual(plan("-", withVideo).updates[0].payload, { trailerVideoUrl: "" });
+
+  for (const bad of ["youtube.com/watch?v=x", "javascript:alert(1)", "ftp://x.com/a.mp4", "https://x.com/a b"]) {
+    const p = plan(bad);
+    assert.equal(p.updates[0].changes.length, 0, bad);
+    assert.equal(p.updates[0].skipped[0].label, "Trailer video", bad);
+  }
+
+  // The header as typed by hand ("Trailer Video") is read too
+  const typed = planProductImport([{ id: gita._id, "trailer video": "https://vimeo.com/123" }], new Set(["id", "trailer video"]), [gita]);
+  assert.equal(typed.updates[0].payload.trailerVideoUrl, "https://vimeo.com/123");
+
+  assert.equal(toNewProductPayload({ name: "New", price: "100", trailerVideoUrl: "https://youtu.be/x" }).trailerVideoUrl, "https://youtu.be/x");
+  assert.equal("trailerVideoUrl" in toNewProductPayload({ name: "New", price: "100", trailerVideoUrl: "not a link" }), false);
+
+  // An exported file round-trips without changes
+  const { rows, columns } = readImportFile("p.csv", buildProductsCsv([withVideo]));
+  assert.equal(rows[0].trailervideourl, "https://youtu.be/abc123");
+  assert.equal(planProductImport(rows, columns, [withVideo]).unchanged, 1);
+});
