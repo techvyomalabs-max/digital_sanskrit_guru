@@ -21,10 +21,13 @@ import {
   Languages
 } from "lucide-react";
 import ProductCard from "../components/ProductCard";
+import SearchOverview from "../components/SearchOverview";
+import { getOverviewQuery } from "../utils/searchOverview";
+import { isSearchOverviewEnabled } from "../utils/chatbotEnabled";
 import "./Home.css";
 import "./SearchResults.css";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
-import { scoreProduct, getSearchSuggestion, searchWebsite } from "../utils/searchText";
+import { searchWebsite } from "../utils/searchText";
 import { CategoryIcon } from "../utils/categoryIcons";
 
 const VALID_SORT_OPTIONS = ["relevance", "latest", "rating", "priceLow", "priceHigh"];
@@ -65,6 +68,7 @@ function SearchResults() {
   const navigate = useNavigate();
 
   const query = (searchParams.get("q") || searchParams.get("search") || "").trim();
+  const overviewQuery = isSearchOverviewEnabled && getOverviewQuery(query);
   const noCorrect = searchParams.get("no_correct") === "1";
   const defaultSort = "relevance";
 
@@ -294,6 +298,16 @@ function SearchResults() {
               </button>
             </div>
           </div>
+        )}
+
+        {overviewQuery && !isLoadingProducts && !loadFailed && (
+          <SearchOverview
+            key={overviewQuery}
+            query={overviewQuery}
+            products={products}
+            language={detectedLanguage?.name}
+            filtered={Boolean(activeCategory && activeCategory !== "All")}
+          />
         )}
 
         {/* Matching Categories & Formats */}

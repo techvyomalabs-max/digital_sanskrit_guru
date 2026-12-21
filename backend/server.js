@@ -223,6 +223,7 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
   app.use("/api/payment", requireDatabase, paymentRoutes);
   app.use("/api/gifts", requireDatabase, giftRoutes);
   app.use("/api/maps", mapsRoutes);
+  app.use("/api/search/overview", require("./routes/searchOverviewRoutes"));
   app.use("/api/push", requireDatabase, pushRoutes);
   app.use("/api/wishlist", requireDatabase, wishlistRoutes);
   app.use("/api/marketing", requireDatabase, marketingRoutes);

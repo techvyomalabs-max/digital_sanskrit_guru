@@ -16,6 +16,7 @@ Frontend and backend code for the Digital Sanskrit Guru storefront, admin tools,
 
 ## Environment files
 
+- [AI Overview for search](./docs/SEARCH_OVERVIEW.md) is optional and disabled by default.
 - Copy [.env.example](./.env.example) to `.env` if you need frontend build-time variables.
 - Copy [backend/.env.example](./backend/.env.example) to `backend/.env` for backend secrets and database config.
 

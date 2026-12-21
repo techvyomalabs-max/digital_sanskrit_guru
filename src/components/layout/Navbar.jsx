@@ -49,14 +49,15 @@ import { useWishlist } from "../../hooks/useWishlist";
 import { useDeliveryLocation } from "../../hooks/useDeliveryLocation";
 import { useToast } from "../../hooks/useToast";
 import { CategoryIcon, getCategoryIcon } from "../../utils/categoryIcons";
-import { scoreProduct, getSearchSuggestion, searchWebsite } from "../../utils/searchText";
+import { searchWebsite } from "../../utils/searchText";
+import { getOverviewQuery } from "../../utils/searchOverview";
 import { recordSearchQuery } from "../../utils/recommendationEngine";
 import "./Navbar.css";
 import { productPath } from "../../utils/productLink";
 import { formatResolvedPrice } from "../../utils/currency";
 import { getProductPriceDetails } from "../../utils/productPricing";
 import { isOptionsParent } from "../../utils/productOptions";
-import { isChatbotEnabled } from "../../utils/chatbotEnabled";
+import { isChatbotEnabled, isSearchOverviewEnabled } from "../../utils/chatbotEnabled";
 import { openChatAssistant, CHAT_UNREAD_EVENT } from "../../utils/chatEvents";
 
 const SEARCH_SUGGESTION_DELAY_MS = 120;
@@ -874,7 +875,10 @@ function Navbar({ bannerActive = false }) {
                         <div
                           className="navbar-search-dropdown-footer"
                           onMouseDown={() => {
-                            navigate(`/search?q=${encodeURIComponent(searchResults.effectiveQuery)}`);
+                            // Preserve the visitor's language just as Enter does. The
+                            // results page still computes the local catalogue matches.
+                            const query = isSearchOverviewEnabled ? searchQuery.trim() : searchResults.effectiveQuery;
+                            navigate(`/search?q=${encodeURIComponent(query)}`);
                             setIsSearchFocused(false);
                           }}
                         >
@@ -889,6 +893,11 @@ function Navbar({ bannerActive = false }) {
                       searchResults.matchingCategories.length === 0 && searchResults.matchingPages.length === 0 && (
                         <div className="navbar-search-dropdown-empty">
                           <p>No matching catalog products or website pages found for &ldquo;{searchQuery}&rdquo;</p>
+                          {isSearchOverviewEnabled && getOverviewQuery(searchQuery) && (
+                            <button type="button" className="navbar-search-empty-btn" onClick={handleSearchSubmit}>
+                              Try AI Overview
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="navbar-search-empty-btn"

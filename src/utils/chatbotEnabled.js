@@ -3,3 +3,6 @@
 // VITE_CHATBOT_ENABLED is "true".
 export const isChatbotEnabled =
   Boolean(import.meta.env.DEV) || String(import.meta.env.VITE_CHATBOT_ENABLED || "") === "true";
+
+// Search has a separate rollout and uses the store backend, even in development.
+export const isSearchOverviewEnabled = import.meta.env.VITE_SEARCH_OVERVIEW_ENABLED === "true";
