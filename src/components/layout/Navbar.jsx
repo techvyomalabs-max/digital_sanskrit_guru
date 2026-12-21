@@ -57,7 +57,7 @@ import { productPath } from "../../utils/productLink";
 import { formatResolvedPrice } from "../../utils/currency";
 import { getProductPriceDetails } from "../../utils/productPricing";
 import { isOptionsParent } from "../../utils/productOptions";
-import { isChatbotEnabled, isSearchOverviewEnabled } from "../../utils/chatbotEnabled";
+import { isChatbotEnabled, isRelatedSearchEnabled, isSearchOverviewEnabled } from "../../utils/chatbotEnabled";
 import { openChatAssistant, CHAT_UNREAD_EVENT } from "../../utils/chatEvents";
 
 const SEARCH_SUGGESTION_DELAY_MS = 120;
@@ -877,7 +877,7 @@ function Navbar({ bannerActive = false }) {
                           onMouseDown={() => {
                             // Preserve the visitor's language just as Enter does. The
                             // results page still computes the local catalogue matches.
-                            const query = isSearchOverviewEnabled ? searchQuery.trim() : searchResults.effectiveQuery;
+                            const query = isRelatedSearchEnabled ? searchQuery.trim() : searchResults.effectiveQuery;
                             navigate(`/search?q=${encodeURIComponent(query)}`);
                             setIsSearchFocused(false);
                           }}
@@ -893,9 +893,9 @@ function Navbar({ bannerActive = false }) {
                       searchResults.matchingCategories.length === 0 && searchResults.matchingPages.length === 0 && (
                         <div className="navbar-search-dropdown-empty">
                           <p>No matching catalog products or website pages found for &ldquo;{searchQuery}&rdquo;</p>
-                          {isSearchOverviewEnabled && getOverviewQuery(searchQuery) && (
+                          {isRelatedSearchEnabled && getOverviewQuery(searchQuery) && (
                             <button type="button" className="navbar-search-empty-btn" onClick={handleSearchSubmit}>
-                              Try AI Overview
+                              {isSearchOverviewEnabled ? "Search with AI and other Vyoma sites" : "Search other Vyoma sites"}
                             </button>
                           )}
                           <button

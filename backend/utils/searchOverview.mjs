@@ -50,3 +50,12 @@ export function publicReferences(items) {
   }
   return [...unique.values()].sort((a, b) => Number(b.platform_id === "dsg") - Number(a.platform_id === "dsg"));
 }
+
+// Only the two partner catalogues belong here. A related hit never counts
+// as evidence for a generated answer.
+export function relatedReferences(items, sources = []) {
+  return publicReferences(items)
+    .filter(ref => ref.platform_id === "sfh" || ref.platform_id === "vyoma")
+    .filter(ref => !sources.some(source => source.url === ref.url))
+    .slice(0, 2);
+}

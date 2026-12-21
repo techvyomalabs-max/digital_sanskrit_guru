@@ -1,31 +1,38 @@
-# AI Overview for storefront search
+# Related links and AI Overview for storefront search
 
-The navbar and the results page continue to use the local catalogue. Submitting a search, selecting **View all**, or opening a results URL can also show a collapsible answer above the normal results. If no local suggestion matches, **Try AI Overview** appears beside **Browse All Categories**. Selecting an individual suggestion still opens its destination directly.
+The navbar still searches the local catalogue. Enter and **View all** preserve the original query. A submitted search can also show **On other Vyoma sites** and a separate, collapsible AI Overview. When autocomplete has no local matches, a search action appears beside **Browse All Categories**. Selecting an individual suggestion still opens it directly.
 
 ## Enable on staging
 
-1. Deploy the Express route and configure `VYOMA_SEARCH_OVERVIEW_TOKEN` in the **backend** environment. Use a dedicated server client allowed to call the assistant for `dsg` without a browser Origin. Limit it to the public sites needed for suggestions. Never put this credential in a Vite variable.
-2. Confirm the assistant has indexed the published DSG 2.0 products. The required endpoint is `POST /v1/chat`. The optional `POST /v1/search` adds up to two links from other permitted Vyoma sites. These links appear separately and cannot substantiate the answer.
-3. Set `VITE_SEARCH_OVERVIEW_ENABLED=true` at frontend build time. Point the existing `VITE_API_BASE_URL` or same-origin `/api` proxy to the updated DSG backend. The floating chat setting is independent.
-4. Rebuild, then verify the cases below. The default build makes no overview requests. Remove the server token and restart the backend to stop assistant calls immediately. Rebuild with the frontend flag unset to remove the UI.
+| Feature | Frontend build variable | Backend environment |
+| --- | --- | --- |
+| Related links only | `VITE_RELATED_SEARCH_ENABLED=true`, leave the AI flag unset | Set `VYOMA_RELATED_SEARCH_TOKEN` to a server client permitted to search the public DSG, Sanskrit From Home and Vyoma.org catalogues. |
+| Related links and AI Overview | `VITE_SEARCH_OVERVIEW_ENABLED=true` | Set `VYOMA_SEARCH_OVERVIEW_TOKEN` for DSG chat. The catalogue lookup uses `VYOMA_RELATED_SEARCH_TOKEN` if present and falls back to the overview token. A DSG-only token cannot retrieve the other sites. |
+| Neither | Leave both flags unset | Remove unused tokens and restart the backend. |
+
+1. Deploy the search service with `POST /v1/search` supporting `mode: "related"`. Confirm the two partner catalogues contain current public titles. Enable `POST /v1/chat` only for generated answers and check that the published DSG 2.0 products are indexed before testing citations.
+2. Configure the DSG Express backend with the server credentials above. Use clients allowed to call the service without a browser Origin. Never put a credential in a Vite variable.
+3. Set the chosen frontend flag at build time. Point the existing `VITE_API_BASE_URL` or same-origin `/api` proxy to the updated DSG backend. Rebuild. The floating chat setting is independent.
+4. To roll back to local search, rebuild with both flags unset. Remove both server tokens and restart the backend to stop outgoing calls immediately.
 
 ## Request and fallback behaviour
 
-- The browser posts only the submitted query to `/api/search/overview` once the catalogue loads. The backend fixes the platform to `dsg` and sends no visitor credentials, history, page URL or session identifier. Common account, order, contact and payment patterns are excluded on both sides. These checks are heuristic. Do not enter sensitive details in search.
-- The original wording goes to the assistant. Local spelling correction and transliteration still drive the product list. The panel has English, Hindi, Sanskrit, Kannada, Tamil and Telugu labels. The assistant determines the reply language and may fall back to English. A localized label does not guarantee a translation.
-- Only cited answers are shown. Product links must match the catalogue loaded by the page. They stay on the current storefront, including on preview deployments. Other approved Vyoma sites open in a new tab.
-- The backend limits overview requests by IP and waits up to 12 seconds for the answer and 1.8 seconds for the parallel catalogue lookup. An unavailable, late, unsupported or uncited answer leaves the local results in place. A category filter hides the general answer. Returning to **All** restores it.
+- The browser submits the original query to `/api/search/related` independently of the product list and `/api/search/overview`. The related lookup requests up to two public matches, one per partner when both qualify. A blank result or lookup failure hides only that section. The links remain usable if there are no matching products or if an AI answer is slow, missing, uncited or stale.
+- The overview uses only its own citations. DSG product links must match the public catalogue loaded by the page and stay on the current storefront. The browser suppresses duplicate partner links already shown as citations. Other approved Vyoma sites open in a new tab.
+- Both backend routes fix the platform to `dsg` and forward no visitor credentials, history, page URL or session identifier. Common account, order, contact and payment patterns are excluded on both sides. The checks are heuristic. Do not enter sensitive information in search.
+- Both requests have independent IP limits and deadlines. The backend allows four seconds for related titles and twelve seconds for the assistant. Changing the sort or department does not repeat either lookup. A department filter hides both panels until the shopper returns to **All**.
+- Local spelling correction and transliteration still drive product matches. UI labels support English, Hindi, Sanskrit, Kannada, Tamil and Telugu. The assistant determines its answer language and may fall back to English.
 
 ## Reproduce
 
-Run `node --test backend/tests/searchOverview.test.js` for credential-free tests. Run `npm test --prefix backend` for the full suite and `VITE_SEARCH_OVERVIEW_ENABLED=true npm run build` for the enabled build.
+Run `node --test backend/tests/searchOverview.test.js` for credential-free tests and `npm test --prefix backend` for the full suite. Build each mode in the table with `npm run build`.
 
 | Action | Expected result |
 | --- | --- |
-| Type `ಗೀತಾ`, pause, then select **View all**. Repeat with Enter. | Local suggestions require no overview request. Both submissions keep `ಗೀತಾ` in the query. The native language banner and product matches remain. |
-| Try `गीता की पुस्तक`, `கீதை`, `గీత` and `Gītā`. | Inspect the request body for the original text. For a cited answer, check the language, the source title and its destination. |
-| Search for `Bhagavad Gita flipbook` and then `Bhagavad Gita web audio`. | Check the linked edition against the catalogue. A flipbook link should never take the visitor to the audio listing. |
-| Search for `gita`, change department, try each of the five sorts, then choose **All**. | Product count, order, URL parameters and department remain under the local search controls. No extra overview request occurs. |
-| Search for `gitta` and choose the original spelling. Highlight an autocomplete suggestion with the arrow keys and press Enter. | The spelling override works. A selected suggestion opens directly. |
-| Submit `my orders` or `reader@example.org`. | No overview request. Regular search and help pages remain available. |
-| Throttle the first search, submit a different query, then clear the search. Block the overview endpoint and repeat. | No stale answer appears. Product cards, filters, sort and the empty state still work. |
+| With links alone enabled, search for a known SFH course or Vyoma programme absent from DSG. Try `Gita class` and `annual reports` where indexed. | The relevant site opens from **On other Vyoma sites**. The page can report zero DSG products. No chat request occurs. |
+| Use a fixture with a matching course and event, no local matches and the AI endpoint blocked. | Both links appear independently of the answer. Repeat with AI returning no citations or a withdrawn product. |
+| Block only the related endpoint, then try a query with no matches on any site. | Local search and a valid cited overview still work. No empty partner panel or generic homepage links appear. |
+| Type `ಗೀತಾ`, pause, then select **View all**. Repeat with Enter, `गीता की पुस्तक`, `கீதை`, `గీత` and `Gītā`. | No remote lookup while typing. Both submission paths preserve the original text. Check each destination against its title and format. |
+| Compare `Bhagavad Gita flipbook` and `Bhagavad Gita web audio`. | The cited products open the correct editions. |
+| Search for `gita`, change department, try all five sorts and choose **All**. Try `gitta` and choose the original spelling. | Counts, ordering, spelling override and URL parameters remain under the local controls. |
+| Submit `my orders` or `reader@example.org`. Throttle a public search, submit a different query, then clear it. | Neither request runs for excluded queries. A late response cannot replace newer results. |

@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, ChevronDown, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { apiBaseUrl } from "../lib/api";
 import { readOverview } from "../utils/searchOverview";
+import { detectIndicScript } from "../utils/indicSearch";
+import { isSearchOverviewEnabled } from "../utils/chatbotEnabled";
+import { relatedReferences } from "../../backend/utils/searchOverview.mjs";
 
 const labels = {
   English: ["AI Overview", "Preparing an overview…", "Sources", "On other Vyoma sites"],
@@ -32,23 +35,20 @@ function References({ title, items }) {
   );
 }
 
-// Keyed by the submitted query. Sort and department changes keep this instance
-// alive, so returning to All restores the same answer without a second request.
-export default function SearchOverview({ query, products, language, filtered }) {
-  const [result, setResult] = useState(undefined);
-  const [title, loading, sources, related] = labels[language] || labels.English;
-
+function useSearchResponse(query, resource, timeoutMs) {
+  const [result, setResult] = useState();
   useEffect(() => {
+    if (!query) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => {
       controller.abort();
       setResult(null);
-    }, 15000);
+    }, timeoutMs);
 
     // Coalesce rapid navigation and React Strict Mode's initial effect replay.
     const start = setTimeout(async () => {
       try {
-        const response = await fetch(apiBaseUrl + "/api/search/overview", {
+        const response = await fetch(apiBaseUrl + "/api/search/" + resource, {
           method: "POST",
           credentials: "omit",
           referrerPolicy: "no-referrer",
@@ -59,7 +59,7 @@ export default function SearchOverview({ query, products, language, filtered }) 
           signal: controller.signal
         });
         const data = response.status === 200 ? await response.json() : null;
-        if (!controller.signal.aborted) setResult(readOverview(data, products));
+        if (!controller.signal.aborted) setResult(data);
       } catch {
         if (!controller.signal.aborted) setResult(null);
       } finally {
@@ -71,22 +71,42 @@ export default function SearchOverview({ query, products, language, filtered }) 
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [query, products]);
+  }, [query, resource, timeoutMs]);
+  return result;
+}
 
-  if (filtered || result === null) return null;
-  if (!result) return <div className="search-overview-loading" role="status">{loading}</div>;
-
+// The page keys this component by query. Changing the department or sort
+// keeps both requests alive and returning to All restores the same results.
+export default function SearchOverview({ query, products, language, filtered }) {
+  // An empty or failed product catalogue supplies no local language hint.
+  const locale = language || detectIndicScript(query).language;
+  const [title, loading, sources, related] = labels[locale] || labels.English;
+  const catalogue = useSearchResponse(query, "related", 5500);
+  const ask = isSearchOverviewEnabled && Boolean(products);
+  const answer = useSearchResponse(ask ? query : "", "overview", 15000);
+  const result = useMemo(() => products && readOverview(answer, products), [answer, products]);
+  const links = relatedReferences(catalogue?.related, result?.sources);
+  if (filtered) return null;
   return (
-    <details className="search-overview" open>
-      <summary>
-        <Sparkles size={18} aria-hidden="true" /> {title}
-        <ChevronDown size={18} aria-hidden="true" />
-      </summary>
-      <div className="search-overview-body">
-        <p dir="auto">{result.text}</p>
-        <References title={sources} items={result.sources} />
-        <References title={related} items={result.related} />
-      </div>
-    </details>
+    <>
+      {ask && answer === undefined && <div className="search-overview-loading" role="status">{loading}</div>}
+      {result && (
+        <details className="search-overview" open>
+          <summary>
+            <Sparkles size={18} aria-hidden="true" /> {title}
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
+          <div className="search-overview-body">
+            <p dir="auto">{result.text}</p>
+            <References title={sources} items={result.sources} />
+          </div>
+        </details>
+      )}
+      {links.length > 0 && (
+        <section className="search-related" aria-label={related}>
+          <References title={related} items={links} />
+        </section>
+      )}
+    </>
   );
 }

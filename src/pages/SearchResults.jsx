@@ -23,7 +23,7 @@ import {
 import ProductCard from "../components/ProductCard";
 import SearchOverview from "../components/SearchOverview";
 import { getOverviewQuery } from "../utils/searchOverview";
-import { isSearchOverviewEnabled } from "../utils/chatbotEnabled";
+import { isRelatedSearchEnabled } from "../utils/chatbotEnabled";
 import "./Home.css";
 import "./SearchResults.css";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
@@ -68,7 +68,7 @@ function SearchResults() {
   const navigate = useNavigate();
 
   const query = (searchParams.get("q") || searchParams.get("search") || "").trim();
-  const overviewQuery = isSearchOverviewEnabled && getOverviewQuery(query);
+  const overviewQuery = isRelatedSearchEnabled && getOverviewQuery(query);
   const noCorrect = searchParams.get("no_correct") === "1";
   const defaultSort = "relevance";
 
@@ -300,11 +300,11 @@ function SearchResults() {
           </div>
         )}
 
-        {overviewQuery && !isLoadingProducts && !loadFailed && (
+        {overviewQuery && (
           <SearchOverview
             key={overviewQuery}
             query={overviewQuery}
-            products={products}
+            products={isLoadingProducts || loadFailed ? null : products}
             language={detectedLanguage?.name}
             filtered={Boolean(activeCategory && activeCategory !== "All")}
           />
@@ -457,7 +457,7 @@ function SearchResults() {
                 ) : (
                   <div className="search-empty-state-wrap">
                     <div className="home-empty-state">
-                      <strong>No results for "{query}"</strong>
+                      <strong>No matching DSG products for "{query}"</strong>
                       <p className="search-empty-tips">
                         Check the spelling or try fewer words. You can search without accents, for example 'gita' finds 'Gītā'.
                       </p>

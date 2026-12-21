@@ -47,5 +47,5 @@ export function readOverview(data, products) {
 
   const text = answerText(data.message, sources);
   if (!text) return null;
-  return { text, sources, related: publicReferences(data.related).filter(ref => ref.platform_id !== "dsg") };
+  return { text, sources };
 }
