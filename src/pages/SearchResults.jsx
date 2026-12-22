@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Lightbulb, RefreshCw, WifiOff } from "lucide-react";
+import { ArrowUpDown, LayoutGrid, Lightbulb, RefreshCw, SlidersHorizontal, WifiOff, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { fetchPublicCatalog } from "../utils/productCatalog";
 import {
@@ -25,10 +25,12 @@ import SearchOverview from "../components/SearchOverview";
 import { getOverviewQuery } from "../utils/searchOverview";
 import { isRelatedSearchEnabled } from "../utils/chatbotEnabled";
 import "./Home.css";
+// Same layout as the Collection page (sidebar, header, toolbar, grid), plus the search-only parts
+import "./Collection.css";
 import "./SearchResults.css";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { searchWebsite } from "../utils/searchText";
-import { CategoryIcon } from "../utils/categoryIcons";
+import { CategoryIcon, getCategoryIcon } from "../utils/categoryIcons";
 
 const VALID_SORT_OPTIONS = ["relevance", "latest", "rating", "priceLow", "priceHigh"];
 
@@ -64,6 +66,7 @@ function SearchResults() {
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -228,257 +231,323 @@ function SearchResults() {
       .slice(0, 4);
   }, [products]);
 
-  return (
-    <div className="home-page search-results-page">
-      <section className="search-results-shell">
-        <div className="search-results-header">
-          <div>
-            <span className="search-results-kicker">Search results</span>
-            <h1>{query ? `Results for "${query}"` : "Search the catalog"}</h1>
-            <p>
-              {query
-                ? `${sortedProducts.length} product${sortedProducts.length === 1 ? "" : "s"} matched your search.`
-                : "Use the search box in the navbar to find products by name or description."}
-            </p>
-          </div>
+  const filteredByCategory = Boolean(activeCategory && activeCategory !== "All");
+  const sortSelect = (id) => (
+    <div className={`collection-sort-box${id.endsWith("mobile") ? " collection-sort-box-mobile" : ""}`}>
+      <label htmlFor={id} aria-label="Sort by" style={{ display: "inline-flex" }}>
+        <ArrowUpDown size={16} className="lucide-icon" style={{ color: "var(--site-text-soft)" }} />
+      </label>
+      <select id={id} value={sortOption} onChange={(e) => handleSortChange(e.target.value)}>
+        <option value="relevance">Best match</option>
+        <option value="latest">Latest</option>
+        <option value="rating">Highest Rated</option>
+        <option value="priceLow">Price: Low to High</option>
+        <option value="priceHigh">Price: High to Low</option>
+      </select>
+    </div>
+  );
 
-          <div className={`search-results-actions${query ? " has-query" : ""}`}>
-            <Link className="search-results-home-link" to="/">
-              Back to Home
-            </Link>
+  return (
+    <div className="collection-page search-results-page">
+      <section className="collection-shell">
+        <div className="collection-content">
+          {query && isMobileFilterOpen ? (
+            <button
+              type="button"
+              className="collection-filter-backdrop"
+              aria-label="Close filters"
+              onClick={() => setIsMobileFilterOpen(false)}
+            />
+          ) : null}
+
+          {query && (
+            <aside className={`collection-sidebar${isMobileFilterOpen ? " open" : ""}`}>
+              <div className="collection-sidebar-card">
+                <div className="collection-mobile-filter-head">
+                  <h3>Filters</h3>
+                  <button type="button" onClick={() => setIsMobileFilterOpen(false)} aria-label="Close filters">
+                    <X size={18} className="lucide-icon" />
+                  </button>
+                </div>
+
+                <h3 className="collection-category-title">Department</h3>
+                <div className="collection-device-row" role="list">
+                  {categories.map((category) => {
+                    const Icon = category === "All" ? LayoutGrid : getCategoryIcon(category);
+                    const isActive = activeCategory === category;
+                    return (
+                      <button
+                        key={category}
+                        type="button"
+                        role="listitem"
+                        className={isActive ? "active" : ""}
+                        aria-current={isActive ? "true" : undefined}
+                        onClick={() => {
+                          handleCategorySelect(category);
+                          setIsMobileFilterOpen(false);
+                        }}
+                      >
+                        <span className="collection-category-icon" aria-hidden="true">
+                          <Icon size={16} />
+                        </span>
+                        <span className="collection-category-name">{category === "All" ? "All results" : category}</span>
+                        <span className="collection-category-count">
+                          {category === "All" ? searchMatchedProducts.length : categoryCounts[category] || 0}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  className="collection-mobile-reset-btn"
+                  onClick={() => {
+                    handleCategorySelect("All");
+                    setIsMobileFilterOpen(false);
+                  }}
+                >
+                  Reset filters
+                </button>
+                <button type="button" className="collection-mobile-apply-btn" onClick={() => setIsMobileFilterOpen(false)}>
+                  View {sortedProducts.length} item{sortedProducts.length === 1 ? "" : "s"}
+                </button>
+              </div>
+            </aside>
+          )}
+
+          <div className="collection-main-col">
+            <div className="collection-head">
+              <div>
+                <span className="collection-kicker">Search results</span>
+                <h1>{query ? `Results for "${query}"` : "Search the catalog"}</h1>
+                <p>
+                  {query
+                    ? isLoadingProducts
+                      ? "Searching the catalog…"
+                      : `${searchMatchedProducts.length} product${searchMatchedProducts.length === 1 ? "" : "s"} matched your search.`
+                    : "Use the search box at the top to find products by name or description."}
+                </p>
+              </div>
+              <Link to="/" className="collection-back-link">
+                Back to Home
+              </Link>
+            </div>
+
+            {isIndicSearch && detectedLanguage && (
+              <div className="search-results-multilingual-banner" role="status">
+                <div className="search-results-multilingual-content">
+                  <span className="search-results-multilingual-badge">
+                    <Globe size={14} /> {detectedLanguage.name} AI Search
+                  </span>
+                  <span className="search-results-multilingual-title">
+                    Showing results for <strong>&ldquo;{effectiveQuery}&rdquo;</strong>
+                  </span>
+                </div>
+                <div className="search-results-multilingual-actions">
+                  <span>
+                    Original query: &ldquo;{query}&rdquo; &bull; Recognized Script: <strong>{detectedLanguage.script} ({detectedLanguage.nativeName})</strong>
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {isAutoCorrected && (
+              <div className="search-results-autocorrect-banner" role="alert">
+                <div className="search-results-autocorrect-content">
+                  <span className="search-results-autocorrect-badge">
+                    <Sparkles size={14} /> AI Auto-Corrected
+                  </span>
+                  <span className="search-results-autocorrect-title">
+                    Showing results for <strong>&ldquo;{effectiveQuery}&rdquo;</strong>
+                  </span>
+                </div>
+                <div className="search-results-autocorrect-actions">
+                  <span>Searched for &ldquo;{query}&rdquo; &bull; </span>
+                  <button
+                    type="button"
+                    className="search-results-autocorrect-link"
+                    onClick={() => {
+                      const nextParams = new URLSearchParams(searchParams);
+                      nextParams.set("q", query);
+                      nextParams.set("no_correct", "1");
+                      setSearchParams(nextParams);
+                    }}
+                  >
+                    Search for original &ldquo;{query}&rdquo; instead
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {overviewQuery && (
+              <SearchOverview
+                key={overviewQuery}
+                query={overviewQuery}
+                products={isLoadingProducts || loadFailed ? null : products}
+                language={detectedLanguage?.name}
+                filtered={filteredByCategory}
+              />
+            )}
+
+            {/* Matching Categories & Formats */}
+            {matchingCategories.length > 0 && (
+              <div className="search-results-categories-section">
+                <span className="search-results-categories-title">
+                  <Grid size={14} /> Matching Categories:
+                </span>
+                <div className="search-results-category-chips">
+                  {matchingCategories.map((cat) => (
+                    <Link key={cat.name} to={cat.url} className="search-results-category-chip">
+                      <span className="search-results-chip-icon"><CategoryIcon category={cat.name} size={15} aria-hidden="true" /></span>
+                      <span className="search-results-chip-name">{cat.name}</span>
+                      {cat.count > 0 && <span className="search-results-chip-count">({cat.count})</span>}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Matching Website Content & Pages */}
+            {matchingPages.length > 0 && (
+              <div className="search-results-pages-section">
+                <div className="search-results-pages-header">
+                  <BookOpen size={14} />
+                  <span>Related Website Pages & Help ({matchingPages.length})</span>
+                </div>
+                <div className="search-results-pages-grid">
+                  {matchingPages.map((page) => (
+                    <Link key={page.id} to={page.url} className="search-results-page-card">
+                      <div className="search-results-page-card-icon">
+                        {page.icon === "Truck" && <Truck size={18} />}
+                        {page.icon === "BookOpen" && <BookOpen size={18} />}
+                        {page.icon === "HelpCircle" && <HelpCircle size={18} />}
+                        {page.icon === "Mail" && <Mail size={18} />}
+                        {page.icon === "Package" && <Package size={18} />}
+                        {page.icon === "User" && <User size={18} />}
+                        {page.icon === "Heart" && <Heart size={18} />}
+                        {page.icon === "ShoppingCart" && <ShoppingCart size={18} />}
+                        {page.icon === "Gift" && <Gift size={18} />}
+                        {page.icon === "Info" && <Info size={18} />}
+                        {page.icon === "Shield" && <Shield size={18} />}
+                        {page.icon === "FileText" && <FileText size={18} />}
+                      </div>
+                      <div className="search-results-page-card-content">
+                        <div className="search-results-page-card-title-row">
+                          <h4>{page.title}</h4>
+                          {page.badge && <span className="search-results-page-card-badge">{page.badge}</span>}
+                        </div>
+                        <p>{page.description}</p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {query && (
-              <button type="button" onClick={() => navigate("/")}>
-                Clear search
-              </button>
+              <div className="collection-main">
+                <div className="collection-mobile-toolbar">
+                  <button
+                    type="button"
+                    className="collection-mobile-filter-btn"
+                    onClick={() => setIsMobileFilterOpen(true)}
+                    aria-label="Filters"
+                  >
+                    <SlidersHorizontal size={18} className="lucide-icon" />
+                    {filteredByCategory ? <span className="filter-badge">1</span> : null}
+                  </button>
+                  {sortSelect("search-results-sort-mobile")}
+                </div>
+
+                <div className="collection-main-head">
+                  <div>
+                    <div className="collection-results-meta" role="status" aria-live="polite">
+                      Showing {sortedProducts.length} of {searchMatchedProducts.length}
+                      {filteredByCategory ? ` in ${activeCategory}` : ""}
+                    </div>
+                    {filteredByCategory ? (
+                      <div className="collection-active-filters">
+                        <button
+                          type="button"
+                          className="collection-filter-chip"
+                          onClick={() => handleCategorySelect("All")}
+                          aria-label={`Remove ${activeCategory} filter`}
+                        >
+                          {activeCategory}
+                          <X size={14} className="ui-inline-icon-end" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="collection-head-actions">
+                    <button type="button" className="collection-clear-btn" onClick={() => navigate("/collection")}>
+                      Clear search
+                    </button>
+                    {sortSelect("search-results-sort")}
+                  </div>
+                </div>
+
+                <div
+                  className="collection-grid"
+                  {...(isLoadingProducts
+                    ? { role: "status", "aria-busy": "true", "aria-label": `Searching for "${query}"...` }
+                    : {})}
+                >
+                  {isLoadingProducts ? (
+                    Array.from({ length: 8 }).map((_, index) => (
+                      <div key={`search-skeleton-${index}`} className="ux-card-skeleton" aria-hidden="true">
+                        <span className="ux-skeleton" />
+                        <span className="ux-skeleton" />
+                        <span className="ux-skeleton" />
+                        <span className="ux-skeleton" />
+                      </div>
+                    ))
+                  ) : loadFailed ? (
+                    <div className="ux-state" role="alert">
+                      <span className="ux-state-icon" aria-hidden="true">
+                        <WifiOff size={32} />
+                      </span>
+                      <h2>We couldn't load the results</h2>
+                      <p>This may be a brief connection problem. Please try again.</p>
+                      <div className="ux-state-actions">
+                        <button type="button" className="ux-btn ux-btn-primary" onClick={retrySearch}>
+                          <RefreshCw size={18} aria-hidden="true" />
+                          Try again
+                        </button>
+                      </div>
+                    </div>
+                  ) : sortedProducts.length > 0 ? (
+                    sortedProducts.map((product) => (
+                      <ProductCard key={product._id} product={product} showDescription={false} variant="home" />
+                    ))
+                  ) : (
+                    <div className="search-empty-state-wrap">
+                      <div className="home-empty-state">
+                        <strong>No matching DSG products for "{query}"</strong>
+                        <p className="search-empty-tips">
+                          Check the spelling or try fewer words. You can search without accents, for example 'gita' finds 'Gītā'.
+                        </p>
+                      </div>
+
+                      {popularProducts.length > 0 && (
+                        <div className="search-popular-section">
+                          <h2 className="search-popular-title">You may also like</h2>
+                          <div className="collection-grid search-popular-grid">
+                            {popularProducts.map((product) => (
+                              <ProductCard key={product._id} product={product} showDescription={false} variant="home" />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         </div>
-
-        {isIndicSearch && detectedLanguage && (
-          <div className="search-results-multilingual-banner" role="status">
-            <div className="search-results-multilingual-content">
-              <span className="search-results-multilingual-badge">
-                <Globe size={14} /> {detectedLanguage.name} AI Search
-              </span>
-              <span className="search-results-multilingual-title">
-                Showing results for <strong>&ldquo;{effectiveQuery}&rdquo;</strong>
-              </span>
-            </div>
-            <div className="search-results-multilingual-actions">
-              <span>
-                Original query: &ldquo;{query}&rdquo; &bull; Recognized Script: <strong>{detectedLanguage.script} ({detectedLanguage.nativeName})</strong>
-              </span>
-            </div>
-          </div>
-        )}
-
-        {isAutoCorrected && (
-          <div className="search-results-autocorrect-banner" role="alert">
-            <div className="search-results-autocorrect-content">
-              <span className="search-results-autocorrect-badge">
-                <Sparkles size={14} /> AI Auto-Corrected
-              </span>
-              <span className="search-results-autocorrect-title">
-                Showing results for <strong>&ldquo;{effectiveQuery}&rdquo;</strong>
-              </span>
-            </div>
-            <div className="search-results-autocorrect-actions">
-              <span>Searched for &ldquo;{query}&rdquo; &bull; </span>
-              <button
-                type="button"
-                className="search-results-autocorrect-link"
-                onClick={() => {
-                  const nextParams = new URLSearchParams(searchParams);
-                  nextParams.set("q", query);
-                  nextParams.set("no_correct", "1");
-                  setSearchParams(nextParams);
-                }}
-              >
-                Search for original &ldquo;{query}&rdquo; instead
-              </button>
-            </div>
-          </div>
-        )}
-
-        {overviewQuery && (
-          <SearchOverview
-            key={overviewQuery}
-            query={overviewQuery}
-            products={isLoadingProducts || loadFailed ? null : products}
-            language={detectedLanguage?.name}
-            filtered={Boolean(activeCategory && activeCategory !== "All")}
-          />
-        )}
-
-        {/* Matching Categories & Formats */}
-        {matchingCategories.length > 0 && (
-          <div className="search-results-categories-section">
-            <span className="search-results-categories-title">
-              <Grid size={14} /> Matching Categories:
-            </span>
-            <div className="search-results-category-chips">
-              {matchingCategories.map((cat) => (
-                <Link key={cat.name} to={cat.url} className="search-results-category-chip">
-                  <span className="search-results-chip-icon"><CategoryIcon category={cat.name} size={15} aria-hidden="true" /></span>
-                  <span className="search-results-chip-name">{cat.name}</span>
-                  {cat.count > 0 && <span className="search-results-chip-count">({cat.count})</span>}
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Matching Website Content & Pages */}
-        {matchingPages.length > 0 && (
-          <div className="search-results-pages-section">
-            <div className="search-results-pages-header">
-              <BookOpen size={14} />
-              <span>Related Website Pages & Help ({matchingPages.length})</span>
-            </div>
-            <div className="search-results-pages-grid">
-              {matchingPages.map((page) => (
-                <Link key={page.id} to={page.url} className="search-results-page-card">
-                  <div className="search-results-page-card-icon">
-                    {page.icon === "Truck" && <Truck size={18} />}
-                    {page.icon === "BookOpen" && <BookOpen size={18} />}
-                    {page.icon === "HelpCircle" && <HelpCircle size={18} />}
-                    {page.icon === "Mail" && <Mail size={18} />}
-                    {page.icon === "Package" && <Package size={18} />}
-                    {page.icon === "User" && <User size={18} />}
-                    {page.icon === "Heart" && <Heart size={18} />}
-                    {page.icon === "ShoppingCart" && <ShoppingCart size={18} />}
-                    {page.icon === "Gift" && <Gift size={18} />}
-                    {page.icon === "Info" && <Info size={18} />}
-                    {page.icon === "Shield" && <Shield size={18} />}
-                    {page.icon === "FileText" && <FileText size={18} />}
-                  </div>
-                  <div className="search-results-page-card-content">
-                    <div className="search-results-page-card-title-row">
-                      <h4>{page.title}</h4>
-                      {page.badge && <span className="search-results-page-card-badge">{page.badge}</span>}
-                    </div>
-                    <p>{page.description}</p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {query && (
-          <div className="search-results-layout">
-            <aside className="search-results-sidebar">
-              <h3>Department</h3>
-              <div className="search-results-category-list">
-                {categories.map((category) => (
-                  <button
-                    key={category}
-                    type="button"
-                    aria-pressed={activeCategory === category}
-                    className={activeCategory === category ? "active" : ""}
-                    onClick={() => handleCategorySelect(category)}
-                  >
-                    {category === "All"
-                      ? "All"
-                      : `${category} (${categoryCounts[category] || 0})`}
-                  </button>
-                ))}
-              </div>
-            </aside>
-
-            <div className="search-results-main">
-              <div className="search-results-toolbar">
-                <span role="status" aria-live="polite">
-                  {sortedProducts.length} result{sortedProducts.length === 1 ? "" : "s"} of {products.length}
-                  {activeCategory && activeCategory !== "All" ? ` in ${activeCategory}` : ""}
-                </span>
-
-                <div className="search-results-sort">
-                  <label htmlFor="search-results-sort">Sort by</label>
-                  <select
-                    id="search-results-sort"
-                    value={sortOption}
-                    onChange={(e) => handleSortChange(e.target.value)}
-                  >
-                    <option value="relevance">Best match</option>
-                    <option value="latest">Latest</option>
-                    <option value="rating">Highest Rated</option>
-                    <option value="priceLow">Price: Low to High</option>
-                    <option value="priceHigh">Price: High to Low</option>
-                  </select>
-                </div>
-              </div>
-
-              <div
-                className="search-results-grid"
-                {...(isLoadingProducts
-                  ? {
-                      role: "status",
-                      "aria-busy": "true",
-                      "aria-label": query ? `Searching for "${query}"...` : "Searching the catalog..."
-                    }
-                  : {})}
-              >
-                {isLoadingProducts ? (
-                  Array.from({ length: 8 }).map((_, index) => (
-                    <div
-                      key={`search-skeleton-${index}`}
-                      className="home-skeleton-card search-skeleton-card"
-                      aria-hidden="true"
-                    >
-                      <span className="home-skeleton home-skeleton-image" />
-                      <span className="home-skeleton home-skeleton-line short" />
-                      <span className="home-skeleton home-skeleton-line" />
-                      <span className="home-skeleton home-skeleton-line medium" />
-                    </div>
-                  ))
-                ) : loadFailed ? (
-                  <div className="ux-state" role="alert">
-                    <span className="ux-state-icon" aria-hidden="true">
-                      <WifiOff size={32} />
-                    </span>
-                    <h2>We couldn't load the results</h2>
-                    <p>This may be a brief connection problem. Please try again.</p>
-                    <div className="ux-state-actions">
-                      <button
-                        type="button"
-                        className="ux-btn ux-btn-primary"
-                        onClick={retrySearch}
-                      >
-                        <RefreshCw size={18} aria-hidden="true" />
-                        Try again
-                      </button>
-                    </div>
-                  </div>
-                ) : sortedProducts.length > 0 ? (
-                  sortedProducts.map((product) => (
-                    <ProductCard key={product._id} product={product} variant="search" />
-                  ))
-                ) : (
-                  <div className="search-empty-state-wrap">
-                    <div className="home-empty-state">
-                      <strong>No matching DSG products for "{query}"</strong>
-                      <p className="search-empty-tips">
-                        Check the spelling or try fewer words. You can search without accents, for example 'gita' finds 'Gītā'.
-                      </p>
-                    </div>
-
-                    {popularProducts.length > 0 && (
-                      <div className="search-popular-section">
-                        <h2 className="search-popular-title">You may also like</h2>
-                        <div className="search-popular-grid">
-                          {popularProducts.map((product) => (
-                            <ProductCard key={product._id} product={product} variant="search" />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
       </section>
     </div>
   );
