@@ -21,10 +21,13 @@ import {
   Languages
 } from "lucide-react";
 import ProductCard from "../components/ProductCard";
+import SearchOverview from "../components/SearchOverview";
+import { getOverviewQuery } from "../utils/searchOverview";
+import { isRelatedSearchEnabled } from "../utils/chatbotEnabled";
 import "./Home.css";
 import "./SearchResults.css";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
-import { scoreProduct, getSearchSuggestion, searchWebsite } from "../utils/searchText";
+import { searchWebsite } from "../utils/searchText";
 import { CategoryIcon } from "../utils/categoryIcons";
 
 const VALID_SORT_OPTIONS = ["relevance", "latest", "rating", "priceLow", "priceHigh"];
@@ -65,6 +68,7 @@ function SearchResults() {
   const navigate = useNavigate();
 
   const query = (searchParams.get("q") || searchParams.get("search") || "").trim();
+  const overviewQuery = isRelatedSearchEnabled && getOverviewQuery(query);
   const noCorrect = searchParams.get("no_correct") === "1";
   const defaultSort = "relevance";
 
@@ -296,6 +300,16 @@ function SearchResults() {
           </div>
         )}
 
+        {overviewQuery && (
+          <SearchOverview
+            key={overviewQuery}
+            query={overviewQuery}
+            products={isLoadingProducts || loadFailed ? null : products}
+            language={detectedLanguage?.name}
+            filtered={Boolean(activeCategory && activeCategory !== "All")}
+          />
+        )}
+
         {/* Matching Categories & Formats */}
         {matchingCategories.length > 0 && (
           <div className="search-results-categories-section">
@@ -443,7 +457,7 @@ function SearchResults() {
                 ) : (
                   <div className="search-empty-state-wrap">
                     <div className="home-empty-state">
-                      <strong>No results for "{query}"</strong>
+                      <strong>No matching DSG products for "{query}"</strong>
                       <p className="search-empty-tips">
                         Check the spelling or try fewer words. You can search without accents, for example 'gita' finds 'Gītā'.
                       </p>
