@@ -1109,6 +1109,10 @@ body.category-menu-open {
   transition: all 0.15s ease;
 }
 
+.navbar-search-empty-btn + .navbar-search-empty-btn {
+  margin: 4px;
+}
+
 .navbar-search-empty-btn:hover {
   background: var(--site-surface, #ffffff);
   border-color: var(--site-link, #b45309);
