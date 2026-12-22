@@ -124,21 +124,26 @@ export const PAGE_TOURS = {
     ]
   },
 
+  // The search page uses the Collection layout, so its parts are found inside .search-results-page
   search: {
-    requires: [".search-results-grid", ".search-empty-state-wrap"],
+    requires: [".search-results-page .collection-grid", ".search-empty-state-wrap"],
     steps: [
       {
-        selectors: [".search-results-sidebar", ".search-results-category-chips"],
+        selectors: [
+          ".search-results-page .collection-sidebar-card",
+          ".search-results-page .collection-mobile-filter-btn",
+          ".search-results-category-chips"
+        ],
         title: "Filter your results",
         description: "Pick a category to see only matching items."
       },
       {
-        selectors: [".search-results-sort"],
+        selectors: [".search-results-page .collection-sort-box", ".search-results-page .collection-sort-box-mobile"],
         title: "Sort",
         description: "Change the order of the results."
       },
       {
-        selectors: [".search-results-grid > :first-child"],
+        selectors: [".search-results-page .collection-grid > .product-card:first-child"],
         title: "Open a result",
         description: "Tap an item to see its formats and details."
       },
