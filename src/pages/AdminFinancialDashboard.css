@@ -1030,3 +1030,25 @@ body.admin-dark .fin-warning-invoices {
     max-width: none;
   }
 }
+
+/* Store (DSG) / OnDemand switch, and the OnDemand tab's report bar */
+.fin-source-tabs {
+  width: fit-content;
+  margin: 8px 0 4px;
+}
+
+.od-fin-intro {
+  padding: 16px 18px;
+}
+
+.od-fin-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.od-fin-export > p {
+  flex: 1 1 360px;
+}

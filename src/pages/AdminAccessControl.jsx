@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LayoutDashboard, TrendingUp, Wallet, Users, ShieldCheck, Package, Warehouse, PencilLine, Tag, Megaphone, Palette, Crown, Lock } from "lucide-react";
+import { LayoutDashboard, TrendingUp, Wallet, Users, ShieldCheck, Package, Warehouse, PencilLine, Tag, Megaphone, Palette, Crown, Lock, Usb, Printer } from "lucide-react";
 import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
@@ -18,6 +18,7 @@ const ALL_PAGES = [
   { key: "users", icon: Users, label: "User Insights", desc: "User activity metrics" },
   { key: "admin-access", icon: ShieldCheck, label: "Admin Roles", desc: "Admin access control" },
   { key: "orders", icon: Package, label: "Orders & Shipping", desc: "View & fulfill orders" },
+  { key: "ondemand", icon: Usb, label: "OnDemand", desc: "Device bundle orders, courses & prices" },
   { key: "products", icon: Warehouse, label: "Warehouse Products", desc: "View inventory" },
   { key: "add-products", icon: PencilLine, label: "Add & Edit Products", desc: "Create/edit items" },
   { key: "coupons", icon: Tag, label: "Discount Coupons", desc: "Manage coupons" },
@@ -249,13 +250,26 @@ function AdminAccessControl() {
                   type="radio"
                   name="adminLevelSelect"
                   value={2}
-                  checked={adminLevelSelect === 2}
+                  checked={adminLevelSelect === 2 && newAdminRole !== "Printer"}
                   onChange={() => {
                     setAdminLevelSelect(2);
                     setNewAdminRole("Custom Sub-Admin");
                   }}
                 />
                 <ShieldCheck size={15} className="ui-inline-icon" aria-hidden="true" />2nd Level Admin (Particular Page Access)
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontWeight: 600, fontSize: "14px", color: "var(--admin-text)" }}>
+                <input
+                  type="radio"
+                  name="adminLevelSelect"
+                  value="printer"
+                  checked={adminLevelSelect === 2 && newAdminRole === "Printer"}
+                  onChange={() => {
+                    setAdminLevelSelect(2);
+                    setNewAdminRole("Printer");
+                  }}
+                />
+                <Printer size={15} className="ui-inline-icon" aria-hidden="true" />Print shop (Printer: OnDemand Print Queue only)
               </label>
             </div>
 
@@ -279,7 +293,7 @@ function AdminAccessControl() {
                   placeholder="e.g. Order Support / Store Manager"
                   value={newAdminRole}
                   onChange={(e) => setNewAdminRole(e.target.value)}
-                  disabled={adminLevelSelect === 1}
+                  disabled={adminLevelSelect === 1 || newAdminRole === "Printer"}
                 />
               </div>
 
@@ -288,7 +302,13 @@ function AdminAccessControl() {
               </button>
             </div>
 
-            {adminLevelSelect === 2 && (
+            {adminLevelSelect === 2 && newAdminRole === "Printer" ? (
+              <p style={{ marginTop: "18px", fontSize: "13px", color: "var(--admin-muted)" }}>
+                A Printer sees only the OnDemand Print Queue: no prices, payments or other admin pages. Super admins get an email every time a Printer logs in, and every print is logged on the Printer Activity page.
+              </p>
+            ) : null}
+
+            {adminLevelSelect === 2 && newAdminRole !== "Printer" && (
               <div style={{ marginTop: "18px", padding: "16px", borderRadius: "10px", backgroundColor: "var(--admin-input-bg, #f9fafb)", border: "1px solid var(--admin-border)" }}>
                 <label className="make-admin-label" style={{ display: "block", marginBottom: "10px" }}>
                   Particular Page Permissions (Select pages to grant):
@@ -332,6 +352,8 @@ function AdminAccessControl() {
               <strong>Access Scope:</strong>
               {adminLevelSelect === 1 ? (
                 "1st Level Super Admin: Full unrestricted access to all pages, site settings, and user access management."
+              ) : newAdminRole === "Printer" ? (
+                "Printer: the OnDemand Print Queue only."
               ) : (
                 `2nd Level Sub-Admin (${newAdminRole}): Restricted access to ${allowedPagesSelect.length} selected pages (${allowedPagesSelect.join(", ")}).`
               )}

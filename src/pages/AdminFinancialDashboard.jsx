@@ -22,6 +22,7 @@ import "./AdminSalesDashboard.css";
 import "./AdminFinancialDashboard.css";
 import { downloadFromApi } from "../utils/downloadInvoice";
 import FinanceAdvancesPanel from "../components/admin/FinanceAdvancesPanel";
+import OnDemandFinanceTab from "../components/admin/OnDemandFinanceTab";
 import { fyLabel, fyRange, fyStartYearOf, quarterOf, recentFinancialYears, recentQuarters, todayInIndia } from "../utils/financialYear";
 
 ChartJS.register(
@@ -83,7 +84,10 @@ function formatWarningTooltip(warnings = []) {
 }
 
 function AdminFinancialDashboard() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  // OnDemand has its own tab, figures and endpoint; the Store (DSG) tab is unchanged
+  const [tab, setTab] = useState("store");
+  const canSeeOnDemand = Number(user?.adminLevel) === 1 || (Array.isArray(user?.allowedPages) && user.allowedPages.includes("ondemand"));
   const { alert: dialogAlert } = useDialog();
 
   const [data, setData] = useState(null);
@@ -354,10 +358,16 @@ function AdminFinancialDashboard() {
         <header className="fin-header-wrap">
           <div>
             <h1>Financial Dashboard</h1>
+            {canSeeOnDemand ? (
+              <div className="fin-period-toggle fin-source-tabs" role="tablist" aria-label="Business">
+                <button type="button" role="tab" aria-selected={tab === "store"} className={`fin-toggle-btn ${tab === "store" ? "active" : ""}`} onClick={() => setTab("store")}>Store (DSG)</button>
+                <button type="button" role="tab" aria-selected={tab === "ondemand"} className={`fin-toggle-btn ${tab === "ondemand" ? "active" : ""}`} onClick={() => setTab("ondemand")}>OnDemand</button>
+              </div>
+            ) : null}
             <p className="fin-subtitle">
               Tax ledger registers, Place of Supply compliance, and GSTR-1 credit note accounting.
             </p>
-            {data?.period && (
+            {tab === "store" && data?.period && (
               <div className="fin-period-indicator">
                 <span className="fin-indicator-badge">
                   <CalendarDays size={14} className="ui-inline-icon" aria-hidden="true" />Selected Period: <strong>{formatISTDate(data.period.from)}</strong> – <strong>{formatISTDate(data.period.to)}</strong>
@@ -457,6 +467,7 @@ function AdminFinancialDashboard() {
             </div>
 
             {/* Export Actions */}
+            {tab === "store" ? (
             <div className="fin-export-actions">
               <div className="fin-export-buttons-row">
                 <label className="fin-report-picker">
@@ -491,8 +502,14 @@ function AdminFinancialDashboard() {
                 Draft figures — confirm refund/credit-note, export and digital-sale treatment with your accountant before filing.
               </div>
             </div>
+            ) : null}
           </div>
         </header>
+
+        {tab === "ondemand" ? (
+          <OnDemandFinanceTab period={activePeriod} token={token} />
+        ) : (
+        <>
 
         {error && <p className="pricing-message error" style={{ margin: "0 0 20px" }}>{error}</p>}
 
@@ -1025,6 +1042,8 @@ function AdminFinancialDashboard() {
               </div>
             </div>
           </>
+        )}
+        </>
         )}
       </div>
     </div>

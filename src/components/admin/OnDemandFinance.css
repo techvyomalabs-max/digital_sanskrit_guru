@@ -1,0 +1,234 @@
+/* OnDemand tab of Finance & Taxes: views, filters, daily sales and the Razorpay check.
+   Only .od-* classes, so nothing here can change DSG's finance pages. */
+
+.od-fin-views {
+  display: inline-flex;
+  margin: 0 0 16px;
+  flex-wrap: wrap;
+}
+
+.od-fin-refreshing {
+  opacity: 0.6;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.od-fin-list-busy {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.od-fin-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+}
+
+.od-fin-pager span {
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+
+.od-fin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--admin-border-soft);
+}
+
+.od-fin-filters-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-muted);
+}
+
+.od-fin-filters select {
+  height: 36px;
+  padding: 0 30px 0 10px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background-color: var(--admin-surface, #fff);
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 13.5px;
+  max-width: 100%;
+}
+
+.od-fin-filters select:focus-visible,
+.od-fin-clear:focus-visible {
+  outline: 2px solid var(--admin-primary, #2563eb);
+  outline-offset: 1px;
+}
+
+.od-fin-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.od-fin-clear:hover {
+  background: var(--admin-border-soft);
+}
+
+.od-fin-filters-note {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  color: var(--admin-muted);
+}
+
+.od-fin-secondary {
+  background: transparent !important;
+  color: var(--admin-text) !important;
+  border: 1px solid var(--admin-border) !important;
+}
+
+/* Daily sales */
+.od-daily-table tr.is-quiet td {
+  color: var(--admin-muted);
+}
+
+.od-daily-bar-col {
+  min-width: 220px;
+}
+
+.od-daily-bar {
+  position: relative;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--admin-border-soft);
+  overflow: hidden;
+}
+
+.od-daily-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--admin-primary, #2563eb) 28%, transparent);
+  border-radius: 6px;
+}
+
+.od-daily-bar-amount {
+  position: relative;
+  display: block;
+  padding: 0 8px;
+  line-height: 26px;
+  font-family: monospace;
+  font-size: 13px;
+  color: var(--admin-text);
+  white-space: nowrap;
+}
+
+.od-daily-table tr.od-daily-total td {
+  font-weight: 700;
+  border-top: 2px solid var(--admin-border);
+  background: var(--admin-border-soft);
+}
+
+.od-fin-checked {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--admin-muted);
+}
+
+/* Razorpay check */
+.od-recon-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.od-recon-tag.is-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.od-recon-tag.is-check {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.od-recon-why {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--admin-text);
+}
+
+.od-recon-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--admin-muted);
+}
+
+.od-recon-empty p {
+  margin: 0;
+}
+
+.od-spin {
+  animation: od-spin 0.9s linear infinite;
+}
+
+@keyframes od-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-spin {
+    animation: none;
+  }
+}
+
+/* Number cards: 5 across on wide screens, fewer as the screen narrows (OnDemand tab only) */
+@media (max-width: 1200px) {
+  .od-fin .fin-summary-cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .od-fin .fin-summary-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .od-fin-filters select {
+    flex: 1 1 calc(50% - 8px);
+  }
+
+  .od-fin-filters-label {
+    flex-basis: 100%;
+  }
+
+  .od-daily-bar-col {
+    min-width: 150px;
+  }
+}

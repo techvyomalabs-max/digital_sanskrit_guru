@@ -1,0 +1,922 @@
+/* Admin → OnDemand (orders, courses, settings). Colours come from the admin theme (--admin-*). */
+
+.aod-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.aod-toolbar label,
+.aod-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--admin-muted, #64748b);
+}
+
+.aod-input,
+.aod-toolbar input,
+.aod-toolbar select,
+.aod-field input,
+.aod-field select,
+.aod-field textarea,
+.aod-device-size-row input,
+.aod-device-size-row select {
+  padding: 8px 10px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--admin-surface, #ffffff);
+  color: var(--admin-text, #0f172a);
+  font: inherit;
+  font-size: 14px;
+}
+
+.aod-field textarea {
+  resize: vertical;
+}
+
+.aod-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--admin-surface, #ffffff);
+  color: var(--admin-text, #0f172a);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Same orange as the store's admin buttons (Export CSV, Save) */
+.aod-btn-primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--admin-primary, #d97706), var(--admin-primary-2, #b45309));
+  color: #ffffff;
+}
+
+.aod-btn-danger {
+  color: #b91c1c;
+}
+
+.aod-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.aod-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.aod-tab {
+  padding: 6px 12px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--admin-surface, #ffffff);
+  color: var(--admin-text, #0f172a);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aod-tab.is-active {
+  border-color: var(--admin-primary, #d97706);
+  background: color-mix(in srgb, var(--admin-primary, #d97706) 12%, var(--admin-surface, #ffffff));
+  color: var(--admin-primary, #d97706);
+}
+
+.aod-panel {
+  background: var(--admin-surface, #ffffff);
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+.aod-panel h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.aod-table-wrap {
+  overflow-x: auto;
+  background: var(--admin-surface, #ffffff);
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 12px;
+}
+
+/* The store's global table rule makes tables display:block; this one should fill
+   its panel, and .aod-table-wrap scrolls it on small screens */
+.aod-table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.aod-table th,
+.aod-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--admin-border, #e2e8f0);
+  text-align: left;
+  vertical-align: top;
+}
+
+.aod-table th {
+  background: var(--admin-surface-2, #f8fafc);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--admin-muted, #64748b);
+}
+
+.aod-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.aod-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.aod-muted {
+  color: var(--admin-muted, #64748b);
+  font-size: 12.5px;
+}
+
+.aod-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #075985;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.aod-badge-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.aod-badge-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.aod-badge-bad {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.aod-error,
+.aod-success {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.aod-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.aod-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.aod-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.aod-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.aod-span-all {
+  grid-column: 1 / -1;
+}
+
+.aod-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--admin-text, #0f172a);
+  cursor: pointer;
+}
+
+.aod-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.aod-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.aod-kv dt {
+  color: var(--admin-muted, #64748b);
+}
+
+.aod-kv dd {
+  margin: 0;
+}
+
+.aod-device {
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.aod-device-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.aod-type {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--admin-surface-2, #f8fafc);
+}
+
+.aod-storages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.aod-storage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--admin-surface, #ffffff);
+}
+
+.aod-storage-size,
+.aod-storage-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--admin-muted, #64748b);
+}
+
+.aod-storage .aod-storage-amount {
+  width: 64px;
+  font-weight: 700;
+}
+
+.aod-storage select {
+  padding: 5px 4px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 6px;
+  background: var(--admin-surface, #ffffff);
+  color: var(--admin-text, #0f172a);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.aod-storage-add {
+  align-self: center;
+}
+
+.aod-storage input {
+  width: 80px;
+  padding: 5px 7px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 6px;
+  background: var(--admin-surface, #ffffff);
+  color: var(--admin-text, #0f172a);
+  font: inherit;
+  font-size: 13px;
+}
+
+.aod-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--admin-muted, #64748b);
+  cursor: pointer;
+}
+
+.aod-icon-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #b91c1c;
+}
+
+.aod-devices-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.aod-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--admin-surface-2, #f8fafc);
+}
+
+.aod-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+@media (max-width: 960px) {
+  .aod-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Phones: keep columns readable and let the table scroll sideways */
+@media (max-width: 760px) {
+  .aod-table {
+    min-width: 680px;
+  }
+}
+
+/* Course form: sections like the store's Add Product page */
+.aod-course-form .aod-section {
+  margin: 0 0 16px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 12px;
+}
+
+.aod-course-form .aod-section legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--admin-text, #0f172a);
+}
+
+.aod-course-form .aod-section > .aod-muted {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+
+.aod-upload-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.aod-upload-row input,
+.aod-upload-row textarea {
+  flex: 1;
+  min-width: 0;
+}
+
+.aod-upload-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.aod-preview-main {
+  width: 140px;
+  height: 100px;
+  margin-top: 8px;
+  object-fit: cover;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 8px;
+}
+
+.aod-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.aod-gallery-item {
+  position: relative;
+}
+
+.aod-gallery-item img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 8px;
+}
+
+.aod-gallery-item button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: #b91c1c;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.aod-error-inline {
+  color: var(--admin-danger, #b91c1c);
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+
+/* Product size: number + MB/GB */
+.aod-size-input {
+  display: flex;
+  gap: 8px;
+}
+
+.aod-size-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+.aod-size-input select {
+  width: auto;
+}
+
+/* Product form: device + its own size */
+.aod-device-sizes {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.aod-device-size-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 260px);
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 560px) {
+  .aod-device-size-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+
+/* Printer activity: protection switches */
+.pa-switches {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.pa-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.pa-switch input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--admin-primary, #c2410c);
+}
+
+.pa-switch-help {
+  display: block;
+  margin-top: 2px;
+}
+
+/* OnDemand products list: search and filters */
+.aod-products-toolbar .aod-grow {
+  flex: 1 1 240px;
+}
+
+.aod-products-count {
+  align-self: flex-end;
+  padding-bottom: 10px;
+  margin-left: auto;
+  font-size: 13px;
+}
+
+/* OnDemand products: bulk import / export */
+.aod-import {
+  margin-bottom: 16px;
+}
+
+.aod-import-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.aod-import-head > div {
+  flex: 1 1 360px;
+}
+
+.aod-import-head h2 {
+  margin: 0 0 2px;
+  font-size: 16px;
+}
+
+.aod-import-head p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.aod-import-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--admin-accent, #c2620a) 12%, transparent);
+  color: var(--admin-accent, #c2620a);
+}
+
+.aod-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aod-import-actions .aod-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aod-import-help {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.aod-import-help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.aod-import-help ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+
+.aod-import-plan {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--admin-border, #e2e8f0);
+}
+
+.aod-import-plan h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.aod-import-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.aod-import-block {
+  margin-bottom: 14px;
+}
+
+.aod-import-block h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.aod-import-item {
+  padding: 8px 10px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 8px;
+  margin-bottom: 6px;
+  font-size: 13.5px;
+}
+
+.aod-import-item summary {
+  cursor: pointer;
+}
+
+.aod-import-table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.aod-import-table th,
+.aod-import-table td {
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--admin-border, #e2e8f0);
+}
+
+.aod-import-table th {
+  width: 140px;
+  font-weight: 600;
+  color: var(--admin-muted, #64748b);
+}
+
+.aod-import-from {
+  color: #b91c1c;
+  text-decoration: line-through;
+  word-break: break-word;
+}
+
+.aod-import-to {
+  color: #15803d;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.aod-import-list {
+  max-height: 280px;
+  margin: 0;
+  padding-left: 18px;
+  overflow-y: auto;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.aod-import-warn {
+  color: #b45309;
+}
+
+/* OnDemand settings: device stock */
+.aod-stock {
+  margin-top: 14px;
+}
+
+.aod-stock-table th[scope="row"] {
+  display: flex;
+  flex-direction: column;
+  background: none;
+  color: var(--admin-text, #0f172a);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+
+.aod-stock-table th[scope="row"] small {
+  font-weight: 400;
+}
+
+.aod-stock-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.aod-stock-out td,
+.aod-stock-out th {
+  background: color-mix(in srgb, #dc2626 5%, transparent);
+}
+
+.aod-stock-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aod-stock-input input {
+  width: 72px;
+  padding: 6px 8px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.aod-stock-input .aod-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.aod-link-btn {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--admin-accent, #c2620a);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aod-stock-table .aod-link-btn {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.aod-stock-log {
+  display: grid;
+  gap: 4px;
+  max-height: 320px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 13px;
+}
+
+.aod-stock-log li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--admin-border, #e2e8f0);
+}
+
+.aod-stock-up {
+  color: #15803d;
+  font-weight: 700;
+}
+
+.aod-stock-down {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+/* OnDemand products: Shown / Hidden switch in the list */
+.aod-shown-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--admin-surface, #ffffff);
+  color: var(--admin-muted, #64748b);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.aod-shown-knob {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background 0.15s ease;
+}
+
+.aod-shown-toggle.is-on {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.aod-shown-toggle.is-on .aod-shown-knob {
+  background: #16a34a;
+}
+
+.aod-shown-toggle:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.aod-shown-toggle:focus-visible {
+  outline: 2px solid var(--admin-accent, #c2620a);
+  outline-offset: 2px;
+}
+
+.aod-unsaved {
+  align-self: center;
+  font-weight: 600;
+  color: #b45309;
+}
+
+/* OnDemand Orders: waiting-to-ship (SLA) cards and tags */
+.aod-sla-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.aod-sla-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 10px;
+  background: var(--admin-surface, #ffffff);
+  color: var(--admin-text, #0f172a);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aod-sla-card strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aod-sla-card.is-late {
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.aod-sla-card.is-due {
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.aod-sla-card.is-active {
+  box-shadow: 0 0 0 2px var(--admin-accent, #c2620a);
+}
+
+.aod-sla-card:focus-visible {
+  outline: 2px solid var(--admin-accent, #c2620a);
+  outline-offset: 2px;
+}
+
+.aod-sla-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.aod-sla-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.aod-sla-tag.is-ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.aod-sla-tag.is-due {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.aod-sla-tag.is-late {
+  background: #fee2e2;
+  color: #b91c1c;
+}

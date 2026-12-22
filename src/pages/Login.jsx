@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate, Navigate } from "react-router-dom";
+import { Link, useNavigate, Navigate, useLocation } from "react-router-dom";
+import { redirectTarget, withRedirect } from "../utils/authRedirect";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
@@ -10,6 +11,9 @@ import "./Login.css";
 function Login() {
   const { user, login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+  const { search } = useLocation();
+  // Back to the page that asked them to log in (e.g. after hearting a product)
+  const afterLogin = redirectTarget(search, "/");
   const { showToast } = useToast();
 
   const [alreadySignedIn] = useState(() => Boolean(user));
@@ -102,7 +106,7 @@ function Login() {
           8000
         );
       }
-      navigate("/");
+      navigate(afterLogin, { replace: true });
     } catch (err) {
       const msg = err?.response?.data?.message || "Google Sign-In failed. Please check credentials.";
       setErrorMessage(msg);
@@ -121,11 +125,13 @@ function Login() {
     setErrorMessage("");
 
     try {
-      await login(email, password, rememberMe, {
+      const signedIn = await login(email, password, rememberMe, {
         honey_pot_field: honeyPot,
         turnstileToken
       });
-      navigate("/");
+      // Print-shop accounts go straight to their Print queue
+      const printer = signedIn?.isAdmin && signedIn?.adminRole === "Printer";
+      navigate(printer && afterLogin === "/" ? "/admin/print-queue" : afterLogin, { replace: true });
     } catch (err) {
       const message = err?.response?.data?.message || "Login failed";
       setErrorMessage(message);
@@ -161,7 +167,7 @@ function Login() {
   };
 
   if (alreadySignedIn) {
-    return <Navigate to="/account" replace />;
+    return <Navigate to={redirectTarget(search, "/account")} replace />;
   }
 
   return (
@@ -324,7 +330,7 @@ function Login() {
               )}
 
               <p className="login-footer-text">
-                New here? <Link to="/register">Create an account</Link>
+                New here? <Link to={withRedirect("/register", search)}>Create an account</Link>
               </p>
             </>
           )}

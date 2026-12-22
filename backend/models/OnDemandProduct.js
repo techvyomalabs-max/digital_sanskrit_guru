@@ -1,0 +1,53 @@
+const mongoose = require("mongoose");
+
+// Courses offered in OnDemand device bundles. Kept apart from DSG's own products (Product),
+// so the OnDemand catalogue can't change anything in the main store.
+const onDemandProductSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 200 },
+    description: { type: String, default: "", maxlength: 4000 },
+    image: { type: String, default: "", trim: true },
+    category: { type: String, default: "", trim: true, maxlength: 80 },
+    price: { type: Number, required: true, min: 0 }, // INR, GST included
+    mrp: { type: Number, default: 0, min: 0 }, // optional crossed-out price; 0: none
+    images: { type: [String], default: [] }, // more pictures after `image`
+    teacherName: { type: String, default: "", trim: true, maxlength: 120 },
+    level: { type: String, default: "", trim: true, maxlength: 40 },
+    genre: { type: String, default: "", trim: true, maxlength: 60 }, // e.g. Stotra, Vyakarana, Kavya (a filter on the shop)
+    aboutPoints: { type: [String], default: [] }, // "About this course" bullets
+    trailerUrl: { type: String, default: "", trim: true },
+    // Printed book price for this course; 0: the OnDemand settings' price
+    printablePrices: {
+      softbind: { type: Number, default: 0, min: 0 },
+      hardbind: { type: Number, default: 0, min: 0 }
+    },
+    sizeGb: { type: Number, default: 0, min: 0 }, // 0: use the device's usual size per course
+    // Size on a particular device when it differs (e.g. audio is much smaller than video)
+    deviceSizes: {
+      type: [{ _id: false, device: { type: String, trim: true }, sizeGb: { type: Number, min: 0 } }],
+      default: []
+    },
+    allowedDevices: { type: [String], default: [] }, // device keys; empty: every device
+    printableAvailable: { type: Boolean, default: false },
+    // The book file the print shop prints from (private; see utils/printFiles.js).
+    // Never sent to customers.
+    printFile: {
+      storageKey: { type: String, default: "" },
+      fileName: { type: String, default: "", maxlength: 200 },
+      size: { type: Number, default: 0 },
+      pages: { type: Number, default: 0 },
+      uploadedAt: { type: Date, default: null },
+      uploadedBy: { type: String, default: "" }
+    },
+    active: { type: Boolean, default: true },
+    sortOrder: { type: Number, default: 0 },
+    isDeleted: { type: Boolean, default: false },
+    deletedAt: { type: Date, default: null },
+    deletedBy: { name: { type: String, default: "" }, email: { type: String, default: "" } }
+  },
+  { timestamps: true, collection: "ondemand.products" }
+);
+
+onDemandProductSchema.index({ isDeleted: 1, active: 1, sortOrder: 1, name: 1 });
+
+module.exports = mongoose.model("OnDemandProduct", onDemandProductSchema);
