@@ -4,9 +4,45 @@
 
 .search-results-page {
   background: var(--site-bg);
-  align-content: start;
-  gap: var(--space-3);
-  padding: var(--space-3);
+}
+
+/* The page uses the Collection layout (Collection.css). On phones and tablets the Collection page
+   hides its title; a search page keeps a compact one, so shoppers still see what they searched for. */
+@media (max-width: 1200px) {
+  .search-results-page .collection-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 12px 4px;
+  }
+
+  .search-results-page .collection-head .collection-kicker,
+  .search-results-page .collection-head .collection-back-link {
+    display: none;
+  }
+
+  .search-results-page .collection-head h1 {
+    font-size: 1.25rem;
+    line-height: 1.25;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .search-results-page .collection-head p {
+    margin: 2px 0 0;
+    font-size: 0.85rem;
+  }
+  /* Search-only boxes (banners, AI overview, matching categories, related pages) get the same side gap as the grid */
+  .search-results-page .collection-main-col > :not(.collection-head):not(.collection-main) {
+    margin-left: 8px;
+    margin-right: 8px;
+  }
+}
+
+/* The empty state spans the whole grid */
+.search-results-page .collection-grid > .search-empty-state-wrap {
+  grid-column: 1 / -1;
 }
 
 .search-results-shell {
