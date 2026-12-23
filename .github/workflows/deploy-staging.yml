@@ -1,0 +1,102 @@
+# Staging deploys to its own AWS Lightsail server on every push to the staging branch
+# (a merged pull request counts). No approval: it is the test site.
+#
+#   Merge a PR into staging  -> tests and build, then the staging server checks out that commit
+#   Redeploy by hand: Actions > Deploy staging to Lightsail > Run workflow (branch: staging)
+#
+# Production is separate: it deploys only from a release tag (see deploy.yml).
+# GitHub settings this relies on (Settings > Environments > lightsail-staging):
+#   deployment branches limited to "staging", and these environment secrets:
+#   STAGING_LIGHTSAIL_IP, STAGING_LIGHTSAIL_USER, STAGING_LIGHTSAIL_SSH_KEY,
+#   STAGING_LIGHTSAIL_HOST_FINGERPRINT
+name: Deploy staging to Lightsail
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+concurrency:
+  group: staging-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Backend tests & frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only the staging branch is deployed here
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_NAME" != staging ]; then
+            echo "::error::This workflow deploys the staging branch only. In 'Use workflow from', pick staging."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+
+      - name: Backend tests
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+
+      - name: Frontend build
+        run: |
+          npm ci
+          npm run build
+
+  deploy:
+    name: Deploy to the staging server
+    runs-on: ubuntu-latest
+    needs: test   # nothing is deployed unless the tests pass and the store builds
+    environment: lightsail-staging
+
+    steps:
+      - name: Deploy to Server via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          SHA: ${{ github.sha }}
+        with:
+          host: ${{ secrets.STAGING_LIGHTSAIL_IP }}
+          username: ${{ secrets.STAGING_LIGHTSAIL_USER }}
+          key: ${{ secrets.STAGING_LIGHTSAIL_SSH_KEY }}
+          fingerprint: ${{ secrets.STAGING_LIGHTSAIL_HOST_FINGERPRINT }}
+          envs: SHA
+          script: |
+            set -e
+            echo "$SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "Not a commit: $SHA"; exit 1; }
+            echo "🚀 Deploying staging ${SHA:0:7} ..."
+
+            cd /var/www/ecommerce
+
+            # Check out exactly the commit that passed the tests above
+            git fetch --force origin staging
+            git checkout -f --detach "$SHA"
+
+            # Stop here if this server's Node.js is missing security fixes
+            node -e "const c = require('./backend/utils/nodeSecurity').checkNodeVersion(); console.log('Node.js', c.version); if (!c.ok) { console.error(c.message); process.exit(1); }"
+
+            echo "📦 Installing root & frontend dependencies..."
+            npm install
+
+            echo "🔨 Building React frontend..."
+            npm run build
+
+            echo "📦 Installing backend dependencies..."
+            cd backend
+            npm install
+
+            echo "🔄 Reloading backend..."
+            pm2 reload ecommerce-api --update-env || pm2 restart ecommerce-api --update-env
+
+            echo "staging ${SHA:0:7}" > /var/www/ecommerce/DEPLOYED_VERSION
+            echo "✅ staging ${SHA:0:7} deployed"
