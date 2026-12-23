@@ -7,7 +7,7 @@ import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { loadRazorpayCheckout } from "../utils/loadRazorpay";
 import { getStatesForCountry } from "../utils/locationData";
 import { lookupPincode } from "../utils/pincodeLookup";
-import { gstinError } from "../utils/gstin";
+import { gstinPayload } from "../utils/gstin";
 import GstinFields from "../components/GstinFields";
 import { PRINTABLE_ONLY, clearSelection, formatSize, formatWindow, onDemandProductPath, readSelection } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
@@ -154,8 +154,10 @@ function OnDemandCheckout() {
       setMessage(abroad ? "OnDemand orders are delivered within India. Please choose an Indian address." : "Please choose a complete delivery address with a 6-digit PIN code.");
       return;
     }
-    if (gstInfo.enabled && gstinError(gstInfo.gstin)) {
-      setMessage("Please check the GSTIN.");
+    // Same check as the store checkout: ticked means GSTIN and business name are needed
+    const gst = gstinPayload(gstInfo);
+    if (gst.error) {
+      setMessage(gst.error);
       return;
     }
     if (!razorpayKey) {
@@ -167,7 +169,7 @@ function OnDemandCheckout() {
       const Razorpay = await loadRazorpayCheckout();
       const { data } = await axios.post(
         "/api/ondemand/checkout",
-        { selection, shipping, billing: gstInfo.enabled ? { gstin: gstInfo.gstin, businessName: gstInfo.businessName } : {} },
+        { selection, shipping, billing: gst.gstin ? { gstin: gst.gstin, businessName: gst.businessName } : {} },
         auth()
       );
       const rzp = new Razorpay({
