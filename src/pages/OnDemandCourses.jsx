@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../hooks/useAuth";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BookOpen, Check, HardDrive, Plus, Printer, Search, X } from "lucide-react";
@@ -16,6 +17,9 @@ import {
   pickStorage,
   printedPrice,
   readSelection,
+  saveBundleToCart,
+  setPendingAction,
+  takePendingAction,
   deliveryWindow,
   formatWindow,
   storageGb,
@@ -34,10 +38,13 @@ const SORTS = [
 
 // Step 2: the device is already chosen on the product page; add the other products that fit.
 // The top strip shows the device and its free space. The list can be searched, filtered by
-// category and sorted, and is shown 30 at a time. What's chosen sits in the bundle on the right.
-function OnDemandCourses() {
-  useDocumentMetadata("Choose products | OnDemand | Digital Sanskrit Guru");
+// category and sorted, and is shown 30 at a time. What's chosen sits in the bundle on the right,
+// with Checkout and Save to cart (there is no separate review page).
+// Shown as its own page (/ondemand/courses) or, from a product page, as a pop-up (asDialog).
+export function OnDemandCoursesPicker({ asDialog = false, onClose } = {}) {
   const navigate = useNavigate();
+  const { token } = useAuth();
+  const [saving, setSaving] = useState(false);
   const [saved] = useState(readSelection);
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -60,9 +67,31 @@ function OnDemandCourses() {
   }, []);
 
   useEffect(() => {
+    if (asDialog) return undefined;
     document.body.classList.add("od-mobile-bar-on");
     return () => document.body.classList.remove("od-mobile-bar-on");
-  }, []);
+  }, [asDialog]);
+
+  // As a pop-up: the page behind doesn't scroll, and Escape closes it
+  useEffect(() => {
+    if (!asDialog) return undefined;
+    const onKey = (event) => event.key === "Escape" && onClose?.();
+    document.addEventListener("keydown", onKey);
+    document.body.classList.add("od-modal-open");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.classList.remove("od-modal-open");
+    };
+  }, [asDialog, onClose]);
+
+  // Back from logging in after "Save to cart" as a guest: save it now
+  useEffect(() => {
+    if (!token || !saved || saved.mode === PRINTABLE_ONLY) return;
+    if (!takePendingAction("cart", (a) => a.from === "courses")) return;
+    saveBundleToCart(axios, token, saved)
+      .then(() => navigate("/cart"))
+      .catch((err) => setNote(err?.response?.data?.message || "Could not save the bundle. Please try again."));
+  }, [token, saved, navigate]);
 
   const settings = catalog?.settings;
   const products = useMemo(() => catalog?.products || [], [catalog]);
@@ -139,13 +168,36 @@ function OnDemandCourses() {
     setPicked((prev) => ({ ...prev, [p._id]: "" }));
   };
 
-  const review = () => {
+  const checkout = () => {
     if (!chosenCount) {
       setNote("Add at least one product.");
       return;
     }
     saveSelection(selection);
-    navigate("/ondemand/review");
+    navigate("/ondemand/checkout");
+  };
+
+  // Saved to the account's cart; paid later on its own checkout
+  const saveToCart = async () => {
+    if (!chosenCount) {
+      setNote("Add at least one product.");
+      return;
+    }
+    saveSelection(selection);
+    if (!token) {
+      setPendingAction({ type: "cart", from: "courses" });
+      navigate("/login?redirect=/ondemand/courses");
+      return;
+    }
+    setSaving(true);
+    setNote("");
+    try {
+      await saveBundleToCart(axios, token, selection);
+      navigate("/cart");
+    } catch (err) {
+      setNote(err?.response?.data?.message || "Could not save the bundle. Please try again.");
+      setSaving(false);
+    }
   };
 
   const toggleCategory = (c) => {
@@ -220,9 +272,16 @@ function OnDemandCourses() {
   const eta = formatWindow(deliveryWindow(settings, { backorder: size?.inStock === false }));
   const backTo = saved.sourceProduct ? onDemandProductPath(saved.sourceProduct) : "/ondemand";
 
-  return (
-    <div className="od-page od-pick has-mobile-bar">
-      <OnDemandSteps current={2} />
+  const picker = (
+    <div className={asDialog ? "od-page od-pick od-courses-panel" : "od-page od-pick has-mobile-bar"}>
+      {asDialog ? (
+        <div className="od-courses-panel-head">
+          <h2 id="od-courses-dialog-title">Add more products</h2>
+          <button type="button" className="od-icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button>
+        </div>
+      ) : (
+        <OnDemandSteps current={2} />
+      )}
 
       <section className="od-pick-device" aria-label="Your device">
         <span className="od-pick-device-icon" aria-hidden="true"><HardDrive size={22} /></span>
@@ -242,7 +301,11 @@ function OnDemandCourses() {
           <div className="od-capacity-track"><div className={`od-capacity-fill${usedPercent >= 100 ? " is-full" : ""}`} style={{ width: `${usedPercent}%` }} /></div>
           {sizeGb < capacity ? <p className="od-pick-space-note">Add more and we move you to a bigger size, up to {formatSize(capacity)}.</p> : null}
         </div>
-        <Link to={backTo} className="od-btn od-pick-change">Change device</Link>
+        {asDialog ? (
+          <button type="button" className="od-btn od-pick-change" onClick={onClose}>Change device</button>
+        ) : (
+          <Link to={backTo} className="od-btn od-pick-change">Change device</Link>
+        )}
       </section>
 
       <div className="od-layout">
@@ -384,21 +447,38 @@ function OnDemandCourses() {
             {eta ? <>Arrives about <strong>{eta}</strong>. </> : null}
             Delivery charge is added at checkout. Delivered within India.
           </p>
-          <button type="button" className="od-btn od-btn-primary" onClick={review} disabled={!chosenCount}>
-            {chosenCount ? `Review bundle (${chosenCount})` : "Add a product to continue"}
+          <button type="button" className="od-btn od-btn-primary" onClick={checkout} disabled={!chosenCount}>
+            {chosenCount ? `Checkout (${chosenCount})` : "Add a product to continue"}
+          </button>
+          <button type="button" className="od-btn od-pick-save" onClick={saveToCart} disabled={!chosenCount || saving}>
+            {saving ? "Saving…" : "Save to cart"}
           </button>
         </aside>
       </div>
 
-      <div className="od-mobile-bar">
+      <div className={asDialog ? "od-mobile-bar od-mobile-bar-in-dialog" : "od-mobile-bar"}>
         <p className="od-mobile-bar-total">
           <span>{chosenCount} product{chosenCount === 1 ? "" : "s"} · {formatSize(freeGb)} free</span>
           <strong>{formatRupees(total)}</strong>
         </p>
-        <button type="button" className="od-btn od-btn-primary" onClick={review} disabled={!chosenCount}>Review</button>
+        <button type="button" className="od-btn od-btn-primary" onClick={checkout} disabled={!chosenCount}>Checkout</button>
       </div>
     </div>
   );
+
+  if (!asDialog) return picker;
+  return (
+    <div className="od-modal-backdrop od-courses-dialog" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="od-courses-dialog-title" className="od-courses-dialog-box">
+        {picker}
+      </div>
+    </div>
+  );
+}
+
+function OnDemandCourses() {
+  useDocumentMetadata("Choose products | OnDemand | Digital Sanskrit Guru");
+  return <OnDemandCoursesPicker />;
 }
 
 export default OnDemandCourses;

@@ -5,7 +5,7 @@ import { onDemandProductPath, readSelection } from "../../utils/onDemand";
 // The OnDemand purchase steps, shown at the top of each page of the flow.
 // Finished steps get a tick and link back so the customer can change them;
 // steps still ahead are greyed out.
-const DEVICE_STEPS = ["Choose device", "Add products", "Review", "Pay"];
+const DEVICE_STEPS = ["Choose device", "Add products", "Pay"];
 const PRINT_STEPS = ["Choose books", "Pay"];
 
 function stepLink(n, printOnly) {
@@ -15,7 +15,6 @@ function stepLink(n, printOnly) {
   }
   if (printOnly) return "";
   if (n === 2) return "/ondemand/courses";
-  if (n === 3) return "/ondemand/review";
   return "";
 }
 

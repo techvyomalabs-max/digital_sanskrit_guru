@@ -23,6 +23,7 @@ import {
   storageGb,
   trailerEmbed, setPendingAction, takePendingAction, formatSize } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
+import { OnDemandCoursesPicker } from "./OnDemandCourses";
 import "./Product.css";
 import "./OnDemand.css";
 
@@ -39,6 +40,7 @@ function OnDemandProduct() {
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
+  const [coursesOpen, setCoursesOpen] = useState(false); // "Add more products" pop-up
   const [mode, setMode] = useState("device");
   const [deviceKey, setDeviceKey] = useState("");
   const [typeKey, setTypeKey] = useState("");
@@ -161,7 +163,8 @@ function OnDemandProduct() {
     }
   };
 
-  const continueFlow = () => {
+  // next: "checkout" (this product only) or "more" (the pop-up to add other products)
+  const continueFlow = (next = "more") => {
     if (mode === PRINTABLE_ONLY) {
       saveSelection({ mode: PRINTABLE_ONLY, sourceProduct: product._id, courses: [{ product: product._id, printable: binding, quantity: copies }] });
       navigate("/ondemand/checkout");
@@ -175,18 +178,19 @@ function OnDemandProduct() {
       setNote(`This product needs ${formatSize(thisSize)}, more than a ${type.label} can hold. Choose another type.`);
       return;
     }
+    const thisCourse = { product: product._id, printable: showPrintAddOn && addPrint ? binding : "" };
+    if (next === "checkout") {
+      saveSelection({ mode: "device", deviceKey: device.key, typeKey: type.key, sourceProduct: product._id, courses: [thisCourse] });
+      navigate("/ondemand/checkout");
+      return;
+    }
     // Keep other products already picked for the same device and type
     const saved = readSelection();
     const sameDevice = saved && saved.mode !== PRINTABLE_ONLY && saved.deviceKey === device.key && saved.typeKey === type.key;
     const others = sameDevice ? saved.courses.filter((c) => c.product !== product._id) : [];
-    saveSelection({
-      mode: "device",
-      deviceKey: device.key,
-      typeKey: type.key,
-      sourceProduct: product._id,
-      courses: [{ product: product._id, printable: showPrintAddOn && addPrint ? binding : "" }, ...others]
-    });
-    navigate("/ondemand/courses");
+    saveSelection({ mode: "device", deviceKey: device.key, typeKey: type.key, sourceProduct: product._id, courses: [thisCourse, ...others] });
+    setOpen(false);
+    setCoursesOpen(true);
   };
 
   // Back from logging in after "Add to cart" as a guest: finish adding it
@@ -543,17 +547,21 @@ function OnDemandProduct() {
 
             <div className="od-modal-actions">
               {mode === PRINTABLE_ONLY ? (
-                <button type="button" className="od-btn" onClick={addPrintedToCart} disabled={addingToCart}>{addingToCart ? "Adding…" : "Add to cart"}</button>
+                <>
+                  <button type="button" className="od-btn" onClick={addPrintedToCart} disabled={addingToCart}>{addingToCart ? "Adding…" : "Add to cart"}</button>
+                  <button type="button" className="od-btn od-btn-primary" onClick={() => continueFlow()}>Buy printed book</button>
+                </>
               ) : (
-                <button type="button" className="od-btn" onClick={() => setOpen(false)}>Cancel</button>
+                <>
+                  <button type="button" className="od-btn" onClick={() => continueFlow("more")} disabled={!fits}>Add more products</button>
+                  <button type="button" className="od-btn od-btn-primary" onClick={() => continueFlow("checkout")} disabled={!fits}>Buy now</button>
+                </>
               )}
-              <button type="button" className="od-btn od-btn-primary" onClick={continueFlow} disabled={mode !== PRINTABLE_ONLY && !fits}>
-                {mode === PRINTABLE_ONLY ? "Buy printed book" : "Choose products"}
-              </button>
             </div>
           </div>
         </div>
       ) : null}
+      {coursesOpen ? <OnDemandCoursesPicker asDialog onClose={() => setCoursesOpen(false)} /> : null}
     </>
   );
 }

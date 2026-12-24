@@ -36,7 +36,7 @@ function OnDemandCheckout() {
   const navigate = useNavigate();
   const [selection] = useState(readSelection);
   const printOnly = selection?.mode === PRINTABLE_ONLY;
-  const backLink = printOnly && selection?.sourceProduct ? onDemandProductPath(selection.sourceProduct) : printOnly ? "/ondemand" : "/ondemand/review";
+  const backLink = printOnly && selection?.sourceProduct ? onDemandProductPath(selection.sourceProduct) : printOnly ? "/ondemand" : "/ondemand/courses";
 
   const [addresses, setAddresses] = useState([]);
   const [selectedIndex, setSelectedIndex] = useState(-1);
@@ -251,7 +251,7 @@ function OnDemandCheckout() {
 
   return (
     <div className="checkout-page od-checkout">
-      <OnDemandSteps current={printOnly ? 2 : 4} printOnly={printOnly} />
+      <OnDemandSteps current={printOnly ? 2 : 3} printOnly={printOnly} />
       <div className="checkout-heading-row">
         <div className="checkout-heading-left">
           <div className="checkout-heading-title-wrap">
