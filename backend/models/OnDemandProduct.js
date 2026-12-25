@@ -21,6 +21,8 @@ const onDemandProductSchema = new mongoose.Schema(
       softbind: { type: Number, default: 0, min: 0 },
       hardbind: { type: Number, default: 0, min: 0 }
     },
+    // Weight of one printed copy, for the delivery charge; 0: the OnDemand settings' weight
+    printWeightGrams: { type: Number, default: 0, min: 0 },
     sizeGb: { type: Number, default: 0, min: 0 }, // 0: use the device's usual size per course
     // Size on a particular device when it differs (e.g. audio is much smaller than video)
     deviceSizes: {

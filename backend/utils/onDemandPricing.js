@@ -303,7 +303,7 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
     // Content loaded on the device is taxed as the device
     addLine({ kind: "course", product: product._id, name: `${product.name} (on ${deviceName})`, image: product.image || "", price: product.price, hsnSac: device.hsnSac, gstRate: device.gstRate, weightGrams: 0 });
     if (binding) {
-      addLine({ kind: "printable", product: product._id, binding, name: `${product.name}: printed book (${binding === "hardbind" ? "hardbound" : "softbound"})`, price: printedPrice(settings, product, binding), hsnSac: settings.printable.hsnSac, gstRate: settings.printable.gstRate, weightGrams: settings.printable.weightGrams });
+      addLine({ kind: "printable", product: product._id, binding, name: `${product.name}: printed book (${binding === "hardbind" ? "hardbound" : "softbound"})`, price: printedPrice(settings, product, binding), hsnSac: settings.printable.hsnSac, gstRate: settings.printable.gstRate, weightGrams: printedWeight(settings, product) });
     }
   }
 
@@ -318,6 +318,12 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
     price: storage.price
   };
   return finishQuote({ lines, device: device_, storeSettings, shipping, country, isLocal });
+}
+
+/** One printed copy's weight in grams: the course's own when set, else the OnDemand settings'. */
+function printedWeight(settings, product) {
+  const own = Number(product?.printWeightGrams);
+  return Number.isFinite(own) && own > 0 ? own : Number(settings?.printable?.weightGrams) || 0;
 }
 
 const PRINTABLE_ONLY = "printable-only";
@@ -381,7 +387,7 @@ function pricePrintableOnly({ settings, storeSettings, products, selection, ship
       quantity,
       hsnSac: settings.printable.hsnSac,
       gstRate: settings.printable.gstRate,
-      weightGrams: settings.printable.weightGrams * quantity,
+      weightGrams: printedWeight(settings, product) * quantity,
       tax: lineTax({ gross: price * quantity, rate: settings.printable.gstRate, isLocal })
     });
   }

@@ -37,6 +37,7 @@ const EMPTY = {
   printableAvailable: false,
   softbind: "",
   hardbind: "",
+  printWeight: "",
   active: true
 };
 
@@ -62,7 +63,8 @@ function toForm(p) {
     imagesText: (p.images || []).join("\n"),
     aboutText: (p.aboutPoints || []).join("\n"),
     softbind: Number(p.printablePrices?.softbind) > 0 ? String(p.printablePrices.softbind) : "",
-    hardbind: Number(p.printablePrices?.hardbind) > 0 ? String(p.printablePrices.hardbind) : ""
+    hardbind: Number(p.printablePrices?.hardbind) > 0 ? String(p.printablePrices.hardbind) : "",
+    printWeight: Number(p.printWeightGrams) > 0 ? String(p.printWeightGrams) : ""
   };
 }
 
@@ -325,6 +327,7 @@ function AdminOnDemandProducts() {
         .filter((d) => d.sizeGb > 0),
       printableAvailable: form.printableAvailable,
       printablePrices: { softbind: Number(form.softbind) || 0, hardbind: Number(form.hardbind) || 0 },
+      printWeightGrams: Math.round(Number(form.printWeight) || 0),
       active: form.active
     };
     try {
@@ -566,6 +569,10 @@ function AdminOnDemandProducts() {
                 <div className="aod-form-grid">
                   <label className="aod-field">Softbound price (₹)<input type="number" min="0" step="0.01" value={form.softbind} onChange={field("softbind")} placeholder={`Default ${formatRupees(settings?.printable?.softbind)}`} /></label>
                   <label className="aod-field">Hardbound price (₹)<input type="number" min="0" step="0.01" value={form.hardbind} onChange={field("hardbind")} placeholder={`Default ${formatRupees(settings?.printable?.hardbind)}`} /></label>
+                  <label className="aod-field">Book weight (g)
+                    <input type="number" min="0" step="1" value={form.printWeight} onChange={field("printWeight")} placeholder={`Default ${Number(settings?.printable?.weightGrams) || 0} g`} />
+                    <span className="aod-field-hint">One printed copy, used for the delivery charge. Leave empty to use the default.</span>
+                  </label>
                 </div>
               ) : null}
               {form.printableAvailable ? (
