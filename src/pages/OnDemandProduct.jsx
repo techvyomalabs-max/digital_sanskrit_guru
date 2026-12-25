@@ -144,16 +144,29 @@ function OnDemandProduct() {
   }, [open]);
 
   // Printed books can go to the cart (paid later, on their own checkout)
+  // Adds to the account's cart: the printed book, or this product on the chosen device
   const addPrintedToCart = async () => {
+    let selection = { mode: PRINTABLE_ONLY, sourceProduct: product._id, courses: [{ product: product._id, printable: binding, quantity: copies }] };
+    if (mode !== PRINTABLE_ONLY) {
+      if (!device || !type) {
+        setNote("Please choose the device and its type.");
+        return;
+      }
+      if (!fits) {
+        setNote(`This product doesn't fit on a ${type.label}. Choose another type.`);
+        return;
+      }
+      selection = { mode: "device", deviceKey: device.key, typeKey: type.key, sourceProduct: product._id, courses: [{ product: product._id, printable: showPrintAddOn && addPrint ? binding : "" }] };
+    }
     if (!token) {
-      setPendingAction({ type: "cart", from: "product", productId: product._id, binding, copies });
+      setPendingAction({ type: "cart", from: "product", productId: product._id, binding, copies, selection });
       navigate(`/login?redirect=${encodeURIComponent(`/ondemand/${product._id}`)}`);
       return;
     }
     setAddingToCart(true);
     setNote("");
     try {
-      await saveBundleToCart(axios, token, { mode: PRINTABLE_ONLY, sourceProduct: product._id, courses: [{ product: product._id, printable: binding, quantity: copies }] });
+      await saveBundleToCart(axios, token, selection);
       navigate("/cart?tab=ondemand");
     } catch (err) {
       setNote(err?.response?.data?.message || "Could not add it to the cart. Please try again.");
@@ -197,7 +210,9 @@ function OnDemandProduct() {
     const pending = takePendingAction("cart", (a) => a.from === "product" && a.productId === product._id);
     if (!pending) return;
     const quantity = Math.min(Math.max(Number(pending.copies) || 1, 1), 10);
-    saveBundleToCart(axios, token, {
+    // A device bundle saved before logging in, else the printed book
+    const saved = pending.selection?.mode === "device" && pending.selection.courses?.[0]?.product === product._id ? pending.selection : null;
+    saveBundleToCart(axios, token, saved || {
       mode: PRINTABLE_ONLY,
       sourceProduct: product._id,
       courses: [{ product: product._id, printable: pending.binding === "hardbind" ? "hardbind" : "softbind", quantity }]
@@ -535,6 +550,7 @@ function OnDemandProduct() {
                 </>
               ) : (
                 <>
+                  <button type="button" className="od-btn" onClick={addPrintedToCart} disabled={!fits || addingToCart}>{addingToCart ? "Adding…" : "Add to cart"}</button>
                   <button type="button" className="od-btn" onClick={() => continueFlow("more")} disabled={!fits}>Add more products</button>
                   <button type="button" className="od-btn od-btn-primary" onClick={() => continueFlow("checkout")} disabled={!fits}>Buy now</button>
                 </>

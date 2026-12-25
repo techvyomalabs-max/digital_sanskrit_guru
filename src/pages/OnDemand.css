@@ -1058,6 +1058,7 @@ body.od-modal-open {
 
 .od-modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 20px;
@@ -1384,6 +1385,11 @@ body.od-modal-open {
   .od-modal-actions .od-btn {
     flex: 1;
     min-width: 0;
+  }
+
+  /* Three buttons: the main one gets its own full-width row */
+  .od-modal-actions .od-btn-primary {
+    flex-basis: 100%;
   }
 }
 
