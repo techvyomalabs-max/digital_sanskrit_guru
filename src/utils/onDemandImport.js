@@ -18,6 +18,7 @@ import { parseCsvText } from "./productsCsv.js";
 export const ONDEMAND_CSV_COLUMNS = [
   "id",
   "name",
+  "sku",
   "category",
   "teacher",
   "level",
@@ -45,6 +46,7 @@ export const ONDEMAND_LEVELS = ["Beginner", "Intermediate", "Advanced", "All lev
 // Column -> what the preview calls it
 export const ONDEMAND_FIELD_LABELS = {
   name: "Name",
+  sku: "SKU",
   category: "Category",
   teacherName: "Teacher",
   level: "Level",
@@ -97,6 +99,7 @@ const isYesNo = (v) => /^(yes|y|true|1|no|n|false|0)$/i.test(text(v));
 export function productToPayload(p = {}) {
   return {
     name: text(p.name),
+    sku: text(p.sku).toUpperCase(),
     category: text(p.category),
     teacherName: text(p.teacherName),
     level: text(p.level),
@@ -123,6 +126,7 @@ function productToRow(p) {
   return {
     id: String(p._id || ""),
     name: v.name,
+    sku: v.sku,
     category: v.category,
     teacher: v.teacherName,
     level: v.level,
@@ -159,6 +163,7 @@ export function buildOnDemandTemplate(devices = []) {
   const keys = devices.map((d) => d.key);
   const example = {
     name: "Bhagavad Gita - Complete Chanting",
+    sku: "OD-GITA-01",
     category: "Chanting",
     teacher: "Dr. Ramesh Bhat",
     level: "Beginner",
@@ -202,6 +207,10 @@ function applyRow(row, has, base, devices) {
   const put = (col, fn) => has.has(col) && fn(row[col] ?? "");
 
   put("name", (v) => { body.name = text(v); });
+  put("sku", (v) => {
+    body.sku = text(v).toUpperCase();
+    if (body.sku && !/^[A-Z0-9][A-Z0-9_-]*$/.test(body.sku)) problems.push("sku can have only letters, numbers, - and _");
+  });
   put("category", (v) => { body.category = text(v); });
   put("teacher", (v) => { body.teacherName = text(v); });
   put("level", (v) => {

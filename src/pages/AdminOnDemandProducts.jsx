@@ -18,6 +18,7 @@ const ADMIN_PAGE_SIZE = 25;
 
 const EMPTY = {
   name: "",
+  sku: "",
   category: "",
   teacherName: "",
   level: "",
@@ -249,7 +250,7 @@ function AdminOnDemandProducts() {
       if (filterShown === "shown" && !p.active) return false;
       if (filterShown === "hidden" && p.active) return false;
       if (!words.length) return true;
-      const text = [p.name, p.slug, p.category, p.teacherName, p.level, p.genre].filter(Boolean).join(" ").toLowerCase();
+      const text = [p.name, p.sku, p.slug, p.category, p.teacherName, p.level, p.genre].filter(Boolean).join(" ").toLowerCase();
       return words.every((w) => text.includes(w));
     });
   }, [products, query, filterCategory, filterShown]);
@@ -306,6 +307,7 @@ function AdminOnDemandProducts() {
     setSuccess("");
     const body = {
       name: form.name,
+      sku: (form.sku || "").trim(),
       category: form.category,
       teacherName: form.teacherName,
       level: form.level,
@@ -473,6 +475,7 @@ function AdminOnDemandProducts() {
                   <datalist id="aod-genres">{genres.map((g) => <option key={g} value={g} />)}</datalist>
                 </label>
                 <label className="aod-field">Sort order<input type="number" value={form.sortOrder} onChange={field("sortOrder")} /></label>
+                <label className="aod-field">SKU / product code<input value={form.sku || ""} onChange={field("sku")} maxLength={40} placeholder="Optional, e.g. OD-GITA-01" /></label>
               </div>
             </fieldset>
 
@@ -600,7 +603,7 @@ function AdminOnDemandProducts() {
         {!loading && products.length > 0 && (
           <div className="aod-toolbar aod-products-toolbar">
             <label className="aod-grow">Search
-              <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="Name, teacher, category or slug" />
+              <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="Name, SKU, teacher, category or slug" />
             </label>
             {categories.length > 1 && (
               <label>Category
@@ -641,7 +644,7 @@ function AdminOnDemandProducts() {
                     <td>{p.image ? <img className="aod-thumb" src={p.image} alt="" loading="lazy" /> : null}</td>
                     <td>
                       <strong>{p.name}</strong>
-                      <div className="aod-muted">{[p.category, p.teacherName, p.level].filter(Boolean).join(" · ")}</div>
+                      <div className="aod-muted">{[p.sku, p.category, p.teacherName, p.level].filter(Boolean).join(" · ")}</div>
                     </td>
                     <td className="num">
                       {formatRupees(p.price)}

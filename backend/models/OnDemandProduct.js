@@ -5,6 +5,8 @@ const mongoose = require("mongoose");
 const onDemandProductSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 200 },
+    // Product code for the printer, warehouse and finance; optional, unique when set
+    sku: { type: String, default: "", trim: true, uppercase: true, maxlength: 40 },
     description: { type: String, default: "", maxlength: 4000 },
     image: { type: String, default: "", trim: true },
     category: { type: String, default: "", trim: true, maxlength: 80 },

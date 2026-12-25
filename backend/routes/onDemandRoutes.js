@@ -682,10 +682,14 @@ function cleanProduct(body = {}) {
   if (mrp && Number.isFinite(price) && mrp <= price) errors.push("The M.R.P. must be more than the price, or left empty.");
   const level = LEVELS.includes(text(body.level)) ? text(body.level) : "";
   const sizeGb = Number(body.sizeGb);
+  // Letters, digits, - and _ only, upper case
+  const sku = clip(body.sku, 40).toUpperCase();
+  if (sku && !/^[A-Z0-9][A-Z0-9_-]*$/.test(sku)) errors.push("The SKU can have only letters, numbers, - and _.");
   return {
     errors,
     value: {
       name,
+      sku,
       description: clip(body.description, 4000),
       image,
       images: images.filter((i) => i !== image),
@@ -726,10 +730,15 @@ router.get("/admin/products", adminOnly, async (req, res) => {
   }
 });
 
+// Another (not deleted) product already using this SKU
+const skuTaken = (sku, exceptId = null) =>
+  sku ? OnDemandProduct.exists({ sku, isDeleted: { $ne: true }, ...(exceptId ? { _id: { $ne: exceptId } } : {}) }) : null;
+
 router.post("/admin/products", adminOnly, async (req, res) => {
   try {
     const { errors, value } = cleanProduct(req.body);
     if (errors.length) return res.status(400).json({ message: errors[0], errors });
+    if (await skuTaken(value.sku)) return res.status(400).json({ message: `Another product already has the SKU ${value.sku}.` });
     const product = await OnDemandProduct.create(value);
     await logAdminAction({ req, action: "ondemand.product.create", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product added" });
     return res.status(201).json({ product });
@@ -743,6 +752,7 @@ router.put("/admin/products/:id", adminOnly, async (req, res) => {
     if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
     const { errors, value } = cleanProduct(req.body);
     if (errors.length) return res.status(400).json({ message: errors[0], errors });
+    if (await skuTaken(value.sku, req.params.id)) return res.status(400).json({ message: `Another product already has the SKU ${value.sku}.` });
     const product = await OnDemandProduct.findOneAndUpdate({ _id: req.params.id, isDeleted: { $ne: true } }, { $set: value }, { returnDocument: "after" }).lean();
     if (!product) return res.status(404).json({ message: "Product not found." });
     await logAdminAction({ req, action: "ondemand.product.update", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product updated" });
