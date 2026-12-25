@@ -264,6 +264,22 @@
   margin-bottom: 10px;
 }
 
+/* A type's own device price, beside its name; on phones it goes under the name */
+.aod-type-price {
+  width: 200px;
+}
+
+@media (max-width: 640px) {
+  .aod-type .aod-device-head {
+    flex-wrap: wrap;
+  }
+
+  .aod-type-price {
+    width: 100%;
+    order: 3;
+  }
+}
+
 .aod-type {
   margin-top: 12px;
   padding: 12px;
@@ -919,20 +935,4 @@
 .aod-sla-tag.is-late {
   background: #fee2e2;
   color: #b91c1c;
-}
-
-/* A type's own device price, beside its name; on phones it goes under the name */
-.aod-type-price {
-  width: 200px;
-}
-
-@media (max-width: 640px) {
-  .aod-type .aod-device-head {
-    flex-wrap: wrap;
-  }
-
-  .aod-type-price {
-    width: 100%;
-    order: 3;
-  }
 }
