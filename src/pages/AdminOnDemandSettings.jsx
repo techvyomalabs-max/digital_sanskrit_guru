@@ -151,11 +151,14 @@ function AdminOnDemandSettings() {
                 <div key={ti} className="aod-type">
                   <div className="aod-device-head">
                     <label className="aod-field" style={{ flex: 1 }}>Type<input value={t.label} onChange={(e) => update((s) => { s.devices[di].types[ti].label = e.target.value; })} maxLength={60} /></label>
+                    <label className="aod-field aod-type-price">Device price (₹)
+                      <input type="number" min="0" step="1" value={t.price ?? 0} onChange={(e) => update((s) => { s.devices[di].types[ti].price = Number(e.target.value); })} />
+                    </label>
                     {d.types.length > 1 && (
                       <button type="button" className="aod-icon-btn" aria-label={`Remove ${t.label}`} onClick={() => update((s) => { s.devices[di].types.splice(ti, 1); })}><X size={16} /></button>
                     )}
                   </div>
-                  <span className="aod-muted">Storage sizes and their price (₹, 0 = included). The customer gets the smallest size that holds their products.</span>
+                  <span className="aod-muted">Storage (memory card) sizes and their extra price (₹, 0 = no extra). The customer pays the device price plus the smallest size that holds their products.</span>
                   <div className="aod-storages">
                     {t.storages.map((st, si) => {
                       const { amount, unit } = splitSize(st.label);
@@ -195,7 +198,7 @@ function AdminOnDemandSettings() {
                 </div>
               ))}
               <div className="aod-row-actions">
-                <button type="button" className="aod-btn" onClick={() => update((s) => { s.devices[di].types.push({ key: `${d.key}-type-${Date.now().toString(36)}`, label: "New type", storages: [{ label: "8 GB", price: 0 }] }); })}>
+                <button type="button" className="aod-btn" onClick={() => update((s) => { s.devices[di].types.push({ key: `${d.key}-type-${Date.now().toString(36)}`, label: "New type", price: 0, storages: [{ label: "8 GB", price: 0 }] }); })}>
                   <Plus size={15} aria-hidden="true" />Add type
                 </button>
               </div>

@@ -14,6 +14,8 @@ const typeSchema = new mongoose.Schema(
   {
     key: { type: String, required: true, trim: true },
     label: { type: String, required: true, trim: true },
+    // The device itself (INR, GST included); the storage size picked adds its own price
+    price: { type: Number, default: 0, min: 0 },
     storages: { type: [storageSchema], default: [] }
   },
   { _id: false }

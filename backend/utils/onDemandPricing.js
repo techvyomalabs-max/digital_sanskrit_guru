@@ -139,7 +139,8 @@ function normalizeDevices(input) {
         typeKeys.add(typeKey);
         const storages = normalizeStorages(t?.storages);
         if (!storages.length) return null;
-        return { key: typeKey, label: text(t?.label) || `Type ${j + 1}`, storages };
+        const price = Number(t?.price);
+        return { key: typeKey, label: text(t?.label) || `Type ${j + 1}`, price: Number.isFinite(price) && price > 0 ? roundMoney(price) : 0, storages };
       })
       .filter(Boolean);
     if (!types.length) return;
@@ -298,7 +299,9 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
     lines.push({ ...line, price, quantity: 1, tax: lineTax({ gross: price, rate: line.gstRate, isLocal }) });
   };
 
-  addLine({ kind: "device", name: `${deviceName} (${device.label})`, price: storage.price, hsnSac: device.hsnSac, gstRate: device.gstRate, weightGrams: device.weightGrams });
+  // The device's own price plus the storage size picked for these products
+  const devicePrice = roundMoney(Number(type.price || 0) + Number(storage.price || 0));
+  addLine({ kind: "device", name: `${deviceName} (${device.label})`, price: devicePrice, hsnSac: device.hsnSac, gstRate: device.gstRate, weightGrams: device.weightGrams });
   for (const { product, binding } of courses) {
     // Content loaded on the device is taxed as the device
     addLine({ kind: "course", product: product._id, name: `${product.name} (on ${deviceName})`, image: product.image || "", price: product.price, hsnSac: device.hsnSac, gstRate: device.gstRate, weightGrams: 0 });
@@ -315,7 +318,9 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
     storage: storage.label,
     storageGb: storage.gb,
     usedGb,
-    price: storage.price
+    price: devicePrice,
+    basePrice: Number(type.price || 0),
+    storagePrice: Number(storage.price || 0)
   };
   return finishQuote({ lines, device: device_, storeSettings, shipping, country, isLocal });
 }

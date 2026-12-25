@@ -156,7 +156,8 @@ export function estimateSelection(settings, products, selection) {
   const usedGb = Math.round(courses.reduce((s, c) => s + courseSize(c.product, device), 0) * 10000) / 10000;
   // size: the storage picked for these products. capacity: the most this type can hold.
   const size = pickStorage(type, usedGb);
-  const devicePrice = Number(size?.price || 0);
+  // The device's own price plus the storage size picked
+  const devicePrice = size ? Number(type?.price || 0) + Number(size.price || 0) : 0;
   const capacity = storageGb(largestStorage(type)?.label);
   return { courses, device, type, size, devicePrice, coursesTotal, printTotal, usedGb, capacity, total: devicePrice + coursesTotal + printTotal };
 }

@@ -920,3 +920,19 @@
   background: #fee2e2;
   color: #b91c1c;
 }
+
+/* A type's own device price, beside its name; on phones it goes under the name */
+.aod-type-price {
+  width: 200px;
+}
+
+@media (max-width: 640px) {
+  .aod-type .aod-device-head {
+    flex-wrap: wrap;
+  }
+
+  .aod-type-price {
+    width: 100%;
+    order: 3;
+  }
+}

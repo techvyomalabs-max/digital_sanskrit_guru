@@ -64,6 +64,26 @@ describe("OnDemand pricing", () => {
     assert.equal(r.device.usedGb, 2);
   });
 
+  test("a device price is added to the storage size picked, on one device line", () => {
+    const priced = structuredClone(settings);
+    priced.devices[0].types[0].price = 2000;
+    const r = priceOnDemandBundle({ settings: priced, storeSettings, products, selection: select([{ product: gita._id }]) });
+    assert.equal(r.lines[0].kind, "device");
+    assert.equal(r.lines[0].price, 2236);
+    assert.equal(r.device.price, 2236);
+    assert.equal(r.device.basePrice, 2000);
+    assert.equal(r.device.storagePrice, 236);
+    assert.equal(r.total, 2826);
+    // A bigger bundle moves to the next size: only the storage part changes
+    const big2 = priceOnDemandBundle({ settings: priced, storeSettings, products, selection: select([{ product: gita._id }, { product: big._id }]) });
+    assert.equal(big2.lines[0].price, 2472);
+  });
+
+  test("no device price set: the device line is the storage price, as before", () => {
+    const s = normalizeOnDemandSettings({ devices: settings.devices });
+    assert.equal(s.devices[0].types[0].price, 0);
+  });
+
   test("with an address: delivery by weight, split over the items and taxed at their rates; intra-state", () => {
     const r = priceOnDemandBundle({ settings, storeSettings, products, selection: select([{ product: gita._id, printable: "hardbind" }]), shipping: karnataka });
     assert.equal(r.taxDetails.isLocal, true);

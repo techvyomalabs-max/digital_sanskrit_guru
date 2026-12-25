@@ -83,7 +83,7 @@ function OnDemandProduct() {
   const sortedSizes = [...(type?.storages || [])].sort((a, b) => storageGb(a.label) - storageGb(b.label));
   const showPrintAddOn = printEnabled && device?.key === "audio-device";
   const cheapestDevice = useMemo(() => {
-    const prices = devices.flatMap((d) => d.types.flatMap((t) => t.storages.map((s) => Number(s.price || 0))));
+    const prices = devices.flatMap((d) => d.types.flatMap((t) => t.storages.map((s) => Number(t.price || 0) + Number(s.price || 0))));
     return prices.length ? Math.min(...prices) : 0;
   }, [devices]);
 
