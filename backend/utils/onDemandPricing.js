@@ -16,6 +16,7 @@ const { lineTax, deliveryTax } = require("./tax");
 const { getDeliveryPricingDetails } = require("./deliveryPricing");
 const { isInternationalCountry } = require("./productPricing");
 
+const { currentPrice } = require("./onDemandShop");
 const roundMoney = (v) => Math.round((Number(v) || 0) * 100) / 100;
 const text = (v) => String(v ?? "").trim();
 
@@ -301,7 +302,7 @@ function priceOnDemandBundle({ settings: rawSettings, storeSettings = {}, produc
   addLine({ kind: "device", name: `${deviceName} (${device.label})`, price: storage.price, hsnSac: device.hsnSac, gstRate: device.gstRate, weightGrams: device.weightGrams });
   for (const { product, binding } of courses) {
     // Content loaded on the device is taxed as the device
-    addLine({ kind: "course", product: product._id, name: `${product.name} (on ${deviceName})`, image: product.image || "", price: product.price, hsnSac: device.hsnSac, gstRate: device.gstRate, weightGrams: 0 });
+    addLine({ kind: "course", product: product._id, name: `${product.name} (on ${deviceName})`, image: product.image || "", price: currentPrice(product), hsnSac: device.hsnSac, gstRate: device.gstRate, weightGrams: 0 });
     if (binding) {
       addLine({ kind: "printable", product: product._id, binding, name: `${product.name}: printed book (${binding === "hardbind" ? "hardbound" : "softbound"})`, price: printedPrice(settings, product, binding), hsnSac: settings.printable.hsnSac, gstRate: settings.printable.gstRate, weightGrams: settings.printable.weightGrams });
     }

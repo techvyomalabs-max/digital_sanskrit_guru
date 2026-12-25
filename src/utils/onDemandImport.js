@@ -24,6 +24,10 @@ export const ONDEMAND_CSV_COLUMNS = [
   "genre",
   "price",
   "mrp",
+  "sale price",
+  "sale starts",
+  "sale ends",
+  "sku",
   "size",
   "size per device",
   "devices",
@@ -39,7 +43,7 @@ export const ONDEMAND_CSV_COLUMNS = [
   "sort order"
 ];
 
-const NUMERIC = new Set(["price", "mrp", "softbound price", "hardbound price", "sort order"]);
+const NUMERIC = new Set(["price", "mrp", "sale price", "softbound price", "hardbound price", "sort order"]);
 export const ONDEMAND_LEVELS = ["Beginner", "Intermediate", "Advanced", "All levels"];
 
 // Column -> what the preview calls it
@@ -51,6 +55,10 @@ export const ONDEMAND_FIELD_LABELS = {
   genre: "Genre",
   price: "Price",
   mrp: "M.R.P.",
+  salePrice: "Sale price",
+  saleStart: "Sale starts",
+  saleEnd: "Sale ends",
+  sku: "SKU",
   sizeGb: "Size",
   deviceSizes: "Size per device",
   allowedDevices: "Devices",
@@ -93,6 +101,14 @@ export function readSize(value) {
 const yes = (v) => /^(yes|y|true|1)$/i.test(text(v));
 const isYesNo = (v) => /^(yes|y|true|1|no|n|false|0)$/i.test(text(v));
 
+// A stored sale date as the India date it falls on (YYYY-MM-DD), or "" when there is none
+const indiaDate = (v) => {
+  if (!v) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return String(v);
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+};
+
 /** A saved product as the API's create/update body. */
 export function productToPayload(p = {}) {
   return {
@@ -103,6 +119,10 @@ export function productToPayload(p = {}) {
     genre: text(p.genre),
     price: Number(p.price) || 0,
     mrp: Number(p.mrp) || 0,
+    salePrice: Number(p.salePrice) || 0,
+    saleStart: indiaDate(p.saleStart),
+    saleEnd: indiaDate(p.saleEnd),
+    sku: text(p.sku),
     sizeGb: Number(p.sizeGb) || 0,
     sortOrder: Number(p.sortOrder) || 0,
     image: text(p.image),
@@ -129,6 +149,10 @@ function productToRow(p) {
     genre: v.genre,
     price: v.price,
     mrp: v.mrp || "",
+    "sale price": v.salePrice || "",
+    "sale starts": v.saleStart,
+    "sale ends": v.saleEnd,
+    sku: v.sku,
     size: sizeText(v.sizeGb),
     "size per device": v.deviceSizes.map((d) => `${d.device}=${sizeText(d.sizeGb)}`).join(SEP),
     devices: v.allowedDevices.join(SEP),
@@ -220,6 +244,19 @@ function applyRow(row, has, base, devices) {
     if (!Number.isFinite(n) || n < 0) problems.push("M.R.P. must be a number");
     else body.mrp = n;
   });
+  put("sale price", (v) => {
+    const n = Number(text(v).replace(/[₹,\s]/g, "") || 0);
+    if (!Number.isFinite(n) || n < 0) problems.push("sale price must be a number");
+    else body.salePrice = n;
+  });
+  const dateCol = (col, key) => put(col, (v) => {
+    const d = text(v);
+    if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) problems.push(`${col} must be a date like 2027-01-31`);
+    else body[key] = d;
+  });
+  dateCol("sale starts", "saleStart");
+  dateCol("sale ends", "saleEnd");
+  put("sku", (v) => { body.sku = text(v).slice(0, 40); });
   put("size", (v) => {
     const gb = readSize(v);
     if (gb === null) problems.push(`size "${text(v)}" can't be read (write it like 300 MB or 2 GB)`);
@@ -272,6 +309,7 @@ function applyRow(row, has, base, devices) {
 
   if (!body.name) problems.push("name is empty");
   if (body.mrp && body.mrp <= body.price) problems.push("M.R.P. must be more than the price, or left empty");
+  if (body.salePrice && body.salePrice >= body.price) problems.push("sale price must be less than the price, or left empty");
   return { body, problems };
 }
 

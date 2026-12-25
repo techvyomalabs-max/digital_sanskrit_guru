@@ -18,6 +18,18 @@
   color: var(--admin-muted, #64748b);
 }
 
+/* A short help line under a field, and the sale tag in the products table */
+.aod-field .aod-field-hint {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.aod-sale-tag {
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .aod-input,
 .aod-toolbar input,
 .aod-toolbar select,

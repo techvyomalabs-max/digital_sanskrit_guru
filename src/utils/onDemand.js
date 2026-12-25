@@ -106,7 +106,8 @@ export function printedPrice(settings, product, binding) {
 }
 
 /** Where a product's OnDemand page lives. */
-export const onDemandProductPath = (product) => `/ondemand/${product?._id || product}`;
+// The readable link (/ondemand/<slug>) when known; an id still works and moves to it
+export const onDemandProductPath = (product) => `/ondemand/${encodeURIComponent(product?.slug || product?._id || product)}`;
 
 let catalogCache = null;
 

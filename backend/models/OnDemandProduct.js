@@ -39,6 +39,27 @@ const onDemandProductSchema = new mongoose.Schema(
       uploadedAt: { type: Date, default: null },
       uploadedBy: { type: String, default: "" }
     },
+    // Readable link: /ondemand/<slug>; set once from the name so shared links keep working
+    slug: { type: String, trim: true, maxlength: 100 },
+    sku: { type: String, default: "", trim: true, maxlength: 40 }, // the product code, for the printer and finance
+    // A sale price while the offer runs; 0: no sale. Empty dates: from now / no end
+    salePrice: { type: Number, default: 0, min: 0 },
+    saleStart: { type: Date, default: null },
+    saleEnd: { type: Date, default: null },
+    // Buyers' ratings (one per customer); rating and reviewsCount are kept for the shop
+    reviews: {
+      type: [{
+        _id: false,
+        user: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        name: { type: String, default: "", trim: true, maxlength: 80 },
+        rating: { type: Number, min: 1, max: 5 },
+        comment: { type: String, default: "", trim: true, maxlength: 1000 },
+        createdAt: { type: Date, default: Date.now }
+      }],
+      default: []
+    },
+    rating: { type: Number, default: 0 },
+    reviewsCount: { type: Number, default: 0 },
     active: { type: Boolean, default: true },
     sortOrder: { type: Number, default: 0 },
     isDeleted: { type: Boolean, default: false },
@@ -49,5 +70,6 @@ const onDemandProductSchema = new mongoose.Schema(
 );
 
 onDemandProductSchema.index({ isDeleted: 1, active: 1, sortOrder: 1, name: 1 });
+onDemandProductSchema.index({ slug: 1 }, { unique: true, partialFilterExpression: { slug: { $type: "string" } } });
 
 module.exports = mongoose.model("OnDemandProduct", onDemandProductSchema);

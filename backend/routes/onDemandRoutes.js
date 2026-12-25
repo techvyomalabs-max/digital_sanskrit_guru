@@ -27,6 +27,7 @@ const { logAdminAction } = require("../utils/adminAudit");
 const getRazorpayClient = require("../utils/razorpay");
 const { toMinorUnits } = require("../utils/currency");
 const { verifyRazorpayPaymentForOrder } = require("../utils/paymentVerification");
+const { forShop, reviewSummary, uniqueOnDemandSlug, fillMissingSlugs } = require("../utils/onDemandShop");
 const { OnDemandError, priceOnDemandBundle, normalizeOnDemandSettings, deliveryWindow, BINDINGS, PRINTABLE_ONLY } = require("../utils/onDemandPricing");
 const {
   loadOnDemandSettings,
@@ -54,7 +55,9 @@ function sendError(res, error, fallback) {
   return res.status(500).json({ message: fallback });
 }
 
-const PUBLIC_PRODUCT_FIELDS = "name description image images category price mrp teacherName level genre aboutPoints trailerUrl sizeGb deviceSizes allowedDevices printableAvailable printablePrices sortOrder";
+const PUBLIC_PRODUCT_FIELDS = "name slug description image images category price mrp salePrice saleStart saleEnd rating reviewsCount teacherName level genre aboutPoints trailerUrl sizeGb deviceSizes allowedDevices printableAvailable printablePrices sortOrder";
+// Older products get a readable link the first time the shop is opened after this update
+let slugsChecked = false;
 
 /** What the shop shows of the settings (no tax codes or weights). */
 // stock: Map from stockMap(). Customers only see whether a size is in stock, not the count.
@@ -147,17 +150,80 @@ router.get("/catalog", async (req, res) => {
   try {
     const { settings } = await loadOnDemandSettings();
     const stock = settings.enabled ? await stockMap() : new Map();
+    if (settings.enabled && !slugsChecked) {
+      slugsChecked = true;
+      await fillMissingSlugs(OnDemandProduct).catch(() => { slugsChecked = false; });
+    }
+    const now = new Date();
     const products = settings.enabled
-      ? await OnDemandProduct.find({ isDeleted: { $ne: true }, active: true })
+      ? (await OnDemandProduct.find({ isDeleted: { $ne: true }, active: true })
         .select(PUBLIC_PRODUCT_FIELDS)
         .sort({ sortOrder: 1, name: 1 })
         .limit(500)
-        .lean()
+        .lean()).map((p) => forShop(p, now))
       : [];
     res.setHeader("Cache-Control", "no-store");
     return res.json({ settings: publicSettings(settings, stock), products });
   } catch (error) {
     return sendError(res, error, "Could not load the OnDemand catalogue.");
+  }
+});
+
+// Ratings and reviews. Anyone can read them; customers who bought the product can write one
+// (one each; writing again replaces it).
+const productKey = (key) => (isId(key) ? { _id: key } : { slug: clip(key, 100).toLowerCase() });
+const publicReview = (r) => ({ name: r.name || "Customer", rating: r.rating, comment: r.comment || "", createdAt: r.createdAt });
+const boughtIt = (userId, productId) =>
+  OnDemandOrder.exists({ user: userId, paymentStatus: { $in: ["Paid", "Refunded"] }, "items.product": productId });
+
+// GET /api/ondemand/products/:key/reviews - newest first
+router.get("/products/:key/reviews", async (req, res) => {
+  try {
+    const product = await OnDemandProduct.findOne({ ...productKey(req.params.key), isDeleted: { $ne: true }, active: true }).select("reviews rating reviewsCount").lean();
+    if (!product) return res.status(404).json({ message: "Product not found." });
+    const reviews = [...(product.reviews || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 100).map(publicReview);
+    return res.json({ rating: product.rating || 0, reviewsCount: product.reviewsCount || 0, reviews });
+  } catch (error) {
+    return sendError(res, error, "Could not load the reviews.");
+  }
+});
+
+// GET /api/ondemand/products/:key/my-review - can this customer review it, and their review
+router.get("/products/:key/my-review", protect, async (req, res) => {
+  try {
+    const product = await OnDemandProduct.findOne({ ...productKey(req.params.key), isDeleted: { $ne: true } }).select("_id reviews").lean();
+    if (!product) return res.status(404).json({ message: "Product not found." });
+    const mine = (product.reviews || []).find((r) => String(r.user) === String(req.user));
+    const canReview = Boolean(mine) || Boolean(await boughtIt(req.user, product._id));
+    return res.json({ canReview, review: mine ? publicReview(mine) : null });
+  } catch (error) {
+    return sendError(res, error, "Could not load your review.");
+  }
+});
+
+// POST /api/ondemand/products/:key/reviews { rating 1-5, comment }
+router.post("/products/:key/reviews", protect, async (req, res) => {
+  try {
+    const rating = Math.round(Number(req.body?.rating));
+    if (!(rating >= 1 && rating <= 5)) return res.status(400).json({ message: "Choose 1 to 5 stars." });
+    const comment = clip(req.body?.comment, 1000);
+    const product = await OnDemandProduct.findOne({ ...productKey(req.params.key), isDeleted: { $ne: true }, active: true });
+    if (!product) return res.status(404).json({ message: "Product not found." });
+    const already = product.reviews.find((r) => String(r.user) === String(req.user));
+    if (!already && !(await boughtIt(req.user, product._id))) {
+      return res.status(403).json({ message: "You can review this once you've bought it." });
+    }
+    const user = await User.findById(req.user).select("name").lean();
+    const name = clip(String(user?.name || "").split(/\s+/)[0] || "Customer", 80);
+    product.reviews = [
+      ...product.reviews.filter((r) => String(r.user) !== String(req.user)),
+      { user: req.user, name, rating, comment, createdAt: new Date() }
+    ];
+    Object.assign(product, reviewSummary(product.reviews));
+    await product.save();
+    return res.json({ rating: product.rating, reviewsCount: product.reviewsCount, review: publicReview(product.reviews[product.reviews.length - 1]) });
+  } catch (error) {
+    return sendError(res, error, "Could not save your review.");
   }
 });
 
@@ -285,7 +351,8 @@ async function wishlistProducts(userId) {
   const ids = (doc?.products || []).map(String);
   if (!ids.length) return [];
   const found = await OnDemandProduct.find({ _id: { $in: ids }, active: true, isDeleted: { $ne: true } }).select(PUBLIC_PRODUCT_FIELDS).lean();
-  const byId = new Map(found.map((p) => [String(p._id), p]));
+  const now = new Date();
+  const byId = new Map(found.map((p) => [String(p._id), forShop(p, now)]));
   return ids.map((id) => byId.get(id)).filter(Boolean);
 }
 
@@ -679,6 +746,7 @@ function cleanProduct(body = {}) {
   const trailerUrl = clip(body.trailerUrl, 600);
   if (trailerUrl && !/^https:\/\//i.test(trailerUrl)) errors.push("The trailer must be an https:// link.");
   const mrp = nonNegative(body.mrp);
+  const sale = cleanSale(body, price, errors);
   if (mrp && Number.isFinite(price) && mrp <= price) errors.push("The M.R.P. must be more than the price, or left empty.");
   const level = LEVELS.includes(text(body.level)) ? text(body.level) : "";
   const sizeGb = Number(body.sizeGb);
@@ -711,10 +779,32 @@ function cleanProduct(body = {}) {
         softbind: nonNegative(body.printablePrices?.softbind),
         hardbind: nonNegative(body.printablePrices?.hardbind)
       },
+      sku: clip(body.sku, 40),
+      salePrice: sale.price,
+      saleStart: sale.start,
+      saleEnd: sale.end,
       active: body.active !== false,
       sortOrder: Number.isFinite(Number(body.sortOrder)) ? Math.trunc(Number(body.sortOrder)) : 0
     }
   };
+}
+
+// A sale: a price below the regular one, with optional start and end dates
+function cleanSale(body, price, errors) {
+  const salePrice = nonNegative(body.salePrice);
+  // A date alone (YYYY-MM-DD) is an India day: the sale starts at its start, ends at its end
+  const date = (v, endOfDay) => {
+    if (!v) return null;
+    const raw = String(v).trim();
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T${endOfDay ? "23:59:59.999" : "00:00:00"}+05:30`) : new Date(raw);
+    return Number.isNaN(d.getTime()) ? undefined : d;
+  };
+  const start = date(body.saleStart, false);
+  const end = date(body.saleEnd, true);
+  if (start === undefined || end === undefined) errors.push("Check the sale dates.");
+  if (salePrice > 0 && Number.isFinite(price) && salePrice >= price) errors.push("The sale price must be less than the price.");
+  if (start && end && end <= start) errors.push("The sale must end after it starts.");
+  return { price: salePrice, start: start || null, end: end || null };
 }
 
 router.get("/admin/products", adminOnly, async (req, res) => {
@@ -730,7 +820,7 @@ router.post("/admin/products", adminOnly, async (req, res) => {
   try {
     const { errors, value } = cleanProduct(req.body);
     if (errors.length) return res.status(400).json({ message: errors[0], errors });
-    const product = await OnDemandProduct.create(value);
+    const product = await OnDemandProduct.create({ ...value, slug: await uniqueOnDemandSlug(OnDemandProduct, value.name) });
     await logAdminAction({ req, action: "ondemand.product.create", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product added" });
     return res.status(201).json({ product });
   } catch (error) {
@@ -743,8 +833,12 @@ router.put("/admin/products/:id", adminOnly, async (req, res) => {
     if (!isId(req.params.id)) return res.status(400).json({ message: "Invalid product." });
     const { errors, value } = cleanProduct(req.body);
     if (errors.length) return res.status(400).json({ message: errors[0], errors });
-    const product = await OnDemandProduct.findOneAndUpdate({ _id: req.params.id, isDeleted: { $ne: true } }, { $set: value }, { returnDocument: "after" }).lean();
+    let product = await OnDemandProduct.findOneAndUpdate({ _id: req.params.id, isDeleted: { $ne: true } }, { $set: value }, { returnDocument: "after" }).lean();
     if (!product) return res.status(404).json({ message: "Product not found." });
+    // The link name stays as it is when renamed, so shared links keep working
+    if (!product.slug) {
+      product = await OnDemandProduct.findByIdAndUpdate(product._id, { $set: { slug: await uniqueOnDemandSlug(OnDemandProduct, product.name, product._id) } }, { returnDocument: "after" }).lean();
+    }
     await logAdminAction({ req, action: "ondemand.product.update", entityType: "ondemand_product", entityId: String(product._id), entityLabel: product.name, summary: "OnDemand product updated" });
     return res.json({ product });
   } catch (error) {

@@ -330,8 +330,9 @@ function toDateOnly(value) {
   return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : "";
 }
 
-/** products: [{ _id, slug, updatedAt }] — listed, non-deleted main products only. */
-function buildSitemapXml({ products = [], siteUrl = getSeoSiteUrl(), today = new Date() } = {}) {
+/** products: [{ _id, slug, updatedAt }] — listed, non-deleted main products only.
+ *  onDemandProducts: [{ slug, updatedAt }] — shown OnDemand products, at /ondemand/<slug>. */
+function buildSitemapXml({ products = [], onDemandProducts = [], siteUrl = getSeoSiteUrl(), today = new Date() } = {}) {
   const todayStr = toDateOnly(today);
   const entries = SITEMAP_STATIC_PATHS.map(({ path, changefreq, priority }) => ({
     loc: `${siteUrl}${path}`,
@@ -347,6 +348,16 @@ function buildSitemapXml({ products = [], siteUrl = getSeoSiteUrl(), today = new
       lastmod: toDateOnly(product.updatedAt) || todayStr,
       changefreq: "weekly",
       priority: "0.8"
+    });
+  }
+  for (const product of onDemandProducts) {
+    const key = String(product?.slug || "").trim();
+    if (!key) continue;
+    entries.push({
+      loc: `${siteUrl}/ondemand/${encodeURIComponent(key)}`,
+      lastmod: toDateOnly(product.updatedAt) || todayStr,
+      changefreq: "weekly",
+      priority: "0.7"
     });
   }
   const body = entries
