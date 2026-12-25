@@ -39,6 +39,7 @@ import {
   Info
 } from "lucide-react";
 import OnDemandCartSection from "../components/ondemand/OnDemandCartSection";
+import { useOnDemandCart } from "../utils/onDemandCart";
 import "./Cart.css";
 import { MAX_RETAIL_QUANTITY, maxCartQuantity } from "../utils/orderQuantity";
 import { itemGstRate } from "../utils/tax";
@@ -325,6 +326,7 @@ function EmptyCartView({ user, wishlist = [] }) {
 function Cart() {
   const { token, user } = useAuth();
   const { wishlist } = useWishlist();
+  const { bundles: onDemandBundles } = useOnDemandCart();
   const {
     cartItems,
     savedForLaterItems,
@@ -601,6 +603,28 @@ function Cart() {
   }
 
   if (cartItems.length === 0 && savedForLaterItems.length === 0) {
+    // Only OnDemand bundles in the cart: show them, not the "cart is empty" page
+    if (onDemandBundles.length > 0) {
+      return (
+        <div className="cart-page">
+          <div className="cart-heading-row">
+            <div className="cart-heading-left">
+              <div className="cart-heading-title-wrap">
+                <ShoppingBag size={24} className="cart-heading-icon" />
+                <h1>Shopping Cart</h1>
+              </div>
+              <span className="cart-heading-count">
+                {onDemandBundles.length} {onDemandBundles.length === 1 ? "item" : "items"}
+              </span>
+            </div>
+            <div className="cart-heading-right">
+              <Link to="/collection" className="cart-continue-link">Continue shopping</Link>
+            </div>
+          </div>
+          <OnDemandCartSection alone />
+        </div>
+      );
+    }
     return (
       <div className="cart-page">
         <OnDemandCartSection />

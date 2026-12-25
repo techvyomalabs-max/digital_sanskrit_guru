@@ -9,7 +9,8 @@ import { BINDING_LABELS, PRINTABLE_ONLY, onDemandProductPath, saveSelection } fr
 // OnDemand order with the OD invoice series), never together with the store items.
 const money = (v) => `₹${(Number(v) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-function OnDemandCartSection({ onCount = null }) {
+// alone: nothing else is in the cart, so the note doesn't mention "the items above"
+function OnDemandCartSection({ onCount = null, alone = false }) {
   const navigate = useNavigate();
   const { bundles, remove: removeBundle, refresh } = useOnDemandCart();
   const [removing, setRemoving] = useState("");
@@ -47,7 +48,7 @@ function OnDemandCartSection({ onCount = null }) {
         <HardDrive size={18} className="saved-later-head-icon" />
         <h3 id="od-cart-title">OnDemand ({bundles.length})</h3>
       </div>
-      <p className="od-cart-note">Each OnDemand item is paid separately from the items above, with its own checkout.</p>
+      <p className="od-cart-note">{alone ? "Each OnDemand item has its own checkout." : "Each OnDemand item is paid separately from the items above, with its own checkout."}</p>
 
       <div className="cart-items">
         {bundles.map((bundle) => {
