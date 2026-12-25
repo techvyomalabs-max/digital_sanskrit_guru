@@ -920,3 +920,186 @@
   background: #fee2e2;
   color: #b91c1c;
 }
+
+/* Product form steps: one part of the form at a time */
+.aod-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.aod-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 10px;
+  background: var(--admin-surface, #fff);
+  color: var(--admin-text, #0f172a);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aod-step:hover {
+  border-color: var(--admin-text-soft, #64748b);
+}
+
+.aod-step-current {
+  border: 2px solid var(--admin-text, #0f172a);
+  padding: 7px 9px;
+}
+
+.aod-step-no {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--admin-border, #e2e8f0);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.aod-step-current .aod-step-no,
+.aod-step-done .aod-step-no {
+  background: var(--admin-text, #0f172a);
+  color: #fff;
+}
+
+.aod-step-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.aod-step-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.aod-step-hint {
+  overflow: hidden;
+  color: var(--admin-text-soft, #64748b);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aod-step-intro {
+  margin: 0 0 14px;
+  color: var(--admin-text-soft, #475569);
+  font-size: 14px;
+}
+
+.aod-step-intro strong {
+  color: var(--admin-text, #0f172a);
+}
+
+.aod-field-hint {
+  color: var(--admin-text-soft, #64748b);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.aod-review {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 18px;
+  margin: 6px 0 14px;
+  font-size: 14px;
+}
+
+.aod-review dt {
+  color: var(--admin-text-soft, #64748b);
+  font-weight: 600;
+}
+
+.aod-review dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.aod-review-notes {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff7ed;
+  color: #7c2d12;
+  font-size: 14px;
+}
+
+.aod-review-notes ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.aod-step-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  flex-wrap: wrap;
+  margin: 8px 0 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--admin-border, #e2e8f0);
+  background: var(--admin-surface, #fff);
+}
+
+/* Tablets: just the numbers and titles */
+@media (max-width: 960px) {
+  .aod-step-hint {
+    display: none;
+  }
+}
+
+/* Phones: the steps scroll sideways, the buttons fill the width */
+@media (max-width: 640px) {
+  .aod-steps {
+    display: flex;
+    overflow-x: auto;
+    margin-inline: -4px;
+    padding: 0 4px 4px;
+    scroll-snap-type: x mandatory;
+  }
+
+  .aod-steps li {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+  }
+
+  .aod-step {
+    width: auto;
+    min-height: 44px;
+  }
+
+  .aod-step:not(.aod-step-current) .aod-step-text {
+    display: none;
+  }
+
+  .aod-review {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .aod-review dd {
+    margin-bottom: 8px;
+  }
+
+  .aod-step-actions .aod-btn {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+
+  .aod-step-actions .aod-unsaved {
+    flex-basis: 100%;
+  }
+}

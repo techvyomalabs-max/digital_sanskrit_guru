@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, ChevronLeft, ChevronRight, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, ChevronRight, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useDialog } from "../hooks/useDialog";
 import AdminSidebar from "../components/admin/AdminSidebar";
@@ -15,6 +15,15 @@ import "./AdminOnDemand.css";
 const LEVELS = ["", "Beginner", "Intermediate", "Advanced", "All levels"];
 const MAX_GALLERY = 8;
 const ADMIN_PAGE_SIZE = 25;
+
+// The product form, one step at a time (every field is still there)
+const STEPS = [
+  { title: "Basic details", hint: "Name, teacher, category", intro: "What the product is called and who teaches it. Only the name is required." },
+  { title: "Price and size", hint: "Price, M.R.P., space needed", intro: "What customers pay, and how much space the product takes on a device." },
+  { title: "Pictures and description", hint: "Photos, trailer, about points", intro: "What customers see on the product page." },
+  { title: "Devices and printed book", hint: "Where customers can get it", intro: "Which devices it can go on, and whether a printed book is sold too." },
+  { title: "Review and save", hint: "Check, then save", intro: "Check the details, choose whether customers can see it, then save." }
+];
 
 const EMPTY = {
   name: "",
@@ -205,6 +214,7 @@ function AdminOnDemandProducts() {
   const [products, setProducts] = useState([]);
   const [settings, setSettings] = useState(null);
   const [form, setForm] = useState(null); // null: closed
+  const [step, setStep] = useState(0); // the form's step (STEPS)
   const [formStart, setFormStart] = useState(""); // the form as opened, to spot unsaved changes
   const [toggling, setToggling] = useState("");
   const [loading, setLoading] = useState(true);
@@ -266,6 +276,15 @@ function AdminOnDemandProducts() {
     }));
 
   const gallery = form ? splitLines(form.imagesText) : [];
+  // Things worth fixing before saving, each with the step that fixes it
+  const reviewNotes = !form
+    ? []
+    : [
+        !form.name.trim() && { text: "Add the product name", step: 0 },
+        form.price === "" && { text: "Add the price", step: 1 },
+        !form.image.trim() && { text: "Add a main picture", step: 2 },
+        form.printableAvailable && !form.printFile?.pages && { text: form._id ? "Upload the book PDF for the printer" : "Save, then upload the book PDF for the printer", step: 3 }
+      ].filter(Boolean);
 
   const upload = async (event, target) => {
     const files = Array.from(event.target.files || []).filter((f) => String(f.type).startsWith("image/"));
@@ -301,6 +320,17 @@ function AdminOnDemandProducts() {
 
   const save = async (event) => {
     event.preventDefault();
+    // Required fields may be on another step, where the browser can't point at them
+    if (!form.name.trim()) {
+      setStep(0);
+      setError("Please enter the product name (step 1).");
+      return;
+    }
+    if (form.price === "" || !(Number(form.price) >= 0)) {
+      setStep(1);
+      setError("Please enter the price (step 2).");
+      return;
+    }
     setSaving(true);
     setError("");
     setSuccess("");
@@ -405,6 +435,7 @@ function AdminOnDemandProducts() {
   const openForm = async (value) => {
     if (!(await leaveForm())) return;
     setForm(value);
+    setStep(0);
     setFormStart(JSON.stringify(value));
     setSuccess("");
     setError("");
@@ -454,6 +485,27 @@ function AdminOnDemandProducts() {
           <form className="aod-panel aod-course-form" onSubmit={save}>
             <h2>{form._id ? `Edit "${form.name}"` : "New product"}</h2>
 
+            <ol className="aod-steps" aria-label="Form steps">
+              {STEPS.map((st, i) => (
+                <li key={st.title}>
+                  <button
+                    type="button"
+                    className={i === step ? "aod-step aod-step-current" : i < step ? "aod-step aod-step-done" : "aod-step"}
+                    aria-current={i === step ? "step" : undefined}
+                    onClick={() => setStep(i)}
+                  >
+                    <span className="aod-step-no" aria-hidden="true">{i < step ? <Check size={14} strokeWidth={3} /> : i + 1}</span>
+                    <span className="aod-step-text">
+                      <span className="aod-step-title">{st.title}</span>
+                      <span className="aod-step-hint">{st.hint}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <p className="aod-step-intro"><strong>Step {step + 1} of {STEPS.length}:</strong> {STEPS[step].intro}</p>
+
+            {step === 0 && (
             <fieldset className="aod-section">
               <legend>Basic details</legend>
               <div className="aod-form-grid">
@@ -472,10 +524,12 @@ function AdminOnDemandProducts() {
                   <input value={form.genre || ""} onChange={field("genre")} maxLength={60} list="aod-genres" placeholder="e.g. Stotra, Vyakarana, Kavya" />
                   <datalist id="aod-genres">{genres.map((g) => <option key={g} value={g} />)}</datalist>
                 </label>
-                <label className="aod-field">Sort order<input type="number" value={form.sortOrder} onChange={field("sortOrder")} /></label>
+                <label className="aod-field">Sort order<input type="number" value={form.sortOrder} onChange={field("sortOrder")} /><span className="aod-field-hint">Lower numbers show first. Leave 0 if unsure.</span></label>
               </div>
             </fieldset>
+            )}
 
+            {step === 1 && (
             <fieldset className="aod-section">
               <legend>Price and size</legend>
               <div className="aod-form-grid">
@@ -490,10 +544,13 @@ function AdminOnDemandProducts() {
                       <option value="GB">GB</option>
                     </select>
                   </div>
+                  <span className="aod-field-hint">How much space it takes on a device. Leave empty if unsure.</span>
                 </div>
               </div>
             </fieldset>
+            )}
 
+            {step === 2 && (
             <fieldset className="aod-section">
               <legend>Pictures and trailer</legend>
               <div className="aod-form-grid">
@@ -531,7 +588,9 @@ function AdminOnDemandProducts() {
                 <label className="aod-field aod-span-all">Trailer video link (YouTube, Vimeo or .mp4)<input value={form.trailerUrl} onChange={field("trailerUrl")} placeholder="https://www.youtube.com/watch?v=…" maxLength={600} /></label>
               </div>
             </fieldset>
+            )}
 
+            {step === 2 && (
             <fieldset className="aod-section">
               <legend>Description</legend>
               <div className="aod-form-grid">
@@ -539,7 +598,9 @@ function AdminOnDemandProducts() {
                 <label className="aod-field aod-span-all">About this product (one point per line)<textarea rows={4} value={form.aboutText} onChange={field("aboutText")} placeholder={"108 lessons with audio and text\nRecorded by Vyoma teachers"} /></label>
               </div>
             </fieldset>
+            )}
 
+            {step === 3 && (
             <fieldset className="aod-section">
               <legend>Devices and printed book</legend>
               <p className="aod-muted">Devices it can go on (none ticked: all devices), and its size on each where it differs, e.g. audio is smaller than video. An empty size uses "Size (any device)" above.</p>
@@ -582,11 +643,43 @@ function AdminOnDemandProducts() {
                 />
               ) : null}
             </fieldset>
+            )}
 
-            <label className="aod-check"><input type="checkbox" checked={form.active} onChange={field("active")} />Show in OnDemand</label>
+            {step === 4 && (
+              <fieldset className="aod-section">
+                <legend>Review</legend>
+                <dl className="aod-review">
+                  <dt>Name</dt><dd>{form.name || <span className="aod-error-inline">Missing</span>}</dd>
+                  <dt>Teacher</dt><dd>{form.teacherName || "Not set"}</dd>
+                  <dt>Category</dt><dd>{form.category || "Not set"}</dd>
+                  <dt>Price</dt><dd>{form.price !== "" ? formatRupees(Number(form.price)) : <span className="aod-error-inline">Missing</span>}{Number(form.mrp) > 0 ? ` (M.R.P. ${formatRupees(Number(form.mrp))})` : ""}</dd>
+                  <dt>Size</dt><dd>{Number(form.sizeValue) > 0 ? `${form.sizeValue} ${form.sizeUnit}` : "Device default"}</dd>
+                  <dt>Pictures</dt><dd>{form.image ? `Main picture${gallery.length ? ` + ${gallery.length} more` : ""}` : "No main picture"}</dd>
+                  <dt>Devices</dt><dd>{form.allowedDevices.length ? form.allowedDevices.map(deviceLabel).join(", ") : "All devices"}</dd>
+                  <dt>Printed book</dt><dd>{form.printableAvailable ? (form.printFile?.pages ? `Yes, PDF uploaded (${form.printFile.pages} pages)` : "Yes, but no PDF yet") : "No"}</dd>
+                </dl>
+                {reviewNotes.length ? (
+                  <div className="aod-review-notes" role="status">
+                    <strong>Before customers can buy it</strong>
+                    <ul>{reviewNotes.map((n) => <li key={n.text}><button type="button" className="aod-link-btn" onClick={() => setStep(n.step)}>{n.text}</button></li>)}</ul>
+                  </div>
+                ) : null}
+                <label className="aod-check"><input type="checkbox" checked={form.active} onChange={field("active")} />Show in OnDemand (customers can see and buy it)</label>
+              </fieldset>
+            )}
 
-            <div className="aod-row-actions">
-              <button type="submit" className="aod-btn aod-btn-primary" disabled={saving || Boolean(uploading)}>{saving ? "Saving…" : "Save product"}</button>
+            <div className="aod-row-actions aod-step-actions">
+              {step > 0 ? (
+                <button type="button" className="aod-btn" onClick={() => setStep((n) => n - 1)}><ChevronLeft size={16} aria-hidden="true" />Back</button>
+              ) : null}
+              {step < STEPS.length - 1 ? (
+                <>
+                  <button type="button" className="aod-btn aod-btn-primary" onClick={() => setStep((n) => n + 1)}>Next: {STEPS[step + 1].title}<ChevronRight size={16} aria-hidden="true" /></button>
+                  <button type="submit" className="aod-btn" disabled={saving || Boolean(uploading)}>{saving ? "Saving…" : "Save now"}</button>
+                </>
+              ) : (
+                <button type="submit" className="aod-btn aod-btn-primary" disabled={saving || Boolean(uploading)}>{saving ? "Saving…" : "Save product"}</button>
+              )}
               <button type="button" className="aod-btn" onClick={closeForm}>Cancel</button>
               {dirty ? <span className="aod-muted aod-unsaved" role="status">Unsaved changes</span> : null}
             </div>
