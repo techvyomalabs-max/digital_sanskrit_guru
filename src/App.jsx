@@ -73,7 +73,6 @@ const OnDemand = lazy(() => import("./pages/OnDemand"));
 const OnDemandCheckout = lazy(() => import("./pages/OnDemandCheckout"));
 const OnDemandProduct = lazy(() => import("./pages/OnDemandProduct"));
 const OnDemandCourses = lazy(() => import("./pages/OnDemandCourses"));
-const OnDemandReview = lazy(() => import("./pages/OnDemandReview"));
 const AdminOnDemandOrders = lazy(() => import("./pages/AdminOnDemandOrders"));
 const AdminPrintQueue = lazy(() => import("./pages/AdminPrintQueue"));
 const AdminPrinterActivity = lazy(() => import("./pages/AdminPrinterActivity"));
@@ -591,7 +590,7 @@ function App() {
           <Route path="/support-us" element={<SupportUs />} />
           <Route path="/ondemand" element={<OnDemand />} />
           <Route path="/ondemand/courses" element={<OnDemandCourses />} />
-          <Route path="/ondemand/review" element={<OnDemandReview />} />
+          <Route path="/ondemand/review" element={<Navigate to="/ondemand/courses" replace />} />
           <Route path="/ondemand/:id" element={<OnDemandProduct />} />
           <Route
             path="/ondemand/checkout"

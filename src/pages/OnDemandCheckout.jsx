@@ -9,8 +9,9 @@ import { getStatesForCountry } from "../utils/locationData";
 import { lookupPincode } from "../utils/pincodeLookup";
 import { gstinPayload } from "../utils/gstin";
 import GstinFields from "../components/GstinFields";
-import { PRINTABLE_ONLY, clearSelection, formatSize, formatWindow, onDemandProductPath, readSelection } from "../utils/onDemand";
+import { PRINTABLE_ONLY, clearSelection, formatWindow, onDemandProductPath, readSelection } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
+import { OnDemandCoursesPicker } from "./OnDemandCourses";
 import "./Checkout.css";
 import "./OnDemand.css";
 import { refreshOnDemandCart } from "../utils/onDemandCart";
@@ -34,9 +35,16 @@ function OnDemandCheckout() {
   useDocumentMetadata("OnDemand checkout | Digital Sanskrit Guru");
   const { token, user } = useAuth();
   const navigate = useNavigate();
-  const [selection] = useState(readSelection);
+  const [selection, setSelection] = useState(readSelection);
+  const [pickerOpen, setPickerOpen] = useState(false); // "Back to your bundle": the products pop-up
   const printOnly = selection?.mode === PRINTABLE_ONLY;
-  const backLink = printOnly && selection?.sourceProduct ? onDemandProductPath(selection.sourceProduct) : printOnly ? "/ondemand" : "/ondemand/review";
+  const backLink = printOnly && selection?.sourceProduct ? onDemandProductPath(selection.sourceProduct) : printOnly ? "/ondemand" : "/ondemand/courses";
+  const productLink = selection?.sourceProduct ? onDemandProductPath(selection.sourceProduct) : "/ondemand";
+  // Closing the pop-up (or its Checkout) reloads the bundle, so the quote follows any change
+  const closePicker = () => {
+    setPickerOpen(false);
+    setSelection(readSelection());
+  };
 
   const [addresses, setAddresses] = useState([]);
   const [selectedIndex, setSelectedIndex] = useState(-1);
@@ -253,7 +261,7 @@ function OnDemandCheckout() {
 
   return (
     <div className="checkout-page od-checkout">
-      <OnDemandSteps current={printOnly ? 2 : 4} printOnly={printOnly} />
+      <OnDemandSteps current={printOnly ? 2 : 3} printOnly={printOnly} stepActions={printOnly ? {} : { 2: () => setPickerOpen(true) }} />
       <div className="checkout-heading-row">
         <div className="checkout-heading-left">
           <div className="checkout-heading-title-wrap">
@@ -263,10 +271,17 @@ function OnDemandCheckout() {
           {quote ? <span className="checkout-heading-count">{itemCount} {itemCount === 1 ? "item" : "items"}</span> : null}
         </div>
         <div className="checkout-heading-right">
-          <Link to={backLink} className="checkout-back-link od-checkout-back">
-            <ArrowLeft size={15} />
-            <span>{printOnly ? "Back to the product" : "Back to your bundle"}</span>
-          </Link>
+          {printOnly ? (
+            <Link to={backLink} className="checkout-back-link od-checkout-back">
+              <ArrowLeft size={15} />
+              <span>Back to the product</span>
+            </Link>
+          ) : (
+            <button type="button" className="checkout-back-link od-checkout-back" onClick={() => setPickerOpen(true)}>
+              <ArrowLeft size={15} />
+              <span>Add or remove products</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -431,7 +446,7 @@ function OnDemandCheckout() {
                   </div>
                   {line.kind === "device" && quote?.device?.storage ? (
                     <p className="od-checkout-storage">
-                      {quote.device.storage} storage, picked to fit your products ({formatSize(quote.device.usedGb)} used)
+                      {quote.device.storage}, sized to fit your products
                     </p>
                   ) : null}
                   {line.kind === "device" && quote?.device?.backorder && quote?.backorderNote ? (
@@ -487,6 +502,14 @@ function OnDemandCheckout() {
           <p className="checkout-policy-note">Your payment is processed securely via Razorpay. Order is confirmed immediately upon payment.</p>
         </aside>
       </div>
+      {pickerOpen ? (
+        <OnDemandCoursesPicker
+          asDialog
+          onClose={closePicker}
+          onCheckout={closePicker}
+          onChangeDevice={() => navigate(productLink)}
+        />
+      ) : null}
     </div>
   );
 }

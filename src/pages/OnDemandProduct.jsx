@@ -22,8 +22,9 @@ import {
   largestStorage,
   pickStorage,
   storageGb,
-  trailerEmbed, setPendingAction, takePendingAction, formatSize } from "../utils/onDemand";
+  trailerEmbed, setPendingAction, takePendingAction } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
+import { OnDemandCoursesPicker } from "./OnDemandCourses";
 import "./Product.css";
 import "./OnDemand.css";
 
@@ -40,6 +41,7 @@ function OnDemandProduct() {
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
+  const [coursesOpen, setCoursesOpen] = useState(false); // "Add more products" pop-up
   const [mode, setMode] = useState("device");
   const [deviceKey, setDeviceKey] = useState("");
   const [typeKey, setTypeKey] = useState("");
@@ -78,11 +80,7 @@ function OnDemandProduct() {
   // The storage size isn't chosen here: it's the smallest that holds the products picked
   const thisSize = device ? courseSize(product, device) : 0;
   const size = pickStorage(type, thisSize);
-  const capacity = storageGb(largestStorage(type)?.label);
-  const leftGb = Math.max(0, Math.round((capacity - thisSize) * 10000) / 10000);
-  const roomFor = device && Number(device.courseSizeGb) > 0 ? Math.floor(leftGb / Number(device.courseSizeGb)) : 0;
   const fits = Boolean(size);
-  const sortedSizes = [...(type?.storages || [])].sort((a, b) => storageGb(a.label) - storageGb(b.label));
   const showPrintAddOn = printEnabled && device?.key === "audio-device";
   const cheapestDevice = useMemo(() => {
     const prices = devices.flatMap((d) => d.types.flatMap((t) => t.storages.map((s) => Number(s.price || 0))));
@@ -156,14 +154,15 @@ function OnDemandProduct() {
     setNote("");
     try {
       await saveBundleToCart(axios, token, { mode: PRINTABLE_ONLY, sourceProduct: product._id, courses: [{ product: product._id, printable: binding, quantity: copies }] });
-      navigate("/cart");
+      navigate("/cart?tab=ondemand");
     } catch (err) {
       setNote(err?.response?.data?.message || "Could not add it to the cart. Please try again.");
       setAddingToCart(false);
     }
   };
 
-  const continueFlow = () => {
+  // next: "checkout" (this product only) or "more" (the pop-up to add other products)
+  const continueFlow = (next = "more") => {
     if (mode === PRINTABLE_ONLY) {
       saveSelection({ mode: PRINTABLE_ONLY, sourceProduct: product._id, courses: [{ product: product._id, printable: binding, quantity: copies }] });
       navigate("/ondemand/checkout");
@@ -174,21 +173,22 @@ function OnDemandProduct() {
       return;
     }
     if (!fits) {
-      setNote(`This product needs ${formatSize(thisSize)}, more than a ${type.label} can hold. Choose another type.`);
+      setNote(`This product doesn't fit on a ${type.label}. Choose another type.`);
+      return;
+    }
+    const thisCourse = { product: product._id, printable: showPrintAddOn && addPrint ? binding : "" };
+    if (next === "checkout") {
+      saveSelection({ mode: "device", deviceKey: device.key, typeKey: type.key, sourceProduct: product._id, courses: [thisCourse] });
+      navigate("/ondemand/checkout");
       return;
     }
     // Keep other products already picked for the same device and type
     const saved = readSelection();
     const sameDevice = saved && saved.mode !== PRINTABLE_ONLY && saved.deviceKey === device.key && saved.typeKey === type.key;
     const others = sameDevice ? saved.courses.filter((c) => c.product !== product._id) : [];
-    saveSelection({
-      mode: "device",
-      deviceKey: device.key,
-      typeKey: type.key,
-      sourceProduct: product._id,
-      courses: [{ product: product._id, printable: showPrintAddOn && addPrint ? binding : "" }, ...others]
-    });
-    navigate("/ondemand/courses");
+    saveSelection({ mode: "device", deviceKey: device.key, typeKey: type.key, sourceProduct: product._id, courses: [thisCourse, ...others] });
+    setOpen(false);
+    setCoursesOpen(true);
   };
 
   // Back from logging in after "Add to cart" as a guest: finish adding it
@@ -204,7 +204,7 @@ function OnDemandProduct() {
     })
       .then(() => {
         showToast("Added to your cart");
-        navigate("/cart");
+        navigate("/cart?tab=ondemand");
       })
       .catch((err) => showToast(err?.response?.data?.message || "Could not add it to the cart. Please try again.", "error"));
   }, [token, product, navigate, showToast]);
@@ -358,7 +358,7 @@ function OnDemandProduct() {
         <div className="product-right">
           <div className="buy-box" ref={setBuyBoxEl}>
             <p className="buy-price">{formatRupees(product.price)}</p>
-            <p className="buy-box-note">Choose the device next, then add more products. We pick the storage size that fits them.</p>
+            <p className="buy-box-note">Choose the device next, then add more products. We pick the right device size for you.</p>
             {devices.length ? (
               <button type="button" className="add-cart-btn" onClick={() => openMode("device")}>
                 Buy on a device
@@ -387,13 +387,6 @@ function OnDemandProduct() {
             {about.map((point) => <li key={point}>{point.replace(/^[\s•·\u2022\-–]+/, "")}</li>)}
             {product.teacherName ? <li>Taught by {product.teacherName}{product.level ? ` · ${product.level}` : ""}</li> : null}
             <li>Loaded on: {devices.length ? devices.map((d) => d.label).join(", ") : "not offered on a device"}</li>
-            {devices.length ? (
-              new Set(devices.map((d) => courseSize(product, d))).size === 1 ? (
-                <li>Uses about {formatSize(courseSize(product, devices[0]))} of the device's storage</li>
-              ) : (
-                <li>Uses about {devices.map((d) => `${formatSize(courseSize(product, d))} on ${d.label === "Pendrive" ? "a pendrive" : `the ${d.label}`}`).join(", ")}</li>
-              )
-            ) : null}
             {printEnabled ? <li>Printed book available: softbound {formatRupees(printedPrice(settings, product, "softbind"))}, hardbound {formatRupees(printedPrice(settings, product, "hardbind"))}</li> : null}
             <li>We prepare the device with your products and deliver it within India</li>
           </ul>
@@ -403,7 +396,7 @@ function OnDemandProduct() {
           <h4>How OnDemand works</h4>
           <ol className="od-how-steps">
             <li><strong>Choose a device</strong><span>An audio player, pendrive or e-book device, and its type.</span></li>
-            <li><strong>Add more products</strong><span>We pick the storage size that holds them all, so you only pay for the space you need.</span></li>
+            <li><strong>Add more products</strong><span>They all go on one device, and we pick the right size for you.</span></li>
             <li><strong>Review and pay</strong><span>See the full price with GST before you pay securely with Razorpay.</span></li>
             <li><strong>We load and deliver it</strong><span>{deliveryText ? `Usually arrives in ${deliveryText} days, anywhere in India.` : "Delivered anywhere in India."} Track it in My Orders.</span></li>
           </ol>
@@ -515,28 +508,7 @@ function OnDemandProduct() {
                         })}
                       </div>
 
-                      {size ? (
-                        <div className="od-auto-size">
-                          <p className="od-auto-size-head">
-                            <HardDrive size={16} aria-hidden="true" />
-                            <span>Storage is picked for you: the smallest size that holds your products.</span>
-                          </p>
-                          <ul className="od-auto-size-list" aria-label="Storage sizes and prices">
-                            {sortedSizes.map((s) => (
-                              <li key={s.label} className={s.label === size.label ? "is-now" : ""}>
-                                <strong>{s.label}</strong>
-                                <small>{Number(s.price) > 0 ? formatRupees(s.price) : "Included"}</small>
-                                {s.inStock === false ? <small className="od-backorder">Ships later</small> : null}
-                              </li>
-                            ))}
-                          </ul>
-                          <div className="od-capacity-info">
-                            <p><span>This product</span><strong>{formatSize(thisSize)}</strong></p>
-                            <p><span>Now</span><strong>{size.label}</strong></p>
-                            <p><span>Room for</span><strong>about {roomFor} more</strong></p>
-                          </div>
-                        </div>
-                      ) : null}
+                      {size && size.inStock === false && settings?.backorderNote ? <p className="od-backorder">{settings.backorderNote}</p> : null}
 
                       {showPrintAddOn ? (
                         <div className="od-addon">
@@ -557,17 +529,21 @@ function OnDemandProduct() {
 
             <div className="od-modal-actions">
               {mode === PRINTABLE_ONLY ? (
-                <button type="button" className="od-btn" onClick={addPrintedToCart} disabled={addingToCart}>{addingToCart ? "Adding…" : "Add to cart"}</button>
+                <>
+                  <button type="button" className="od-btn" onClick={addPrintedToCart} disabled={addingToCart}>{addingToCart ? "Adding…" : "Add to cart"}</button>
+                  <button type="button" className="od-btn od-btn-primary" onClick={() => continueFlow()}>Buy printed book</button>
+                </>
               ) : (
-                <button type="button" className="od-btn" onClick={() => setOpen(false)}>Cancel</button>
+                <>
+                  <button type="button" className="od-btn" onClick={() => continueFlow("more")} disabled={!fits}>Add more products</button>
+                  <button type="button" className="od-btn od-btn-primary" onClick={() => continueFlow("checkout")} disabled={!fits}>Buy now</button>
+                </>
               )}
-              <button type="button" className="od-btn od-btn-primary" onClick={continueFlow} disabled={mode !== PRINTABLE_ONLY && !fits}>
-                {mode === PRINTABLE_ONLY ? "Buy printed book" : "Choose products"}
-              </button>
             </div>
           </div>
         </div>
       ) : null}
+      {coursesOpen ? <OnDemandCoursesPicker asDialog onClose={() => setCoursesOpen(false)} /> : null}
     </>
   );
 }
