@@ -1409,62 +1409,38 @@ body.od-modal-open {
 }
 
 /* ── OnDemand on the store's Cart page ───────────────────────────────────── */
-/* Cart page: Store / OnDemand tabs */
+/* Cart page: Store / OnDemand tabs, the same pills as the My Orders tabs */
 .od-cart-tabs {
-  display: inline-flex;
-  gap: 4px;
-  margin: 0 0 18px;
-  padding: 4px;
-  border: 1px solid var(--site-border, #e2e8f0);
-  border-radius: 12px;
-  background: var(--site-surface, #fff);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .od-cart-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 1px solid var(--site-border, #cbd5e1);
+  border-radius: 999px;
+  background: var(--site-surface, #ffffff);
   color: var(--site-text-soft, #475569);
   font: inherit;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
 .od-cart-tab:hover {
-  color: var(--site-text, #0f172a);
+  border-color: var(--site-text-soft, #64748b);
+  background: var(--site-surface-muted, #f1f5f9);
 }
 
 .od-cart-tab.is-active {
-  background: var(--site-header-bg, #0f172a);
-  color: #fff;
-}
-
-.od-cart-tab-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 11px;
-  background: color-mix(in srgb, currentColor 16%, transparent);
-  font-size: 12px;
-}
-
-@media (max-width: 640px) {
-  .od-cart-tabs {
-    display: flex;
-  }
-
-  .od-cart-tab {
-    flex: 1;
-    justify-content: center;
-  }
+  border-color: var(--site-link, #0284c7);
+  background: var(--site-surface-muted, #f0f9ff);
+  color: var(--site-link, #0284c7);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .od-cart-section {

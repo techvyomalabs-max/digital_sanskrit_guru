@@ -1,6 +1,6 @@
 import "../../pages/OnDemand.css";
 
-// Store / OnDemand tabs on the Cart page, like the Sales Dashboard's. Shown only when the
+// Store / OnDemand tabs on the Cart page, styled like the My Orders tabs. Shown only when the
 // customer has OnDemand bundles; each tab has its own items and its own checkout.
 function CartSourceTabs({ tab, onChange, storeCount, onDemandCount }) {
   const tabs = [
@@ -19,8 +19,7 @@ function CartSourceTabs({ tab, onChange, storeCount, onDemandCount }) {
           className={`od-cart-tab${tab === t.id ? " is-active" : ""}`}
           onClick={() => onChange(t.id)}
         >
-          {t.label}
-          <span className="od-cart-tab-count">{t.count}</span>
+          {t.label} ({t.count})
         </button>
       ))}
     </div>
