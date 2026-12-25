@@ -152,7 +152,7 @@ function OnDemandProduct() {
     setNote("");
     try {
       await saveBundleToCart(axios, token, { mode: PRINTABLE_ONLY, sourceProduct: product._id, courses: [{ product: product._id, printable: binding, quantity: copies }] });
-      navigate("/cart");
+      navigate("/cart?tab=ondemand");
     } catch (err) {
       setNote(err?.response?.data?.message || "Could not add it to the cart. Please try again.");
       setAddingToCart(false);
@@ -202,7 +202,7 @@ function OnDemandProduct() {
     })
       .then(() => {
         showToast("Added to your cart");
-        navigate("/cart");
+        navigate("/cart?tab=ondemand");
       })
       .catch((err) => showToast(err?.response?.data?.message || "Could not add it to the cart. Please try again.", "error"));
   }, [token, product, navigate, showToast]);

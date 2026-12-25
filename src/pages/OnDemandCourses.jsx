@@ -87,7 +87,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     if (!token || !saved || saved.mode === PRINTABLE_ONLY) return;
     if (!takePendingAction("cart", (a) => a.from === "courses")) return;
     saveBundleToCart(axios, token, saved)
-      .then(() => navigate("/cart"))
+      .then(() => navigate("/cart?tab=ondemand"))
       .catch((err) => setNote(err?.response?.data?.message || "Could not save the bundle. Please try again."));
   }, [token, saved, navigate]);
 
@@ -186,7 +186,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     setNote("");
     try {
       await saveBundleToCart(axios, token, selection);
-      navigate("/cart");
+      navigate("/cart?tab=ondemand");
     } catch (err) {
       setNote(err?.response?.data?.message || "Could not save the bundle. Please try again.");
       setSaving(false);
