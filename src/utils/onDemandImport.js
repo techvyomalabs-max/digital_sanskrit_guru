@@ -35,11 +35,12 @@ export const ONDEMAND_CSV_COLUMNS = [
   "printed book",
   "softbound price",
   "hardbound price",
+  "book weight (g)",
   "shown",
   "sort order"
 ];
 
-const NUMERIC = new Set(["price", "mrp", "softbound price", "hardbound price", "sort order"]);
+const NUMERIC = new Set(["price", "mrp", "softbound price", "hardbound price", "book weight (g)", "sort order"]);
 export const ONDEMAND_LEVELS = ["Beginner", "Intermediate", "Advanced", "All levels"];
 
 // Column -> what the preview calls it
@@ -62,6 +63,7 @@ export const ONDEMAND_FIELD_LABELS = {
   printableAvailable: "Printed book",
   softbind: "Softbound price",
   hardbind: "Hardbound price",
+  printWeightGrams: "Book weight (g)",
   active: "Shown",
   sortOrder: "Sort order"
 };
@@ -114,6 +116,7 @@ export function productToPayload(p = {}) {
     deviceSizes: (Array.isArray(p.deviceSizes) ? p.deviceSizes : []).filter((d) => d?.device && Number(d.sizeGb) > 0).map((d) => ({ device: d.device, sizeGb: Number(d.sizeGb) })),
     printableAvailable: p.printableAvailable === true,
     printablePrices: { softbind: Number(p.printablePrices?.softbind) || 0, hardbind: Number(p.printablePrices?.hardbind) || 0 },
+    printWeightGrams: Math.round(Number(p.printWeightGrams) || 0),
     active: p.active !== false
   };
 }
@@ -140,6 +143,7 @@ function productToRow(p) {
     "printed book": v.printableAvailable ? "yes" : "no",
     "softbound price": v.printablePrices.softbind || "",
     "hardbound price": v.printablePrices.hardbind || "",
+    "book weight (g)": v.printWeightGrams || "",
     shown: v.active ? "yes" : "no",
     "sort order": v.sortOrder
   };
@@ -176,6 +180,7 @@ export function buildOnDemandTemplate(devices = []) {
     "printed book": "yes",
     "softbound price": 349,
     "hardbound price": 499,
+    "book weight (g)": 350,
     shown: "no",
     "sort order": 0
   };
@@ -264,6 +269,11 @@ function applyRow(row, has, base, devices) {
   });
   put("softbound price", (v) => { body.printablePrices.softbind = Number(text(v).replace(/[₹,\s]/g, "")) || 0; });
   put("hardbound price", (v) => { body.printablePrices.hardbind = Number(text(v).replace(/[₹,\s]/g, "")) || 0; });
+  put("book weight (g)", (v) => {
+    const g = Number(text(v).replace(/[g,\s]/gi, ""));
+    if (text(v) && !(g >= 0)) problems.push("book weight (g) must be a number of grams");
+    body.printWeightGrams = Math.round(g >= 0 ? g : 0);
+  });
   put("shown", (v) => {
     if (text(v) && !isYesNo(v)) problems.push('shown must be "yes" or "no"');
     else if (text(v)) body.active = yes(v);

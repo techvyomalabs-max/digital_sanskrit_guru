@@ -711,6 +711,7 @@ function cleanProduct(body = {}) {
         softbind: nonNegative(body.printablePrices?.softbind),
         hardbind: nonNegative(body.printablePrices?.hardbind)
       },
+      printWeightGrams: Math.min(20000, Math.round(nonNegative(body.printWeightGrams))),
       active: body.active !== false,
       sortOrder: Number.isFinite(Number(body.sortOrder)) ? Math.trunc(Number(body.sortOrder)) : 0
     }

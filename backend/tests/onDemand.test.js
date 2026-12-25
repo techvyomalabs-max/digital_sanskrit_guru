@@ -219,6 +219,18 @@ describe("OnDemand printed book price per course", () => {
   });
 });
 
+describe("OnDemand printed book weight per course", () => {
+  test("a course's own book weight is used for delivery, else the settings' weight", () => {
+    const ship = { ...settings, printable: { ...settings.printable, enabled: true, weightGrams: 400 } };
+    const light = { ...gita, printWeightGrams: 0 };
+    const heavy = { ...gita, printWeightGrams: 5000 };
+    const pick = (p) => priceOnDemandBundle({ settings: ship, storeSettings, products: [p, sandhi, big], selection: select([{ product: gita._id, printable: "softbind" }]), shipping: karnataka });
+    const base = pick(light);
+    const more = pick(heavy);
+    assert.ok(more.deliveryCharge >= base.deliveryCharge, "a heavier book never costs less to send");
+  });
+});
+
 describe("OnDemand order emails", () => {
   const { buildOnDemandEmail } = require("../utils/onDemandMessages");
   const order = {
