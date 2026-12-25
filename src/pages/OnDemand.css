@@ -2412,3 +2412,61 @@ body.od-modal-open {
   margin: 12px 0 0;
   font-size: 13.5px;
 }
+
+/* Cart page: Store / OnDemand tabs */
+.od-cart-tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 0 18px;
+  padding: 4px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--site-surface, #fff);
+}
+
+.od-cart-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--site-text-soft, #475569);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.od-cart-tab:hover {
+  color: var(--site-text, #0f172a);
+}
+
+.od-cart-tab.is-active {
+  background: var(--site-header-bg, #0f172a);
+  color: #fff;
+}
+
+.od-cart-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .od-cart-tabs {
+    display: flex;
+  }
+
+  .od-cart-tab {
+    flex: 1;
+    justify-content: center;
+  }
+}
