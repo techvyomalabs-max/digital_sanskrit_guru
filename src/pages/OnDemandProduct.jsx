@@ -16,6 +16,7 @@ import {
   formatRupees,
   loadOnDemandCatalog,
   printedPrice,
+  estimateSelection,
   readSelection,
   saveBundleToCart,
   saveSelection,
@@ -80,6 +81,15 @@ function OnDemandProduct() {
   // The storage size isn't chosen here: it's the smallest that holds the products picked
   const thisSize = device ? courseSize(product, device) : 0;
   const size = pickStorage(type, thisSize);
+  // Step 1's summary: this product on the chosen device (and its printed book, if added)
+  const deviceEstimate = product && device && type
+    ? estimateSelection(settings, catalog?.products || [], {
+      mode: "device",
+      deviceKey: device.key,
+      typeKey: type.key,
+      courses: [{ product: product._id, printable: printEnabled && product.printableAvailable && addPrint ? binding : "" }]
+    })
+    : null;
   const fits = Boolean(size);
   const showPrintAddOn = printEnabled && device?.key === "audio-device";
   const cheapestDevice = useMemo(() => {
@@ -484,6 +494,8 @@ function OnDemandProduct() {
             ) : (
             <>
             <div className="od-modal-body od-buy-device">
+              <div className="od-buy-device-grid">
+              <div className="od-buy-device-main">
               {printEnabled && devices.length ? (
                 <div className="od-mode-tabs" role="tablist" aria-label="What to buy">
                   <button type="button" role="tab" aria-selected={mode === "device"} className={`od-mode-tab${mode === "device" ? " is-active" : ""}`} onClick={() => { setMode("device"); setNote(""); }}>
@@ -557,6 +569,35 @@ function OnDemandProduct() {
               )}
 
               {note ? <p className="od-note" role="alert">{note}</p> : null}
+              </div>
+              <aside className="od-buy-summary" aria-label="Your order">
+                <h3>Your order</h3>
+                <div className="od-buy-summary-item">
+                  {product.image ? <img src={product.image} alt="" loading="lazy" /> : <span className="od-buy-summary-thumb" aria-hidden="true" />}
+                  <div>
+                    <strong>{product.name}</strong>
+                    <span>{mode === PRINTABLE_ONLY ? `Printed book · ${binding === "hardbind" ? "Hardbound" : "Softbound"} × ${copies}` : device && type ? `${device.label} · ${type.label}` : "Choose a device"}</span>
+                  </div>
+                </div>
+                {mode === PRINTABLE_ONLY ? (
+                  <dl className="od-buy-summary-rows">
+                    <div><dt>Printed book × {copies}</dt><dd>{formatRupees(printedPrice(settings, product, binding) * copies)}</dd></div>
+                    <div className="is-total"><dt>Total (incl. GST)</dt><dd>{formatRupees(printedPrice(settings, product, binding) * copies)}</dd></div>
+                  </dl>
+                ) : deviceEstimate && fits ? (
+                  <dl className="od-buy-summary-rows">
+                    <div><dt>This product</dt><dd>{formatRupees(deviceEstimate.coursesTotal)}</dd></div>
+                    <div><dt>{device.label}</dt><dd>{deviceEstimate.devicePrice > 0 ? formatRupees(deviceEstimate.devicePrice) : "Included"}</dd></div>
+                    {deviceEstimate.printTotal > 0 ? <div><dt>Printed book</dt><dd>{formatRupees(deviceEstimate.printTotal)}</dd></div> : null}
+                    <div className="is-total"><dt>Total (incl. GST)</dt><dd>{formatRupees(deviceEstimate.total)}</dd></div>
+                  </dl>
+                ) : (
+                  <p className="od-buy-summary-hint">Choose a device and its type to see the price.</p>
+                )}
+                <p className="od-buy-summary-note">Delivery is added at checkout. Delivered within India.</p>
+                {mode !== PRINTABLE_ONLY ? <p className="od-buy-summary-next">Want more on the same device? Press <strong>Add more products</strong>.</p> : null}
+              </aside>
+              </div>
             </div>
 
             <div className="od-modal-actions">

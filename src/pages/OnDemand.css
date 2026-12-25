@@ -1067,12 +1067,136 @@ body.od-modal-open {
   opacity: 0.55;
 }
 
-/* Step 1: the device choice, centred in the same frame */
+/* Step 1: the device choice on the left, "Your order" on the right */
 .od-buy-dialog .od-buy-device {
   flex: 1;
   width: 100%;
-  max-width: 820px;
+  padding: 20px 24px;
+  background: var(--site-bg, #fafaf9);
+}
+
+.od-buy-device-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+  max-width: 1100px;
   margin: 0 auto;
+}
+
+.od-buy-device-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 14px;
+  background: var(--site-surface, #fff);
+}
+
+.od-buy-summary {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 14px;
+  background: var(--site-surface, #fff);
+}
+
+.od-buy-summary h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.od-buy-summary-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.od-buy-summary-item img,
+.od-buy-summary-thumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--site-surface-2, #f1f5f9);
+}
+
+.od-buy-summary-item div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.od-buy-summary-item strong {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.od-buy-summary-item span,
+.od-buy-summary-hint,
+.od-buy-summary-note,
+.od-buy-summary-next {
+  color: var(--site-text-soft, #64748b);
+  font-size: 13px;
+}
+
+.od-buy-summary-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--site-border, #e2e8f0);
+}
+
+.od-buy-summary-rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.od-buy-summary-rows dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.od-buy-summary-rows .is-total {
+  padding-top: 10px;
+  border-top: 1px solid var(--site-border, #e2e8f0);
+  font-size: 17px;
+}
+
+.od-buy-summary-rows .is-total dt {
+  font-weight: 700;
+}
+
+.od-buy-summary-hint,
+.od-buy-summary-note,
+.od-buy-summary-next {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .od-buy-device-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .od-buy-summary {
+    position: static;
+  }
+
+  .od-buy-dialog .od-buy-device {
+    padding: 12px;
+  }
 }
 
 .od-buy-dialog .od-modal-actions {
