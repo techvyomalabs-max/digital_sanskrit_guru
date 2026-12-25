@@ -343,14 +343,15 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
               ) : null}
             </div>
           ) : (
-            <>
+            // On larger screens the list scrolls in its own box, so the bundle stays in view
+            <div className="od-pick-scroll" tabIndex={0} role="region" aria-label="Products">
               <ul className="od-pick-list">{visible.map((p) => renderCourse(p))}</ul>
               {browse.length > visible.length ? (
                 <button type="button" className="od-btn od-show-more" onClick={() => setShown((n) => n + PAGE_SIZE)}>
                   Show {Math.min(PAGE_SIZE, browse.length - visible.length)} more ({browse.length - visible.length} left)
                 </button>
               ) : null}
-            </>
+            </div>
           )}
         </section>
 

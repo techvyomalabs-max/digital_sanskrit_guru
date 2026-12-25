@@ -1779,6 +1779,29 @@ body.od-modal-open {
   cursor: pointer;
 }
 
+/* The product list in its own scrolling box (larger screens); phones scroll the page */
+@media (min-width: 901px) {
+  .od-pick-scroll {
+    max-height: min(560px, calc(100dvh - 360px));
+    min-height: 240px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-top: 10px;
+    padding: 2px 8px 8px 2px;
+    border-top: 1px solid var(--site-border, #e2e8f0);
+    scrollbar-gutter: stable;
+  }
+
+  .od-pick-scroll:focus-visible {
+    outline: 2px solid var(--site-link, #0284c7);
+    outline-offset: 2px;
+  }
+
+  .od-courses-panel .od-pick-scroll {
+    max-height: min(520px, calc(100dvh - 420px));
+  }
+}
+
 .od-pick-list {
   display: grid;
   gap: 8px;
