@@ -628,6 +628,9 @@ function Cart() {
               <ShoppingBag size={24} className="cart-heading-icon" />
               <h1>Shopping Cart</h1>
             </div>
+            <span className="cart-heading-count">
+              {tab === "ondemand" ? onDemandBundles.length : itemCount} {(tab === "ondemand" ? onDemandBundles.length : itemCount) === 1 ? "item" : "items"}
+            </span>
           </div>
           <div className="cart-heading-right">
             <Link to="/collection" className="cart-continue-link">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, ArrowRight, HardDrive, Info, Printer, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, HardDrive, Info, Lock, Printer, Trash2 } from "lucide-react";
 import "../../pages/OnDemand.css";
 import { useOnDemandCart } from "../../utils/onDemandCart";
 import { BINDING_LABELS, PRINTABLE_ONLY, onDemandProductPath, saveSelection } from "../../utils/onDemand";
@@ -107,10 +107,21 @@ function OnDemandCartSection({ onCount = null, alone = false }) {
 
   // In the cart's OnDemand tab: the same layout as the Store tab, items left, summary right
   if (alone) {
-    const total = bundles.reduce((sum, b) => sum + Number(b.quote?.total || 0), 0);
+    const priced = bundles.filter((b) => b.quote);
+    const total = priced.reduce((sum, b) => sum + Number(b.quote.total || 0), 0);
+    const gst = priced.reduce((sum, b) => sum + Number(b.quote.gstAmount || 0), 0);
+    const count = bundles.length;
+    const countText = `${count} ${count === 1 ? "bundle" : "bundles"}`;
+    const only = count === 1 ? bundles[0] : null;
     return (
       <div className="cart-container od-cart-alone">
-        <div className="cart-items-panel">{items}</div>
+        <div className="cart-items-panel">
+          {items}
+          <div className="cart-subtotal-inline-bar">
+            <span className="cart-subtotal-label">Subtotal ({countText}, incl. GST):</span>
+            <strong className="cart-subtotal-value">{money(total)}</strong>
+          </div>
+        </div>
         <aside className="cart-summary" aria-label="OnDemand summary">
           <div className="cart-summary-head">
             <HardDrive size={20} className="summary-shield-icon" />
@@ -118,7 +129,7 @@ function OnDemandCartSection({ onCount = null, alone = false }) {
           </div>
           <div className="cart-summary-breakdown">
             <div className="cart-summary-row">
-              <span className="summary-row-label">{bundles.length === 1 ? "1 bundle" : `${bundles.length} bundles`} (incl. GST)</span>
+              <span className="summary-row-label">Items (incl. GST)</span>
               <span className="summary-row-val">{money(total)}</span>
             </div>
             <div className="cart-summary-row">
@@ -126,11 +137,25 @@ function OnDemandCartSection({ onCount = null, alone = false }) {
               <span className="summary-row-val">At checkout</span>
             </div>
           </div>
-          <p className="cart-summary-note od-cart-alone-note">
-            <Info size={14} aria-hidden="true" />
-            <span>Each bundle has its own checkout: press "Checkout this bundle" on the one you want to pay for. Delivered within India.</span>
-          </p>
-          <Link to="/ondemand" className="od-cart-browse">Browse OnDemand</Link>
+          <div className="cart-summary-grand-total">
+            <div className="grand-total-left">
+              <span className="grand-total-label">Total (before delivery)</span>
+              <span className="grand-total-tax-note">{gst > 0 ? `Includes GST of ${money(gst)}` : "Delivered within India"}</span>
+            </div>
+            <span className="grand-total-val">{money(total)}</span>
+          </div>
+          {only ? (
+            <button type="button" className="checkout-btn" onClick={() => checkout(only)} disabled={!only.quote}>
+              <Lock size={16} />
+              <span>Proceed to Checkout</span>
+              <ArrowRight size={16} />
+            </button>
+          ) : (
+            <p className="cart-summary-note od-cart-alone-note">
+              <Info size={14} aria-hidden="true" />
+              <span>Each bundle has its own checkout: press "Checkout this bundle" on the one you want to pay for.</span>
+            </p>
+          )}
         </aside>
       </div>
     );
