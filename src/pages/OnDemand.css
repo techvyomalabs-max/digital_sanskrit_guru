@@ -1001,6 +1001,97 @@ body.od-modal-open {
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.3);
 }
 
+/* The product page's buying pop-up: one size for both steps (device, then products) */
+.od-modal.od-buy-dialog {
+  width: min(1180px, 100%);
+  height: calc(100dvh - 32px);
+  max-height: none;
+  overflow: hidden;
+}
+
+.od-buy-dialog .od-modal-head {
+  flex: none;
+}
+
+.od-buy-dialog .od-modal-head h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.od-buy-steps {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--site-surface-2, #f1f5f9);
+}
+
+.od-buy-steps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--site-text-soft, #475569);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.od-buy-steps button span {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--site-border, #e2e8f0);
+  font-size: 12px;
+}
+
+.od-buy-steps button.is-on {
+  background: var(--site-surface, #fff);
+  color: var(--site-text, #0f172a);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.od-buy-steps button.is-on span {
+  background: var(--site-link, #0284c7);
+  color: #fff;
+}
+
+.od-buy-steps button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Step 1: the device choice, centred in the same frame */
+.od-buy-dialog .od-buy-device {
+  flex: 1;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.od-buy-dialog .od-modal-actions {
+  flex: none;
+}
+
+/* Step 2: the products list fills the frame and scrolls inside it */
+.od-buy-products {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--site-bg, #fafaf9);
+}
+
+.od-buy-products .od-courses-panel {
+  padding-top: 16px;
+}
+
 .od-modal-head {
   display: flex;
   align-items: center;
@@ -1372,6 +1463,25 @@ body.od-modal-open {
     width: 100%;
     max-height: 92dvh;
     border-radius: 16px 16px 0 0;
+  }
+
+  /* The buying pop-up on phones: a tall sheet; the steps go under the title */
+  .od-modal.od-buy-dialog {
+    height: 94dvh;
+  }
+
+  .od-buy-dialog .od-modal-head {
+    flex-wrap: wrap;
+  }
+
+  .od-buy-steps {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .od-buy-steps button {
+    flex: 1;
+    justify-content: center;
   }
 
   .od-capacity-info p {

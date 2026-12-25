@@ -39,8 +39,10 @@ const SORTS = [
 // The top strip shows the device and its free space. The list can be searched, filtered by
 // category and sorted, and is shown 30 at a time. What's chosen sits in the bundle on the right,
 // with Checkout and Save to cart (there is no separate review page).
-// Shown as its own page (/ondemand/courses) or, from a product page, as a pop-up (asDialog).
-export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, onChangeDevice } = {}) {
+// Shown as its own page (/ondemand/courses), as a pop-up of its own (asDialog, from checkout), or as
+// step 2 inside the product page's buying pop-up (embedded: that pop-up has the frame and the close).
+export function OnDemandCoursesPicker({ asDialog = false, embedded = false, onClose, onCheckout, onChangeDevice } = {}) {
+  const inPopup = asDialog || embedded;
   const navigate = useNavigate();
   const { token } = useAuth();
   const [saving, setSaving] = useState(false);
@@ -65,10 +67,10 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
   }, []);
 
   useEffect(() => {
-    if (asDialog) return undefined;
+    if (inPopup) return undefined;
     document.body.classList.add("od-mobile-bar-on");
     return () => document.body.classList.remove("od-mobile-bar-on");
-  }, [asDialog]);
+  }, [inPopup]);
 
   // As a pop-up: the page behind doesn't scroll, and Escape closes it
   useEffect(() => {
@@ -97,6 +99,11 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     () => (saved ? { ...saved, courses: Object.entries(picked).map(([product, printable]) => ({ product, printable })) } : null),
     [saved, picked]
   );
+
+  // Step 2 of the product page's pop-up: keep the bundle saved, so going back to step 1 keeps it
+  useEffect(() => {
+    if (embedded && selection) saveSelection(selection);
+  }, [embedded, selection]);
   const est = useMemo(() => estimateSelection(settings, products, selection), [settings, products, selection]);
   const { device, type, size, usedGb, capacity, total } = est;
   const fitting = useMemo(() => (device ? products.filter((p) => courseFitsDevice(p, device.key)) : []), [products, device]);
@@ -265,8 +272,8 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
   const backTo = saved.sourceProduct ? onDemandProductPath(saved.sourceProduct) : "/ondemand";
 
   const picker = (
-    <div className={asDialog ? "od-page od-pick od-courses-panel" : "od-page od-pick has-mobile-bar"}>
-      {asDialog ? (
+    <div className={inPopup ? "od-page od-pick od-courses-panel" : "od-page od-pick has-mobile-bar"}>
+      {embedded ? null : asDialog ? (
         <div className="od-courses-panel-head">
           <h2 id="od-courses-dialog-title">Add more products</h2>
           <button type="button" className="od-icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button>
@@ -283,7 +290,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
           <span className="od-pick-device-sub">Everything you add goes on this one device. We pick the right size for you.</span>
           {size && size.inStock === false && settings?.backorderNote ? <span className="od-backorder">{settings.backorderNote}</span> : null}
         </div>
-        {asDialog ? (
+        {inPopup ? (
           <button type="button" className="od-btn od-pick-change" onClick={onChangeDevice || onClose}>Change device</button>
         ) : (
           <Link to={backTo} className="od-btn od-pick-change">Change device</Link>
@@ -401,7 +408,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
         </aside>
       </div>
 
-      <div className={asDialog ? "od-mobile-bar od-mobile-bar-in-dialog" : "od-mobile-bar"}>
+      <div className={inPopup ? "od-mobile-bar od-mobile-bar-in-dialog" : "od-mobile-bar"}>
         <p className="od-mobile-bar-total">
           <span>{chosenCount} product{chosenCount === 1 ? "" : "s"}</span>
           <strong>{formatRupees(total)}</strong>
@@ -411,7 +418,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     </div>
   );
 
-  if (!asDialog) return picker;
+  if (!asDialog) return picker; // a page, or step 2 of the product page's pop-up
   return (
     <div className="od-modal-backdrop od-courses-dialog" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
       <div role="dialog" aria-modal="true" aria-labelledby="od-courses-dialog-title" className="od-courses-dialog-box">

@@ -41,7 +41,7 @@ function OnDemandProduct() {
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
-  const [coursesOpen, setCoursesOpen] = useState(false); // "Add more products" pop-up
+  const [step, setStep] = useState("device"); // the buying pop-up's step: "device" or "products"
   const [mode, setMode] = useState("device");
   const [deviceKey, setDeviceKey] = useState("");
   const [typeKey, setTypeKey] = useState("");
@@ -115,6 +115,7 @@ function OnDemandProduct() {
     }
     if (!devices.length && printEnabled) setMode(PRINTABLE_ONLY);
     setNote("");
+    setStep("device");
     setOpen(true);
   };
 
@@ -200,8 +201,8 @@ function OnDemandProduct() {
     const sameDevice = saved && saved.mode !== PRINTABLE_ONLY && saved.deviceKey === device.key && saved.typeKey === type.key;
     const others = sameDevice ? saved.courses.filter((c) => c.product !== product._id) : [];
     saveSelection({ mode: "device", deviceKey: device.key, typeKey: type.key, sourceProduct: product._id, courses: [thisCourse, ...others] });
-    setOpen(false);
-    setCoursesOpen(true);
+    setNote("");
+    setStep("products");
   };
 
   // Back from logging in after "Add to cart" as a guest: finish adding it
@@ -460,13 +461,29 @@ function OnDemandProduct() {
 
       {open ? (
         <div className="od-modal-backdrop" role="presentation" onClick={() => setOpen(false)}>
-          <div className="od-modal" role="dialog" aria-modal="true" aria-labelledby="od-modal-title" onClick={(e) => e.stopPropagation()}>
+          <div className="od-modal od-buy-dialog" role="dialog" aria-modal="true" aria-labelledby="od-modal-title" onClick={(e) => e.stopPropagation()}>
             <div className="od-modal-head">
-              <h2 id="od-modal-title">{mode === PRINTABLE_ONLY ? "Printed book" : "Set up your device"}</h2>
+              <h2 id="od-modal-title">{mode === PRINTABLE_ONLY ? "Printed book" : step === "products" ? "Add more products" : "Set up your device"}</h2>
+              {mode !== PRINTABLE_ONLY ? (
+                <div className="od-buy-steps" role="tablist" aria-label="Steps">
+                  <button type="button" role="tab" aria-selected={step === "device"} className={step === "device" ? "is-on" : ""} onClick={() => setStep("device")}>
+                    <span aria-hidden="true">1</span> Device
+                  </button>
+                  <button type="button" role="tab" aria-selected={step === "products"} className={step === "products" ? "is-on" : ""} onClick={() => continueFlow("more")} disabled={!fits}>
+                    <span aria-hidden="true">2</span> Add products
+                  </button>
+                </div>
+              ) : null}
               <button type="button" className="od-icon-btn" onClick={() => setOpen(false)} aria-label="Close"><X size={20} /></button>
             </div>
 
-            <div className="od-modal-body">
+            {mode !== PRINTABLE_ONLY && step === "products" ? (
+              <div className="od-buy-products">
+                <OnDemandCoursesPicker embedded onClose={() => setOpen(false)} onChangeDevice={() => setStep("device")} />
+              </div>
+            ) : (
+            <>
+            <div className="od-modal-body od-buy-device">
               {printEnabled && devices.length ? (
                 <div className="od-mode-tabs" role="tablist" aria-label="What to buy">
                   <button type="button" role="tab" aria-selected={mode === "device"} className={`od-mode-tab${mode === "device" ? " is-active" : ""}`} onClick={() => { setMode("device"); setNote(""); }}>
@@ -556,10 +573,11 @@ function OnDemandProduct() {
                 </>
               )}
             </div>
+            </>
+            )}
           </div>
         </div>
       ) : null}
-      {coursesOpen ? <OnDemandCoursesPicker asDialog onClose={() => setCoursesOpen(false)} /> : null}
     </>
   );
 }
