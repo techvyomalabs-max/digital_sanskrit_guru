@@ -9,7 +9,7 @@ import { getStatesForCountry } from "../utils/locationData";
 import { lookupPincode } from "../utils/pincodeLookup";
 import { gstinError } from "../utils/gstin";
 import GstinFields from "../components/GstinFields";
-import { PRINTABLE_ONLY, clearSelection, formatSize, formatWindow, onDemandProductPath, readSelection } from "../utils/onDemand";
+import { PRINTABLE_ONLY, clearSelection, formatWindow, onDemandProductPath, readSelection } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import { OnDemandCoursesPicker } from "./OnDemandCourses";
 import "./Checkout.css";
@@ -444,7 +444,7 @@ function OnDemandCheckout() {
                   </div>
                   {line.kind === "device" && quote?.device?.storage ? (
                     <p className="od-checkout-storage">
-                      {quote.device.storage} storage, picked to fit your products ({formatSize(quote.device.usedGb)} used)
+                      {quote.device.storage}, sized to fit your products
                     </p>
                   ) : null}
                   {line.kind === "device" && quote?.device?.backorder && quote?.backorderNote ? (
