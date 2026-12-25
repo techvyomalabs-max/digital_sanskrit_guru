@@ -43,7 +43,7 @@ export const ONDEMAND_CSV_COLUMNS = [
   "sort order"
 ];
 
-const NUMERIC = new Set(["price", "mrp", "sale price", "softbound price", "hardbound price", "sort order"]);
+const NUMERIC = new Set(["price", "mrp", "softbound price", "hardbound price", "sort order"]);
 export const ONDEMAND_LEVELS = ["Beginner", "Intermediate", "Advanced", "All levels"];
 
 // Column -> what the preview calls it
@@ -169,6 +169,7 @@ function productToRow(p) {
   };
 }
 
+NUMERIC.add("sale price");
 const csvLine = (row) => ONDEMAND_CSV_COLUMNS.map((h) => escapeCsvCell(row[h] ?? "", NUMERIC.has(h))).join(",");
 
 /** CSV text for every product, in the admin's order. Opens in Excel with Sanskrit intact. */

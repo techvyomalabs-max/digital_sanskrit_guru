@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import OnDemandProductExtras from "../components/ondemand/OnDemandProductExtras";
 import axios from "axios";
 import { BookOpen, HardDrive, Headphones, Heart, Minus, Package, PlayCircle, Plus, Printer, Star, Usb, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
@@ -23,7 +24,6 @@ import {
   storageGb,
   trailerEmbed, setPendingAction, takePendingAction, formatSize } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
-import OnDemandProductExtras from "../components/ondemand/OnDemandProductExtras";
 import "./Product.css";
 import "./OnDemand.css";
 

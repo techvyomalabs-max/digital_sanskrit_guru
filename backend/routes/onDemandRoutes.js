@@ -765,6 +765,10 @@ function cleanProduct(body = {}) {
       genre: clip(body.genre, 60),
       aboutPoints: lines(body.aboutPoints, 12, 300),
       trailerUrl,
+      sku: clip(body.sku, 40),
+      salePrice: sale.price,
+      saleStart: sale.start,
+      saleEnd: sale.end,
       // Stored in GB; sizes entered in MB arrive as fractions (1 GB = 1024 MB), kept to ~0.1 MB
       sizeGb: Number.isFinite(sizeGb) && sizeGb > 0 ? Math.max(0.0001, Math.round(sizeGb * 10000) / 10000) : 0,
       allowedDevices: (Array.isArray(body.allowedDevices) ? body.allowedDevices : []).map((k) => clip(k, 60)).filter(Boolean).slice(0, 20),
@@ -779,10 +783,6 @@ function cleanProduct(body = {}) {
         softbind: nonNegative(body.printablePrices?.softbind),
         hardbind: nonNegative(body.printablePrices?.hardbind)
       },
-      sku: clip(body.sku, 40),
-      salePrice: sale.price,
-      saleStart: sale.start,
-      saleEnd: sale.end,
       active: body.active !== false,
       sortOrder: Number.isFinite(Number(body.sortOrder)) ? Math.trunc(Number(body.sortOrder)) : 0
     }
