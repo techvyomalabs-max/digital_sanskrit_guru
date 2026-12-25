@@ -6,7 +6,7 @@
 .product-details-section,
 .reviews-section,
 .related-section {
-  max-width: 1500px;
+  max-width: var(--site-max-width, 1800px);
   margin: var(--space-3) auto;
   border: 1px solid var(--site-border);
   border-radius: var(--radius-lg);
@@ -4066,7 +4066,7 @@ body.product-buybar-open .ux-back-to-top {
   margin-bottom: 16px;
 }
 
-@media (max-width: 1540px) {
+@media (max-width: 1840px) {
   .product-container,
   .product-details-section,
   .reviews-section,

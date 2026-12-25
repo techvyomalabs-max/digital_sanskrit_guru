@@ -3,7 +3,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .my-orders-page {
-  max-width: 1500px;
+  max-width: var(--site-max-width, 1800px);
   margin: 0 auto;
   padding: var(--space-5, 20px) var(--space-6, 24px) var(--space-8, 60px);
   background: var(--site-bg, #f8fafc);

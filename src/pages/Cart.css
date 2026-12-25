@@ -3,7 +3,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .cart-page {
-  max-width: 1500px;
+  max-width: var(--site-max-width, 1800px);
   margin: 0 auto;
   padding: var(--space-5) var(--space-6) var(--space-8);
   background: var(--site-bg);
