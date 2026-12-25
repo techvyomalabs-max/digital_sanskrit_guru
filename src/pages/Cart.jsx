@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
@@ -39,6 +39,8 @@ import {
   Info
 } from "lucide-react";
 import OnDemandCartSection from "../components/ondemand/OnDemandCartSection";
+import { useOnDemandCart } from "../utils/onDemandCart";
+import CartSourceTabs from "../components/ondemand/CartSourceTabs";
 import "./Cart.css";
 import { MAX_RETAIL_QUANTITY, maxCartQuantity } from "../utils/orderQuantity";
 import { itemGstRate } from "../utils/tax";
@@ -325,6 +327,14 @@ function EmptyCartView({ user, wishlist = [] }) {
 function Cart() {
   const { token, user } = useAuth();
   const { wishlist } = useWishlist();
+  const { bundles: onDemandBundles, refresh: refreshOnDemand } = useOnDemandCart();
+  // Up to date whenever the Cart page opens, so the OnDemand tab and count are right
+  useEffect(() => {
+    refreshOnDemand();
+  }, [refreshOnDemand]);
+  // Store / OnDemand tabs, shown when there are OnDemand bundles; ?tab=ondemand opens that tab
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
   const {
     cartItems,
     savedForLaterItems,
@@ -600,10 +610,46 @@ function Cart() {
     );
   }
 
-  if (cartItems.length === 0 && savedForLaterItems.length === 0) {
+  const storeEmpty = cartItems.length === 0 && savedForLaterItems.length === 0;
+  const showTabs = onDemandBundles.length > 0;
+  // Default: the store tab, unless only OnDemand has items
+  const tab = !showTabs ? "store" : tabParam === "ondemand" || tabParam === "store" ? tabParam : storeEmpty ? "ondemand" : "store";
+  const setTab = (next) => setSearchParams(next === "store" ? {} : { tab: next }, { replace: true });
+  const tabs = showTabs ? (
+    <CartSourceTabs tab={tab} onChange={setTab} storeCount={itemCount} onDemandCount={onDemandBundles.length} />
+  ) : null;
+
+  if (showTabs && (tab === "ondemand" || storeEmpty)) {
     return (
       <div className="cart-page">
-        <OnDemandCartSection />
+        <div className="cart-heading-row">
+          <div className="cart-heading-left">
+            <div className="cart-heading-title-wrap">
+              <ShoppingBag size={24} className="cart-heading-icon" />
+              <h1>Shopping Cart</h1>
+            </div>
+            <span className="cart-heading-count">
+              {tab === "ondemand" ? onDemandBundles.length : itemCount} {(tab === "ondemand" ? onDemandBundles.length : itemCount) === 1 ? "item" : "items"}
+            </span>
+          </div>
+          <div className="cart-heading-right">
+            <Link to="/collection" className="cart-continue-link">
+              <ArrowLeft size={15} />
+              <span>Continue Shopping</span>
+            </Link>
+          </div>
+        </div>
+        {tabs}
+        <div role="tabpanel" aria-labelledby={`cart-tab-${tab}`}>
+          {tab === "ondemand" ? <OnDemandCartSection alone /> : <EmptyCartView user={user} wishlist={wishlist} />}
+        </div>
+      </div>
+    );
+  }
+
+  if (storeEmpty) {
+    return (
+      <div className="cart-page">
         <EmptyCartView user={user} wishlist={wishlist} />
       </div>
     );
@@ -629,7 +675,9 @@ function Cart() {
         </div>
       </div>
 
-      <div className="cart-container">
+      {tabs}
+
+      <div className="cart-container" {...(showTabs ? { role: "tabpanel", "aria-labelledby": "cart-tab-store" } : {})}>
         <div className="cart-items-panel">
           {cartItems.length > 0 ? (
             <>
@@ -829,8 +877,6 @@ function Cart() {
               </div>
             </div>
           )}
-
-          <OnDemandCartSection />
         </div>
 
         <div className="cart-summary">

@@ -1409,6 +1409,73 @@ body.od-modal-open {
 }
 
 /* ── OnDemand on the store's Cart page ───────────────────────────────────── */
+/* Cart page: Store / OnDemand tabs, the same pills as the My Orders tabs */
+.od-cart-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.od-cart-tab {
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 1px solid var(--site-border, #cbd5e1);
+  border-radius: 999px;
+  background: var(--site-surface, #ffffff);
+  color: var(--site-text-soft, #475569);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.od-cart-tab:hover {
+  border-color: var(--site-text-soft, #64748b);
+  background: var(--site-surface-muted, #f1f5f9);
+}
+
+.od-cart-tab.is-active {
+  border-color: var(--site-link, #0284c7);
+  background: var(--site-surface-muted, #f0f9ff);
+  color: var(--site-link, #0284c7);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+/* Cart's OnDemand tab: the summary card's note and browse link */
+.od-cart-alone-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  line-height: 1.45;
+}
+
+.od-cart-alone-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.od-cart-browse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  border: 1px solid var(--site-border, #cbd5e1);
+  border-radius: 12px;
+  background: var(--site-surface, #fff);
+  color: var(--site-text, #0f172a);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.od-cart-browse:hover {
+  border-color: var(--site-text-soft, #64748b);
+  background: var(--site-surface-muted, #f8fafc);
+}
+
 .od-cart-section {
   margin-top: 16px;
 }
