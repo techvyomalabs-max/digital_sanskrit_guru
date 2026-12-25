@@ -2482,3 +2482,12 @@ body.od-modal-open {
     margin: 0 -16px;
   }
 }
+
+/* Step and back links that open the products pop-up are buttons: look like the links */
+button.od-steps-link,
+button.od-checkout-back {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}

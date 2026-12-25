@@ -41,7 +41,7 @@ const SORTS = [
 // category and sorted, and is shown 30 at a time. What's chosen sits in the bundle on the right,
 // with Checkout and Save to cart (there is no separate review page).
 // Shown as its own page (/ondemand/courses) or, from a product page, as a pop-up (asDialog).
-export function OnDemandCoursesPicker({ asDialog = false, onClose } = {}) {
+export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, onChangeDevice } = {}) {
   const navigate = useNavigate();
   const { token } = useAuth();
   const [saving, setSaving] = useState(false);
@@ -174,6 +174,11 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose } = {}) {
       return;
     }
     saveSelection(selection);
+    // Opened from the checkout page: just close, and the checkout picks up the new bundle
+    if (onCheckout) {
+      onCheckout(selection);
+      return;
+    }
     navigate("/ondemand/checkout");
   };
 
@@ -302,7 +307,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose } = {}) {
           {sizeGb < capacity ? <p className="od-pick-space-note">Add more and we move you to a bigger size, up to {formatSize(capacity)}.</p> : null}
         </div>
         {asDialog ? (
-          <button type="button" className="od-btn od-pick-change" onClick={onClose}>Change device</button>
+          <button type="button" className="od-btn od-pick-change" onClick={onChangeDevice || onClose}>Change device</button>
         ) : (
           <Link to={backTo} className="od-btn od-pick-change">Change device</Link>
         )}
