@@ -1443,6 +1443,39 @@ body.od-modal-open {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
+/* Cart's OnDemand tab: the summary card's note and browse link */
+.od-cart-alone-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  line-height: 1.45;
+}
+
+.od-cart-alone-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.od-cart-browse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  border: 1px solid var(--site-border, #cbd5e1);
+  border-radius: 12px;
+  background: var(--site-surface, #fff);
+  color: var(--site-text, #0f172a);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.od-cart-browse:hover {
+  border-color: var(--site-text-soft, #64748b);
+  background: var(--site-surface-muted, #f8fafc);
+}
+
 .od-cart-section {
   margin-top: 16px;
 }
