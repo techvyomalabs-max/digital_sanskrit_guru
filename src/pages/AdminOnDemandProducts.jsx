@@ -36,6 +36,10 @@ const EMPTY = {
   sizeValue: "",
   sizeUnit: "GB",
   deviceSizes: {}, // device key -> { value, unit }
+  sku: "",
+  salePrice: "",
+  saleStart: "",
+  saleEnd: "",
   sortOrder: 0,
   image: "",
   imagesText: "",
@@ -69,6 +73,11 @@ function toForm(p) {
     sizeValue: Number(p.sizeGb) > 0 ? String(Number(p.sizeGb) < 1 ? Math.round(Number(p.sizeGb) * 1024) : Number(p.sizeGb)) : "",
     sizeUnit: Number(p.sizeGb) > 0 && Number(p.sizeGb) < 1 ? "MB" : "GB",
     deviceSizes: Object.fromEntries((p.deviceSizes || []).map((d) => [d.device, sizeToForm(d.sizeGb)])),
+    sku: p.sku || "",
+    salePrice: Number(p.salePrice) > 0 ? String(p.salePrice) : "",
+    // Sale dates as India dates (YYYY-MM-DD) for the date boxes
+    saleStart: p.saleStart ? new Date(p.saleStart).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "",
+    saleEnd: p.saleEnd ? new Date(p.saleEnd).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "",
     imagesText: (p.images || []).join("\n"),
     aboutText: (p.aboutPoints || []).join("\n"),
     softbind: Number(p.printablePrices?.softbind) > 0 ? String(p.printablePrices.softbind) : "",
@@ -352,6 +361,10 @@ function AdminOnDemandProducts() {
       aboutPoints: splitLines(form.aboutText),
       trailerUrl: form.trailerUrl.trim(),
       allowedDevices: form.allowedDevices,
+      sku: form.sku.trim(),
+      salePrice: Number(form.salePrice) || 0,
+      saleStart: form.saleStart || "",
+      saleEnd: form.saleEnd || "",
       deviceSizes: Object.entries(form.deviceSizes || {})
         .map(([device, v]) => ({ device, sizeGb: formToGb(v) }))
         .filter((d) => d.sizeGb > 0),
@@ -538,6 +551,13 @@ function AdminOnDemandProducts() {
               <div className="aod-form-grid">
                 <label className="aod-field">Price (₹, incl. GST) *<input type="number" min="0" step="0.01" value={form.price} onChange={field("price")} required /></label>
                 <label className="aod-field">M.R.P. (₹, optional)<input type="number" min="0" step="0.01" value={form.mrp} onChange={field("mrp")} placeholder="Shown crossed out" /></label>
+                <label className="aod-field">Sale price (₹, optional)
+                  <input type="number" min="0" step="0.01" value={form.salePrice} onChange={field("salePrice")} placeholder="Lower than the price" />
+                  <span className="aod-field-hint">Customers pay this between the dates below. Empty: no sale.</span>
+                </label>
+                <label className="aod-field">Sale starts<input type="date" value={form.saleStart} onChange={field("saleStart")} /><span className="aod-field-hint">Empty: starts now</span></label>
+                <label className="aod-field">Sale ends<input type="date" value={form.saleEnd} onChange={field("saleEnd")} /><span className="aod-field-hint">Ends at the end of this day. Empty: no end date</span></label>
+                <label className="aod-field">SKU (product code, optional)<input value={form.sku} onChange={field("sku")} maxLength={40} placeholder="e.g. OD-GITA-01" /></label>
                 <div className="aod-field">
                   <label htmlFor="aod-size">Size (any device)</label>
                   <div className="aod-size-input">
@@ -741,11 +761,12 @@ function AdminOnDemandProducts() {
                     <td>{p.image ? <img className="aod-thumb" src={p.image} alt="" loading="lazy" /> : null}</td>
                     <td>
                       <strong>{p.name}</strong>
-                      <div className="aod-muted">{[p.category, p.teacherName, p.level].filter(Boolean).join(" · ")}</div>
+                      <div className="aod-muted">{[p.sku, p.category, p.teacherName, p.level].filter(Boolean).join(" · ")}</div>
                     </td>
                     <td className="num">
                       {formatRupees(p.price)}
                       {Number(p.mrp) > Number(p.price) ? <div className="aod-muted"><s>{formatRupees(p.mrp)}</s></div> : null}
+                      {Number(p.salePrice) > 0 ? <div className="aod-sale-tag">Sale {formatRupees(p.salePrice)}{p.saleEnd ? ` until ${new Date(p.saleEnd).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : ""}</div> : null}
                     </td>
                     <td className="num">{p.deviceSizes?.length ? (
                       p.deviceSizes.map((d) => <div key={d.device}>{deviceLabel(d.device)}: {formatSize(d.sizeGb)}</div>)

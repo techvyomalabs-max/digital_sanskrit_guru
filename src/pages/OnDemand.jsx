@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
-import { ArrowRight, ArrowUpDown, Heart, LayoutGrid, PackageSearch, RefreshCw, SlidersHorizontal, WifiOff, X } from "lucide-react";
+import { ArrowRight, ArrowUpDown, Heart, LayoutGrid, PackageSearch, RefreshCw, SlidersHorizontal, Star, WifiOff, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { getCategoryIcon } from "../utils/categoryIcons";
 import { formatRupees, loadOnDemandCatalog, onDemandProductPath } from "../utils/onDemand";
@@ -11,6 +11,7 @@ import { useToast } from "../hooks/useToast";
 import "./Collection.css";
 import "../components/ProductCard.css";
 import "./OnDemand.css";
+import "../components/ondemand/OnDemandProductExtras.css";
 
 const NO_IMAGE = "/no-image.webp";
 const PAGE_SIZE = 24;
@@ -26,8 +27,8 @@ function sortProducts(list, sort) {
   return next; // "featured": the order set in admin, or best match first when searching
 }
 
-/** A course card, drawn like the store's product cards. */
-function OnDemandCard({ product, printable }) {
+/** A course card, drawn like the store's product cards (also used for related products). */
+export function OnDemandCard({ product, printable }) {
   const path = onDemandProductPath(product);
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -68,6 +69,11 @@ function OnDemandCard({ product, printable }) {
           <h3 className="product-title">{product.name}</h3>
         </Link>
         {product.teacherName ? <p className="product-description od-card-teacher">{product.teacherName}{product.level ? ` · ${product.level}` : ""}</p> : null}
+        {Number(product.reviewsCount) > 0 ? (
+          <p className="od-card-rating" aria-label={`Rated ${product.rating} out of 5 by ${product.reviewsCount} ${product.reviewsCount === 1 ? "customer" : "customers"}`}>
+            <Star size={13} fill="currentColor" aria-hidden="true" /> {Number(product.rating).toFixed(1)} <span>({product.reviewsCount})</span>
+          </p>
+        ) : null}
         <div className="price-box">
           <span className="discount-price">{formatRupees(product.price)}</span>
           {mrp ? <span className="original-price">{formatRupees(mrp)}</span> : null}

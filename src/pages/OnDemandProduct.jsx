@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import OnDemandProductExtras from "../components/ondemand/OnDemandProductExtras";
 import axios from "axios";
-import { BookOpen, Headphones, Heart, HardDrive, Minus, Package, PlayCircle, Plus, Printer, Usb, X } from "lucide-react";
+import { BookOpen, HardDrive, Headphones, Heart, Minus, Package, PlayCircle, Plus, Printer, Star, Usb, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
@@ -66,7 +67,8 @@ function OnDemandProduct() {
   const deliveryText = settings?.delivery?.minDays
     ? settings.delivery.minDays === settings.delivery.maxDays ? `${settings.delivery.minDays}` : `${settings.delivery.minDays}–${settings.delivery.maxDays}`
     : "";
-  const product = useMemo(() => (catalog?.products || []).find((p) => p._id === id) || null, [catalog, id]);
+  // The link may carry the readable name or the id (older links)
+  const product = useMemo(() => (catalog?.products || []).find((p) => p._id === id || (p.slug && p.slug === decodeURIComponent(id))) || null, [catalog, id]);
   useDocumentMetadata(product ? `${product.name} | OnDemand | Digital Sanskrit Guru` : "OnDemand | Digital Sanskrit Guru");
 
   const devices = useMemo(() => (settings?.devices || []).filter((d) => product && courseFitsDevice(product, d.key)), [settings, product]);
@@ -329,12 +331,22 @@ function OnDemandProduct() {
               {product.genre ? <span>Genre: <strong>{product.genre}</strong></span> : null}
             </p>
           ) : null}
+          {Number(product.reviewsCount) > 0 ? (
+            <a href="#reviews" className="od-title-rating">
+              <Star size={15} fill="currentColor" aria-hidden="true" />
+              <strong>{Number(product.rating).toFixed(1)}</strong>
+              <span>({product.reviewsCount} {product.reviewsCount === 1 ? "review" : "reviews"})</span>
+            </a>
+          ) : null}
           <OnDemandSteps current={1} />
           <hr />
           <div className="price-block">
             <p className="price">{formatRupees(product.price)}</p>
             {mrp ? (
-              <p className="price-meta">M.R.P.: <span>{formatRupees(mrp)}</span> ({offPercent}% off)</p>
+              <p className="price-meta">{product.onSale && Number(product.regularPrice) === mrp ? "Regular price" : "M.R.P."}: <span>{formatRupees(mrp)}</span> ({offPercent}% off)</p>
+            ) : null}
+            {product.onSale && product.saleEnd ? (
+              <p className="od-sale-ends">Sale price until {new Date(product.saleEnd).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}</p>
             ) : null}
             <p className="tax-note">Inclusive of all taxes. Product price{devicePrice}; delivery is added at checkout.</p>
           </div>
@@ -411,6 +423,8 @@ function OnDemandProduct() {
             <dd><Link to="/contact">Contact us</Link> · <Link to="/faq">Frequently asked questions</Link></dd>
           </dl>
         </div>
+
+        <OnDemandProductExtras product={product} products={catalog.products} printable={printEnabled} />
       </div>
 
       {/* Slim buy bar, like the store's product page */}
