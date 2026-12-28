@@ -3,6 +3,7 @@ import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import { setPendingAction, takePendingAction } from "./onDemand";
+import { isOnDemandEnabled } from "./onDemandEnabled";
 
 // The customer's OnDemand wishlist, shared by every component that shows a heart,
 // the store's Wishlist page and the header count. Kept in the account (signed in only).
@@ -45,7 +46,9 @@ async function load(token) {
 }
 
 export function useOnDemandWishlist() {
-  const { token } = useAuth();
+  // Switched off: behaves as if signed out, so nothing is loaded or shown
+  const { token: authToken } = useAuth();
+  const token = isOnDemandEnabled ? authToken : "";
   const { showToast } = useToast();
   const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 

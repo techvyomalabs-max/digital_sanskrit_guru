@@ -3,6 +3,7 @@ const Order = require("../models/Order");
 const OnDemandWishlist = require("../models/OnDemandWishlist");
 const OnDemandOrder = require("../models/OnDemandOrder");
 require("../models/OnDemandProduct"); // for populate
+const { isOnDemandEnabled } = require("../utils/onDemandEnabled");
 const StoreSettings = require("../models/StoreSettings");
 const { sendWishlistReminderEmail } = require("../utils/email");
 
@@ -106,7 +107,7 @@ async function processWishlistNudges() {
 
       // Their saved OnDemand products go in the same email (and aren't sent again on their own)
       let onDemandItems = [];
-      if (unpurchasedProducts.length > 0) {
+      if (unpurchasedProducts.length > 0 && isOnDemandEnabled()) {
         const odWishlist = await OnDemandWishlist.findOneAndUpdate(
           { user: user._id },
           { $set: { lastNudgeSentAt: claimedAt } },
@@ -123,7 +124,8 @@ async function processWishlistNudges() {
     }
 
     // OnDemand-only wishlists (customers with store items were covered above)
-    const odCandidates = await OnDemandWishlist.find({
+    // (none while OnDemand is switched off)
+    const odCandidates = !isOnDemandEnabled() ? [] : await OnDemandWishlist.find({
       "products.0": { $exists: true },
       updatedAt: { $lte: updatedAtCutoff },
       $or: [{ lastNudgeSentAt: null }, { lastNudgeSentAt: { $exists: false } }, { lastNudgeSentAt: { $lte: frequencyCutoff } }]

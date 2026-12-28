@@ -31,6 +31,7 @@ import {
 import { Bar } from "react-chartjs-2";
 import "./AdminShared.css";
 import "./AdminSalesDashboard.css";
+import { isOnDemandEnabled } from "../utils/onDemandEnabled";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
 
@@ -281,7 +282,7 @@ function AdminSalesDashboard() {
   const { token, user } = useAuth();
   // OnDemand is its own tab with its own figures; the store tab is unchanged
   const [tab, setTab] = useState("store");
-  const canSeeOnDemand = Number(user?.adminLevel) === 1 || (Array.isArray(user?.allowedPages) && user.allowedPages.includes("ondemand"));
+  const canSeeOnDemand = isOnDemandEnabled && (Number(user?.adminLevel) === 1 || (Array.isArray(user?.allowedPages) && user.allowedPages.includes("ondemand")));
   const [preset, setPreset] = useState("30d");
   const [customFrom, setCustomFrom] = useState(() => shiftDay(todayIST(), -29));
   const [customTo, setCustomTo] = useState(() => todayIST());

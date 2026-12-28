@@ -10,6 +10,7 @@ import "./AdminShared.css";
 import "./AdminDashboard.css";
 import "./AdminUsers.css";
 import { startVisiblePolling } from "../utils/visiblePolling";
+import { isOnDemandEnabled } from "../utils/onDemandEnabled";
 
 const ALL_PAGES = [
   { key: "dashboard", icon: LayoutDashboard, label: "Dashboard", desc: "Overview & metrics" },
@@ -24,7 +25,7 @@ const ALL_PAGES = [
   { key: "coupons", icon: Tag, label: "Discount Coupons", desc: "Manage coupons" },
   { key: "marketing", icon: Megaphone, label: "Marketing Offers", desc: "Festive & push alerts" },
   { key: "theme", icon: Palette, label: "Theme & Site", desc: "Branding & banners" }
-];
+].filter((page) => isOnDemandEnabled || page.key !== "ondemand");
 
 function AdminAccessControl() {
   const { token, user: currentUser } = useAuth();

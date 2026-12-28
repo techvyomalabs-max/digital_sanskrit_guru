@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import "../../pages/AdminShared.css";
+import { isOnDemandEnabled } from "../../utils/onDemandEnabled";
 
 const adminNavSections = [
   {
@@ -104,6 +105,7 @@ function AdminSidebar() {
 
   const filteredSections = useMemo(() => {
     return adminNavSections
+      .filter((section) => isOnDemandEnabled || section.title !== "ONDEMAND")
       .map((section) => ({
         ...section,
         items: section.items.filter((item) => {
