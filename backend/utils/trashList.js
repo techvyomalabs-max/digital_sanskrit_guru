@@ -7,7 +7,7 @@
  */
 
 const MAX_PAGE_SIZE = 100;
-const TYPES = ["product", "coupon", "user"];
+const TYPES = ["product", "coupon", "user", "ondemand"];
 
 const escapeRegex = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -42,6 +42,14 @@ function formatTrashItem(type, doc) {
       name: doc?.name || "User",
       category: doc?.isAdmin ? "Admin User" : "Customer",
       details: `Email: ${doc?.email} | Role: ${doc?.isAdmin ? doc?.adminRole || "Admin" : "Customer"}`
+    };
+  }
+  if (type === "ondemand") {
+    return {
+      ...base,
+      name: doc?.name || "OnDemand product",
+      category: "OnDemand product",
+      details: `Price: ₹${doc?.price || 0} | Category: ${doc?.category || "—"}`
     };
   }
   return {

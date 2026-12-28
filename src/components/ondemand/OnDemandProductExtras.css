@@ -1,0 +1,207 @@
+/* OnDemand product page: rating under the title, sale note, reviews and related products */
+.od-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.od-title-rating,
+.od-card-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #b45309;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.od-title-rating {
+  margin: 4px 0 8px;
+}
+
+.od-title-rating span,
+.od-card-rating span {
+  color: var(--site-text-soft, #64748b);
+}
+
+.od-card-rating {
+  margin: 2px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.od-sale-ends {
+  margin: 4px 0 0;
+  color: #b45309;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.od-stars {
+  display: inline-flex;
+  gap: 2px;
+  color: #d97706;
+}
+
+.od-reviews-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.od-reviews-summary span,
+.od-reviews-empty,
+.od-review-hint {
+  color: var(--site-text-soft, #64748b);
+}
+
+.od-review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--site-border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--site-surface-muted, #f8fafc);
+}
+
+.od-review-stars {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.od-review-stars legend {
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+.od-review-stars label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--site-text-soft, #94a3b8);
+  cursor: pointer;
+}
+
+.od-review-stars label.is-on {
+  color: #d97706;
+}
+
+.od-review-stars input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.od-review-stars label:has(input:focus-visible) {
+  outline: 2px solid var(--site-link, #0284c7);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.od-review-comment {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.od-review-comment textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--site-border, #cbd5e1);
+  border-radius: 10px;
+  background: var(--site-surface, #fff);
+  color: var(--site-text, #0f172a);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.od-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.od-text-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--site-link, #0284c7);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.od-review-note {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
+.od-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-review-list li {
+  padding-top: 14px;
+  border-top: 1px solid var(--site-border, #e2e8f0);
+}
+
+.od-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.od-review-head span {
+  color: var(--site-text-soft, #64748b);
+  font-size: 13px;
+}
+
+.od-review-text {
+  margin: 0;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.od-related {
+  grid-column: 1 / -1;
+  margin-top: 24px;
+}
+
+.od-related h2 {
+  margin: 0 0 14px;
+  font-size: 22px;
+}
+
+.od-related-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .od-related-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
