@@ -68,9 +68,7 @@ function AdminTrash() {
     setProcessingId(item._id);
     setMessage("");
     try {
-      const endpoint = item.entityType === "ondemand"
-        ? `/api/ondemand/admin/products/${item._id}/restore`
-        : item.entityType === "coupon"
+      const endpoint = item.entityType === "coupon"
         ? `/api/coupons/${item._id}/restore`
         : item.entityType === "user"
         ? `/api/auth/admin/users/${item._id}/restore`
@@ -80,9 +78,7 @@ function AdminTrash() {
         headers: { Authorization: `Bearer ${token}` }
       });
 
-      setMessage(item.entityType === "ondemand"
-        ? `Restored "${item.name}". It is hidden until you show it on OnDemand Products.`
-        : `Restored "${item.name}" successfully.`);
+      setMessage(`Restored "${item.name}" successfully.`);
       await fetchTrash();
     } catch (err) {
       setError(err.response?.data?.message || `Could not restore ${item.name}.`);
@@ -103,9 +99,7 @@ function AdminTrash() {
     setProcessingId(item._id);
     setMessage("");
     try {
-      const endpoint = item.entityType === "ondemand"
-        ? `/api/ondemand/admin/products/${item._id}/purge`
-        : item.entityType === "coupon"
+      const endpoint = item.entityType === "coupon"
         ? `/api/coupons/${item._id}/purge`
         : item.entityType === "user"
         ? `/api/auth/admin/users/${item._id}/purge`
@@ -177,7 +171,7 @@ function AdminTrash() {
           <div>
             <h1><Trash2 size={24} className="ui-inline-icon" aria-hidden="true" />Admin Recycle Bin</h1>
             <p className="admin-header-subtitle">
-              Soft-deleted products, coupons, users and OnDemand products can be restored or permanently purged from here
+              Soft-deleted products, coupons, and users can be restored or permanently purged from here
             </p>
           </div>
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -230,12 +224,6 @@ function AdminTrash() {
             <h4>Deleted Users</h4>
             <p style={{ color: "#8b5cf6" }}>{summary.users || 0}</p>
           </div>
-          {summary.ondemand !== undefined ? (
-            <div className="card revenue-kpi-card" style={{ borderLeft: "4px solid #0d9488" }}>
-              <h4>Deleted OnDemand</h4>
-              <p style={{ color: "#0d9488" }}>{summary.ondemand || 0}</p>
-            </div>
-          ) : null}
         </div>
 
         {/* Table Controls */}
@@ -274,7 +262,6 @@ function AdminTrash() {
               <option value="product">Products Only</option>
               <option value="coupon">Coupons Only</option>
               <option value="user">Users Only</option>
-              {summary.ondemand !== undefined ? <option value="ondemand">OnDemand Products Only</option> : null}
             </select>
             <button
               onClick={() => fetchTrash(1)}
@@ -322,24 +309,20 @@ function AdminTrash() {
                             fontWeight: 700,
                             textTransform: "uppercase",
                             backgroundColor:
-                              item.entityType === "ondemand"
-                                ? "rgba(13, 148, 136, 0.12)"
-                                : item.entityType === "product"
+                              item.entityType === "product"
                                 ? "rgba(59, 130, 246, 0.12)"
                                 : item.entityType === "coupon"
                                 ? "rgba(245, 158, 11, 0.12)"
                                 : "rgba(139, 92, 246, 0.12)",
                             color:
-                              item.entityType === "ondemand"
-                                ? "#0f766e"
-                                : item.entityType === "product"
+                              item.entityType === "product"
                                 ? "#2563eb"
                                 : item.entityType === "coupon"
                                 ? "#d97706"
                                 : "#7c3aed"
                           }}
                         >
-                          {item.entityType === "ondemand" ? "OnDemand" : item.entityType}
+                          {item.entityType}
                         </span>
                       </td>
                       <td style={{ fontSize: "13px" }}>{item.deletedBy}</td>

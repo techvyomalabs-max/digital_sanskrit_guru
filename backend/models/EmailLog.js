@@ -25,8 +25,7 @@ const emailLogSchema = new mongoose.Schema(
         "orphan-payment-admin",
         "refund-update",
         "return-status",
-        "email-verification",
-        "printer-alert"
+        "email-verification"
       ],
       default: "campaign"
     },

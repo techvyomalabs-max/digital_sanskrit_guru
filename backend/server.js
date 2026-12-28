@@ -235,8 +235,6 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
   app.use("/api/admin/payments", requireDatabase, adminPaymentRoutes);
   app.use("/api/admin/reviews", requireDatabase, reviewAdminRoutes);
   app.use("/api/admin/wp-archive", requireDatabase, require("./routes/wpArchiveRoutes"));
-  app.use("/api/ondemand", requireDatabase, require("./routes/onDemandRoutes"));
-  app.use("/api/printer", requireDatabase, require("./routes/printerRoutes"));
 
   // ── Legacy URL & trailing-slash redirects ─────────────────────────────────
   app.use(createRedirectMiddleware(legacyRedirectMap));
@@ -256,7 +254,6 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
       let xml = appCache.get(SITEMAP_CACHE_KEY);
       if (!xml) {
         let products = [];
-        let onDemandProducts = [];
         if (dbConnected) {
           const Product = require("./models/Product");
           products = await Product.find({
@@ -264,11 +261,8 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
             hideFromListings: { $ne: true },
             optionParent: null
           }).select("_id slug updatedAt").lean();
-          const OnDemandProduct = require("./models/OnDemandProduct");
-          onDemandProducts = await OnDemandProduct.find({ isDeleted: { $ne: true }, active: true, slug: { $type: "string" } })
-            .select("slug updatedAt").limit(1000).lean();
         }
-        xml = buildSitemapXml({ products, onDemandProducts });
+        xml = buildSitemapXml({ products });
         if (dbConnected) appCache.set(SITEMAP_CACHE_KEY, xml, 3600);
       }
       res.type("application/xml").setHeader("Cache-Control", "public, max-age=3600");
@@ -284,28 +278,6 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
     const indexHtml = require("fs").readFileSync(path.join(DIST_DIR, "index.html"), "utf8");
     const { findProductForLink, resolveProductLink } = require("./utils/productLinkLookup");
     const PRODUCT_PAGE = /^\/product\/([^/]+)\/?$/;
-    const ONDEMAND_PAGE = /^\/ondemand\/([^/]+)\/?$/;
-    const ONDEMAND_NOT_PRODUCTS = new Set(["courses", "review", "checkout"]);
-
-    // OnDemand product pages: an old id link moves to the readable link; previews show the product
-    const resolveOnDemandPage = async (key) => {
-      if (!dbConnected || ONDEMAND_NOT_PRODUCTS.has(key)) return null;
-      const cacheKey = `seo:ondemand:${key}`;
-      const { appCache } = require("./utils/cache");
-      let result = appCache.get(cacheKey);
-      if (result === undefined) {
-        const OnDemandProduct = require("./models/OnDemandProduct");
-        const { productShareInfo } = require("./utils/seo");
-        const isObjectId = /^[a-f0-9]{24}$/i.test(key);
-        const found = await OnDemandProduct.findOne({ ...(isObjectId ? { _id: key } : { slug: decodeURIComponent(key).toLowerCase() }), isDeleted: { $ne: true }, active: true })
-          .select("name slug description aboutPoints image images").lean();
-        if (!found) result = { notFound: true };
-        else if (isObjectId && found.slug) result = { redirect: `/ondemand/${encodeURIComponent(found.slug)}` };
-        else result = { canonicalPath: `/ondemand/${encodeURIComponent(found.slug || key)}`, share: productShareInfo({ ...found, aboutProduct: found.aboutPoints }) };
-        appCache.set(cacheKey, result, 120);
-      }
-      return result;
-    };
 
     // Product pages: old ids, old site numbers and earlier link names get a
     // permanent redirect to the current link name, and the canonical uses it
@@ -330,22 +302,6 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
         // Missing page: the app still shows "page not found", with a real 404 status
         seo = { noindex: "hard" };
         status = 404;
-      } else if (req.path.match(ONDEMAND_PAGE) && !ONDEMAND_NOT_PRODUCTS.has(req.path.match(ONDEMAND_PAGE)[1])) {
-        try {
-          const resolved = await resolveOnDemandPage(req.path.match(ONDEMAND_PAGE)[1]);
-          if (resolved?.redirect) {
-            const query = new URLSearchParams(req.query).toString();
-            return res.redirect(301, `${resolved.redirect}${query ? `?${query}` : ""}`);
-          }
-          if (resolved?.notFound) {
-            seo = { noindex: "hard" };
-            status = 404;
-          } else if (resolved) {
-            seo = { canonicalPath: resolved.canonicalPath, share: resolved.share };
-          }
-        } catch (error) {
-          console.error("OnDemand link lookup failed:", error?.message || error);
-        }
       } else if (productMatch) {
         try {
           const resolved = await resolveProductPage(productMatch[1]);
