@@ -36,6 +36,8 @@
   max-width: var(--site-max-width, 1800px);
   margin: 0 auto;
   width: 100%;
+  /* Same inner gap as the page sections, so footer text lines up with the logo and section text */
+  padding-inline: var(--space-6, 24px);
   display: grid;
   grid-template-columns: 1.3fr 1.2fr 1fr 1fr 1fr;
   gap: clamp(24px, 2.5vw, 40px);
@@ -216,6 +218,8 @@
 .footer-bottom {
   max-width: var(--site-max-width, 1800px);
   margin: 40px auto 0;
+  padding-inline: var(--space-6, 24px);
+  box-sizing: border-box;
   padding-top: 24px;
   border-top: 1px solid transparent;
   border-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent) 1;
@@ -398,6 +402,7 @@
   .footer-container {
     display: block;
     max-width: 560px;
+    padding-inline: 0;
     border-radius: 14px;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.1);
