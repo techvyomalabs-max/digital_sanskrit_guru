@@ -393,10 +393,12 @@
   font-weight: 500;
 }
 
+/* Cards keep about the home page card size (230-260px); wider screens get more cards
+   per row instead of bigger cards */
 .collection-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
   margin-top: 10px;
 }
 
@@ -434,51 +436,7 @@
   border-color: #b8c4c4;
 }
 
-.collection-grid .product-image-wrap {
-  aspect-ratio: 4 / 3;
-}
 
-
-.collection-grid .product-info {
-  padding: 7px;
-  gap: 4px;
-}
-
-.collection-grid .product-category {
-  font-size: 9px;
-  padding: 2px 7px;
-}
-
-.collection-grid .product-card-home .product-title,
-.collection-grid .product-title {
-  font-size: 13px;
-  line-height: 1.2;
-  -webkit-line-clamp: 2;
-}
-
-.collection-grid .discount-price {
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.collection-grid .original-price {
-  font-size: 10px;
-}
-
-.collection-grid .product-rating {
-  font-size: 11px;
-  margin-top: 1px;
-}
-
-.collection-grid .product-rating-meta {
-  font-size: 10px;
-}
-
-.collection-grid .product-cta {
-  padding: 7px 10px;
-  font-size: 11px;
-  border-radius: var(--radius-md);
-}
 
 .collection-empty-state {
   grid-column: 1 / -1;
@@ -532,18 +490,6 @@
   width: 68%;
 }
 
-@media (max-width: 1300px) {
-  .collection-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 1200px) {
-  .collection-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 1200px) {
   .collection-page {
     padding: 0;
@@ -579,10 +525,6 @@
     font-size: 32px;
   }
 
-  .collection-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
 
   .collection-sort-box {
     width: 100%;
@@ -832,6 +774,59 @@
   }
 }
 
+/* Phones: two compact cards per row */
+@media (max-width: 699px) {
+  .collection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .collection-grid .product-image-wrap {
+    aspect-ratio: 4 / 3;
+  }
+
+  .collection-grid .product-info {
+    padding: 7px;
+    gap: 4px;
+  }
+
+  .collection-grid .product-category {
+    font-size: 9px;
+    padding: 2px 7px;
+  }
+
+  .collection-grid .product-card-home .product-title,
+  .collection-grid .product-title {
+    font-size: 13px;
+    line-height: 1.2;
+    -webkit-line-clamp: 2;
+  }
+
+  .collection-grid .discount-price {
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .collection-grid .original-price {
+    font-size: 10px;
+  }
+
+  .collection-grid .product-rating {
+    font-size: 11px;
+    margin-top: 1px;
+  }
+
+  .collection-grid .product-rating-meta {
+    font-size: 10px;
+  }
+
+  .collection-grid .product-cta {
+    padding: 7px 10px;
+    font-size: 11px;
+    border-radius: var(--radius-md);
+  }
+}
+
 @media (max-width: 380px) {
   .collection-grid {
     grid-template-columns: 1fr;
@@ -841,12 +836,4 @@
 @keyframes collectionSkeletonPulse {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
-}
-
-/* ── Tablets: three cards per row instead of two oversized ones ─────────── */
-@media (min-width: 700px) and (max-width: 1200px) {
-  .collection-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-  }
 }
