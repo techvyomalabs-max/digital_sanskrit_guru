@@ -595,6 +595,13 @@
   background: var(--chat-surface);
 }
 
+.chat-panel-footnote a {
+  color: var(--chat-text);
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
 .chat-visually-hidden {
   position: absolute;
   width: 1px;
