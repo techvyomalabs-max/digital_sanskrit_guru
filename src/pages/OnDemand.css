@@ -1,7 +1,7 @@
 /* OnDemand device bundles (customer pages). Colours come from the site theme (--site-*). */
 
 .od-page {
-  max-width: 1180px;
+  max-width: var(--site-max-width, 1800px);
   margin: 0 auto;
   padding: 24px 16px 48px;
   color: var(--site-text, #0f172a);

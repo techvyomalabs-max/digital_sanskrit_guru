@@ -5,6 +5,9 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
+  /* ── Page width: the store's pages, header and footer share it ───────── */
+  --site-max-width: 1800px;
+
   /* ── Typography — Source Sans 3 + Classical Sanskrit Hierarchy ───────── */
   --font-primary: "Source Sans 3", "Tiro Devanagari Sanskrit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-sanskrit: "Tiro Devanagari Sanskrit", serif;
