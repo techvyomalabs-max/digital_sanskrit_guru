@@ -6,17 +6,80 @@
 .faq-flow-page {
   --faq-text-muted: color-mix(in srgb, var(--site-text, #18181b) 80%, var(--site-surface, #ffffff));
   max-width: var(--site-reading-width, 1240px);
-  margin: 0 auto;
-  padding: 36px 20px 60px;
+  /* The category cards rise into the band, like the cards on About and Contact */
+  margin: -40px auto 0;
+  padding: 0 20px 60px;
+  position: relative;
+  z-index: 1;
   color: var(--site-text, #18181b);
   font-family: inherit;
 }
 
-/* ── Top Hero Header ─────────────────────────────────────────────────────── */
+/* ── Top Hero Header: theme-coloured band, the same as About and Contact ──── */
+.faq-hero-band {
+  background: linear-gradient(
+    135deg,
+    var(--site-header-bg, #0f172a),
+    color-mix(in srgb, var(--site-header-bg, #0f172a) 65%, #000000)
+  );
+  color: #ffffff;
+  padding: 64px 20px 88px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.faq-hero-band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+  pointer-events: none;
+}
+
 .faq-header-hero {
   text-align: center;
-  max-width: 760px;
-  margin: 0 auto 36px;
+  max-width: 800px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+.faq-hero-band .faq-hero-badge {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.faq-hero-band .faq-hero-heading {
+  color: inherit;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+.faq-hero-band .faq-hero-desc {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.faq-hero-band .faq-policy-nav-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+
+.faq-hero-band .faq-policy-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+@media (max-width: 768px) {
+  .faq-hero-band {
+    padding: 44px 16px 68px;
+  }
+
+  .faq-flow-page {
+    margin-top: -24px;
+  }
 }
 
 .faq-hero-badge {
@@ -826,7 +889,7 @@
 /* ── Responsive adjustments ──────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .faq-flow-page {
-    padding: 24px 16px 48px;
+    padding: 0 16px 48px;
   }
 
   .faq-answer-canvas {

@@ -407,278 +407,283 @@ export default function FAQ() {
   };
 
   return (
-    <div className="faq-flow-page">
-      {/* ── Top Header ────────────────────────────────────────── */}
-      <header className="faq-header-hero">
-        <div className="faq-hero-badge">
-          <span className="faq-badge-pulse"></span>
-          <span>Help & Knowledge Center</span>
-        </div>
+    <div className="faq-page">
+      {/* ── Top Header: a theme-coloured band, like About and Contact ──── */}
+      <section className="faq-hero-band">
+        <header className="faq-header-hero">
+          <div className="faq-hero-badge">
+            <span className="faq-badge-pulse"></span>
+            <span>Help & Knowledge Center</span>
+          </div>
 
-        <h1 className="faq-hero-heading">Frequently Asked Questions</h1>
-        <p className="faq-hero-desc">
-          Select a category below to browse through questions, find setup instructions, and resolve queries.
-        </p>
+          <h1 className="faq-hero-heading">Frequently Asked Questions</h1>
+          <p className="faq-hero-desc">
+            Select a category below to browse through questions, find setup instructions, and resolve queries.
+          </p>
 
-        <div className="faq-hero-policy-bar">
-          <Link to="/terms-and-conditions" className="faq-policy-nav-btn">
-            <ScrollText size={16} aria-hidden="true" />
-            <span>Terms & Conditions</span>
-            <span className="faq-policy-arrow">→</span>
-          </Link>
-          <Link to="/privacy-policy" className="faq-policy-nav-btn">
-            <Lock size={16} aria-hidden="true" />
-            <span>Privacy Policy</span>
-            <span className="faq-policy-arrow">→</span>
-          </Link>
-          <Link to="/shipping-refund-policy" className="faq-policy-nav-btn">
-            <Package size={16} aria-hidden="true" />
-            <span>Shipping & Refund</span>
-            <span className="faq-policy-arrow">→</span>
-          </Link>
-        </div>
-      </header>
-
-      {/* ── 1. MAIN CATEGORY CARDS (TOP SECTION) ───────────────── */}
-      <section className="faq-categories-grid" aria-label="FAQ Categories">
-        {FAQ_CATEGORIES.map((cat) => {
-          const isActive = cat.id === activeCategoryId;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              className={`faq-category-card ${isActive ? "active" : ""}`}
-              onClick={() => handleSelectCategory(cat.id)}
-              style={{ "--cat-color": cat.color }}
-            >
-              <div className="faq-cat-top">
-                <span className="faq-cat-icon"><cat.icon size={24} aria-hidden="true" /></span>
-                <span className="faq-cat-count">{cat.questions.length} Questions</span>
-              </div>
-              <h3 className="faq-cat-title">{cat.shortName}</h3>
-              <p className="faq-cat-desc">{cat.tagline}</p>
-              <div className="faq-cat-action">
-                <span className="faq-cat-link-text">
-                  {isActive ? "Active Category" : "Select Topic →"}
-                </span>
-              </div>
-            </button>
-          );
-        })}
+          <div className="faq-hero-policy-bar">
+            <Link to="/terms-and-conditions" className="faq-policy-nav-btn">
+              <ScrollText size={16} aria-hidden="true" />
+              <span>Terms & Conditions</span>
+              <span className="faq-policy-arrow">→</span>
+            </Link>
+            <Link to="/privacy-policy" className="faq-policy-nav-btn">
+              <Lock size={16} aria-hidden="true" />
+              <span>Privacy Policy</span>
+              <span className="faq-policy-arrow">→</span>
+            </Link>
+            <Link to="/shipping-refund-policy" className="faq-policy-nav-btn">
+              <Package size={16} aria-hidden="true" />
+              <span>Shipping & Refund</span>
+              <span className="faq-policy-arrow">→</span>
+            </Link>
+          </div>
+        </header>
       </section>
 
-      {/* ── 2. QUESTIONS SELECTOR (IN ACTIVE CATEGORY) ──────────── */}
-      <section className="faq-questions-pill-selector">
-        <div className="faq-questions-selector-header">
-          <div className="faq-cat-heading-wrap">
-            <span className="faq-cat-heading-icon"><currentCategory.icon size={24} aria-hidden="true" /></span>
-            <div>
-              <h2>{currentCategory.name}</h2>
-              <span className="faq-cat-subtext">{currentCategory.tagline}</span>
-            </div>
-          </div>
-          <span className="faq-question-counter-badge">
-            Question {currentQuestionIdx + 1} of {currentCategory.questions.length}
-          </span>
-        </div>
+      <div className="faq-flow-page">
 
-        <div className="faq-questions-pill-list">
-          {currentCategory.questions.map((q, idx) => {
-            const isSelected = q.id === activeQuestionId;
+        {/* ── 1. MAIN CATEGORY CARDS (TOP SECTION) ───────────────── */}
+        <section className="faq-categories-grid" aria-label="FAQ Categories">
+          {FAQ_CATEGORIES.map((cat) => {
+            const isActive = cat.id === activeCategoryId;
             return (
               <button
-                key={q.id}
+                key={cat.id}
                 type="button"
-                className={`faq-question-pill-btn ${isSelected ? "selected" : ""}`}
-                onClick={() => handleSelectQuestion(q.id)}
+                className={`faq-category-card ${isActive ? "active" : ""}`}
+                onClick={() => handleSelectCategory(cat.id)}
+                style={{ "--cat-color": cat.color }}
               >
-                <span className="faq-pill-index">{idx + 1}</span>
-                <span className="faq-pill-title">{q.question}</span>
+                <div className="faq-cat-top">
+                  <span className="faq-cat-icon"><cat.icon size={24} aria-hidden="true" /></span>
+                  <span className="faq-cat-count">{cat.questions.length} Questions</span>
+                </div>
+                <h3 className="faq-cat-title">{cat.shortName}</h3>
+                <p className="faq-cat-desc">{cat.tagline}</p>
+                <div className="faq-cat-action">
+                  <span className="faq-cat-link-text">
+                    {isActive ? "Active Category" : "Select Topic →"}
+                  </span>
+                </div>
               </button>
             );
           })}
-        </div>
-      </section>
+        </section>
 
-      {/* ── 3. RESOLUTION ANSWER CARD ──────────────────────────── */}
-      <div className="faq-resolution-stage" ref={cardRef}>
-        {currentQuestion && (
-          <article className="faq-answer-canvas">
-            {/* Top Row Meta */}
-            <div className="faq-card-header-meta">
-              <div className="faq-card-tag-pill">
-                <span
-                  className="faq-color-dot"
-                  style={{ backgroundColor: currentCategory.color }}
-                ></span>
-                <span>
-                  {currentCategory.shortName} • Question {currentQuestionIdx + 1} of {currentCategory.questions.length}
-                </span>
-              </div>
-
-              <div className="faq-card-counter-tag">
-                {currentQuestionIdx + 1} / {currentCategory.questions.length}
+        {/* ── 2. QUESTIONS SELECTOR (IN ACTIVE CATEGORY) ──────────── */}
+        <section className="faq-questions-pill-selector">
+          <div className="faq-questions-selector-header">
+            <div className="faq-cat-heading-wrap">
+              <span className="faq-cat-heading-icon"><currentCategory.icon size={24} aria-hidden="true" /></span>
+              <div>
+                <h2>{currentCategory.name}</h2>
+                <span className="faq-cat-subtext">{currentCategory.tagline}</span>
               </div>
             </div>
+            <span className="faq-question-counter-badge">
+              Question {currentQuestionIdx + 1} of {currentCategory.questions.length}
+            </span>
+          </div>
 
-            {/* Question Heading */}
-            <h2 className="faq-card-main-question">{currentQuestion.question}</h2>
+          <div className="faq-questions-pill-list">
+            {currentCategory.questions.map((q, idx) => {
+              const isSelected = q.id === activeQuestionId;
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  className={`faq-question-pill-btn ${isSelected ? "selected" : ""}`}
+                  onClick={() => handleSelectQuestion(q.id)}
+                >
+                  <span className="faq-pill-index">{idx + 1}</span>
+                  <span className="faq-pill-title">{q.question}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-            {/* Answer Content */}
-            <div className="faq-card-answer-body">
-              {renderText(currentQuestion.answer)}
-            </div>
-
-            {/* Direct CTA Action Button */}
-            {currentQuestion.actionUrl && (
-              <div className="faq-cta-btn-wrap">
-                {currentQuestion.isInternalLink || currentQuestion.actionUrl.startsWith("/") ? (
-                  <Link
-                    to={currentQuestion.actionUrl}
-                    className="faq-direct-cta"
-                    style={{ backgroundColor: currentCategory.color }}
-                  >
-                    {currentQuestion.actionLabel || "Open Action"}
-                    <ArrowRight size={16} className="ui-inline-icon-end" aria-hidden="true" />
-                  </Link>
-                ) : (
-                  <a
-                    href={currentQuestion.actionUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="faq-direct-cta"
-                    style={{ backgroundColor: currentCategory.color }}
-                  >
-                    {currentQuestion.actionLabel || "Open Action"}
-                    <ArrowRight size={16} className="ui-inline-icon-end" aria-hidden="true" />
-                  </a>
-                )}
-              </div>
-            )}
-
-            {/* Previous & Next Navigation */}
-            <div className="faq-card-stepper-nav">
-              <button
-                type="button"
-                className="faq-nav-button"
-                onClick={handlePrev}
-                disabled={currentQuestionIdx <= 0}
-              >
-                ← Previous Question
-              </button>
-
-              <div className="faq-nav-indicator-dots">
-                {currentCategory.questions.map((q, idx) => (
+        {/* ── 3. RESOLUTION ANSWER CARD ──────────────────────────── */}
+        <div className="faq-resolution-stage" ref={cardRef}>
+          {currentQuestion && (
+            <article className="faq-answer-canvas">
+              {/* Top Row Meta */}
+              <div className="faq-card-header-meta">
+                <div className="faq-card-tag-pill">
                   <span
-                    key={q.id}
-                    className={`faq-nav-dot ${idx === currentQuestionIdx ? "active" : ""}`}
-                    onClick={() => handleSelectQuestion(q.id)}
-                    title={q.question}
-                  />
-                ))}
-              </div>
-
-              <button
-                type="button"
-                className="faq-nav-button primary"
-                onClick={handleNext}
-                disabled={currentQuestionIdx >= currentCategory.questions.length - 1}
-                style={{
-                  backgroundColor:
-                    currentQuestionIdx < currentCategory.questions.length - 1
-                      ? currentCategory.color
-                      : undefined
-                }}
-              >
-                Next Question →
-              </button>
-            </div>
-
-            {/* Helpful Feedback & WhatsApp Bar */}
-            <div className="faq-card-bottom-actions">
-              <div className="faq-feedback-group">
-                <span className="faq-feedback-prompt">Was this helpful?</span>
-                {helpfulFeedback[currentQuestion.id] ? (
-                  <span className="faq-feedback-confirmed">
-                    <Check size={15} className="ui-inline-icon" aria-hidden="true" />Thank you for your feedback!
+                    className="faq-color-dot"
+                    style={{ backgroundColor: currentCategory.color }}
+                  ></span>
+                  <span>
+                    {currentCategory.shortName} • Question {currentQuestionIdx + 1} of {currentCategory.questions.length}
                   </span>
-                ) : (
-                  <div className="faq-feedback-thumbs">
-                    <button
-                      type="button"
-                      className="faq-thumb-action"
-                      onClick={() =>
-                        setHelpfulFeedback((p) => ({ ...p, [currentQuestion.id]: true }))
-                      }
-                    >
-                      <ThumbsUp size={14} className="ui-inline-icon" aria-hidden="true" />Yes
-                    </button>
-                    <button
-                      type="button"
-                      className="faq-thumb-action"
-                      onClick={() =>
-                        setHelpfulFeedback((p) => ({ ...p, [currentQuestion.id]: true }))
-                      }
-                    >
-                      <ThumbsDown size={14} className="ui-inline-icon" aria-hidden="true" />No
-                    </button>
-                  </div>
-                )}
+                </div>
+
+                <div className="faq-card-counter-tag">
+                  {currentQuestionIdx + 1} / {currentCategory.questions.length}
+                </div>
               </div>
 
-              <div className="faq-action-buttons-group">
-                <button type="button" className="faq-copy-action-btn" onClick={handleCopy}>
-                  {copied ? (
-                    <><Check size={14} className="ui-inline-icon" aria-hidden="true" />Copied!</>
+              {/* Question Heading */}
+              <h2 className="faq-card-main-question">{currentQuestion.question}</h2>
+
+              {/* Answer Content */}
+              <div className="faq-card-answer-body">
+                {renderText(currentQuestion.answer)}
+              </div>
+
+              {/* Direct CTA Action Button */}
+              {currentQuestion.actionUrl && (
+                <div className="faq-cta-btn-wrap">
+                  {currentQuestion.isInternalLink || currentQuestion.actionUrl.startsWith("/") ? (
+                    <Link
+                      to={currentQuestion.actionUrl}
+                      className="faq-direct-cta"
+                      style={{ backgroundColor: currentCategory.color }}
+                    >
+                      {currentQuestion.actionLabel || "Open Action"}
+                      <ArrowRight size={16} className="ui-inline-icon-end" aria-hidden="true" />
+                    </Link>
                   ) : (
-                    <><Copy size={14} className="ui-inline-icon" aria-hidden="true" />Copy Details</>
+                    <a
+                      href={currentQuestion.actionUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="faq-direct-cta"
+                      style={{ backgroundColor: currentCategory.color }}
+                    >
+                      {currentQuestion.actionLabel || "Open Action"}
+                      <ArrowRight size={16} className="ui-inline-icon-end" aria-hidden="true" />
+                    </a>
                   )}
+                </div>
+              )}
+
+              {/* Previous & Next Navigation */}
+              <div className="faq-card-stepper-nav">
+                <button
+                  type="button"
+                  className="faq-nav-button"
+                  onClick={handlePrev}
+                  disabled={currentQuestionIdx <= 0}
+                >
+                  ← Previous Question
                 </button>
 
-                <a
-                  href={`https://wa.me/919480865623?text=${encodeURIComponent(
-                    `Namaste, I have a query regarding: "${currentQuestion.question}"`
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="faq-whatsapp-action-btn"
+                <div className="faq-nav-indicator-dots">
+                  {currentCategory.questions.map((q, idx) => (
+                    <span
+                      key={q.id}
+                      className={`faq-nav-dot ${idx === currentQuestionIdx ? "active" : ""}`}
+                      onClick={() => handleSelectQuestion(q.id)}
+                      title={q.question}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className="faq-nav-button primary"
+                  onClick={handleNext}
+                  disabled={currentQuestionIdx >= currentCategory.questions.length - 1}
+                  style={{
+                    backgroundColor:
+                      currentQuestionIdx < currentCategory.questions.length - 1
+                        ? currentCategory.color
+                        : undefined
+                  }}
                 >
-                  <MessageCircle size={15} className="ui-inline-icon" aria-hidden="true" />WhatsApp Seva
-                </a>
+                  Next Question →
+                </button>
               </div>
-            </div>
-          </article>
-        )}
+
+              {/* Helpful Feedback & WhatsApp Bar */}
+              <div className="faq-card-bottom-actions">
+                <div className="faq-feedback-group">
+                  <span className="faq-feedback-prompt">Was this helpful?</span>
+                  {helpfulFeedback[currentQuestion.id] ? (
+                    <span className="faq-feedback-confirmed">
+                      <Check size={15} className="ui-inline-icon" aria-hidden="true" />Thank you for your feedback!
+                    </span>
+                  ) : (
+                    <div className="faq-feedback-thumbs">
+                      <button
+                        type="button"
+                        className="faq-thumb-action"
+                        onClick={() =>
+                          setHelpfulFeedback((p) => ({ ...p, [currentQuestion.id]: true }))
+                        }
+                      >
+                        <ThumbsUp size={14} className="ui-inline-icon" aria-hidden="true" />Yes
+                      </button>
+                      <button
+                        type="button"
+                        className="faq-thumb-action"
+                        onClick={() =>
+                          setHelpfulFeedback((p) => ({ ...p, [currentQuestion.id]: true }))
+                        }
+                      >
+                        <ThumbsDown size={14} className="ui-inline-icon" aria-hidden="true" />No
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="faq-action-buttons-group">
+                  <button type="button" className="faq-copy-action-btn" onClick={handleCopy}>
+                    {copied ? (
+                      <><Check size={14} className="ui-inline-icon" aria-hidden="true" />Copied!</>
+                    ) : (
+                      <><Copy size={14} className="ui-inline-icon" aria-hidden="true" />Copy Details</>
+                    )}
+                  </button>
+
+                  <a
+                    href={`https://wa.me/919480865623?text=${encodeURIComponent(
+                      `Namaste, I have a query regarding: "${currentQuestion.question}"`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="faq-whatsapp-action-btn"
+                  >
+                    <MessageCircle size={15} className="ui-inline-icon" aria-hidden="true" />WhatsApp Seva
+                  </a>
+                </div>
+              </div>
+            </article>
+          )}
+        </div>
+
+        {/* ── 4. CUSTOMER SUPPORT BANNER (FOOTER) ────────────────── */}
+        <footer className="faq-support-footer-banner">
+          <div className="faq-support-footer-info">
+            <span className="faq-support-footer-kicker">Need Further Assistance?</span>
+            <h3>Our Customer Seva Team is Ready to Help</h3>
+            <p>
+              Whether you need guidance choosing the right Sanskrit course, ordering combo packs, or resolving software questions, reach out to us anytime.
+            </p>
+          </div>
+
+          <div className="faq-support-footer-channels">
+            <a href="tel:+919480865623" className="faq-footer-channel-card">
+              <span className="faq-footer-ch-icon"><Phone size={20} aria-hidden="true" /></span>
+              <div>
+                <strong>Call Us</strong>
+                <span>+91 9480 865 623</span>
+              </div>
+            </a>
+
+            <a href="mailto:support@vyomalabs.in" className="faq-footer-channel-card">
+              <span className="faq-footer-ch-icon"><Mail size={20} aria-hidden="true" /></span>
+              <div>
+                <strong>Email Us</strong>
+                <span>support@vyomalabs.in</span>
+              </div>
+            </a>
+          </div>
+        </footer>
       </div>
-
-      {/* ── 4. CUSTOMER SUPPORT BANNER (FOOTER) ────────────────── */}
-      <footer className="faq-support-footer-banner">
-        <div className="faq-support-footer-info">
-          <span className="faq-support-footer-kicker">Need Further Assistance?</span>
-          <h3>Our Customer Seva Team is Ready to Help</h3>
-          <p>
-            Whether you need guidance choosing the right Sanskrit course, ordering combo packs, or resolving software questions, reach out to us anytime.
-          </p>
-        </div>
-
-        <div className="faq-support-footer-channels">
-          <a href="tel:+919480865623" className="faq-footer-channel-card">
-            <span className="faq-footer-ch-icon"><Phone size={20} aria-hidden="true" /></span>
-            <div>
-              <strong>Call Us</strong>
-              <span>+91 9480 865 623</span>
-            </div>
-          </a>
-
-          <a href="mailto:support@vyomalabs.in" className="faq-footer-channel-card">
-            <span className="faq-footer-ch-icon"><Mail size={20} aria-hidden="true" /></span>
-            <div>
-              <strong>Email Us</strong>
-              <span>support@vyomalabs.in</span>
-            </div>
-          </a>
-        </div>
-      </footer>
     </div>
   );
 }
