@@ -409,8 +409,8 @@ function MyOrders() {
     }
   };
 
-  const handleBuyAgain = async (item) => {
-    const itemId = String(item?._id || item?.id || item?.product || "").trim();
+  const handleBuyAgain = async (item, productId) => {
+    const itemId = String(productId || "").trim();
     if (!itemId) return;
     setBuyingAgainItemId(itemId);
     try {
@@ -967,6 +967,11 @@ function MyOrders() {
                   ) : (
                     items.map((item, i) => {
                       const itemId = String(item?._id || item?.id || item?.product || "").trim();
+                      // Product to open or buy again. Old WordPress orders keep it in `product`
+                      // (their _id is the order line's own id); empty when it was never matched to a product.
+                      const linkedProductId = String(item?.product?._id || item?.product || "").trim();
+                      const isWpArchiveOrder = Boolean(order?.isWpArchive || String(order?._id || "").startsWith("wp_"));
+                      const productId = isWpArchiveOrder ? linkedProductId : itemId;
                       const returnRequestStatus = String(item?.returnRequest?.status || "Not Requested").trim();
                       const returnWindow = getReturnWindowInfo(order, item);
                       const hasComponents = Array.isArray(item.bundleItems) && item.bundleItems.length > 0;
@@ -991,8 +996,8 @@ function MyOrders() {
                       return (
                         <div key={i} className="my-order-item">
                           <div className="my-order-item-main">
-                            {itemId ? (
-                              <Link to={`/product/${itemId}`} className="my-order-item-image-link" tabIndex={-1}>
+                            {productId ? (
+                              <Link to={`/product/${productId}`} className="my-order-item-image-link" tabIndex={-1}>
                                 <img
                                   src={item.image || item.product?.image || "/no-image.webp"}
                                   alt={item.name}
@@ -1014,8 +1019,8 @@ function MyOrders() {
                             )}
 
                             <div className="my-order-item-content">
-                              {itemId ? (
-                                <Link to={`/product/${itemId}`} className="my-order-item-link">
+                              {productId ? (
+                                <Link to={`/product/${productId}`} className="my-order-item-link">
                                   <strong>{item.name}</strong>
                                 </Link>
                               ) : (
@@ -1393,21 +1398,21 @@ function MyOrders() {
                                 >
                                   Buy on Amazon <ExternalLink size={14} className="ui-inline-icon-end" aria-hidden="true" />
                                 </a>
-                              ) : (
+                              ) : productId ? (
                                 <button
                                   type="button"
                                   className="my-order-reorder-btn"
-                                  disabled={buyingAgainItemId === itemId}
-                                  onClick={() => handleBuyAgain(item)}
+                                  disabled={buyingAgainItemId === productId}
+                                  onClick={() => handleBuyAgain(item, productId)}
                                 >
-                                  {buyingAgainItemId === itemId ? "Adding..." : "Buy Again"}
+                                  {buyingAgainItemId === productId ? "Adding..." : "Buy Again"}
                                 </button>
-                              )}
+                              ) : null}
 
                               {isPaid && status !== "Cancelled" && (
-                                itemId ? (
+                                productId ? (
                                   <Link
-                                    to={`/product/${itemId}#write-review`}
+                                    to={`/product/${productId}#write-review`}
                                     className="my-order-review-link"
                                   >
                                     Write Review
