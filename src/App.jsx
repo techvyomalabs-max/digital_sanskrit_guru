@@ -23,6 +23,7 @@ import { isChatbotEnabled } from "./utils/chatbotEnabled";
 // Home is bundled with the app (not lazy) so the banner can render without waiting
 // for a second JS file to download first (PageSpeed: LCP "element render delay").
 import Home from "./pages/Home";
+import { isOnDemandEnabled } from "./utils/onDemandEnabled";
 
 // Extras that no page needs in order to show: each loads as its own small file after
 // the page is up. If one fails to load (say, mid-deploy) it is simply left out.
@@ -526,54 +527,58 @@ function App() {
               </AdminRoute>
             }
           />
-          <Route
-            path="/admin/print-queue"
-            element={
-              <AdminRoute requiredPage="print-queue">
-                <AdminPrintQueue />
-              </AdminRoute>
-            }
-          />
-          <Route
-            path="/admin/printer-activity"
-            element={
-              <AdminRoute requiredPage="super-admin">
-                <AdminPrinterActivity />
-              </AdminRoute>
-            }
-          />
-          <Route
-            path="/admin/ondemand/orders"
-            element={
-              <AdminRoute requiredPage="ondemand">
-                <AdminOnDemandOrders />
-              </AdminRoute>
-            }
-          />
-          <Route
-            path="/admin/ondemand/orders/:id"
-            element={
-              <AdminRoute requiredPage="ondemand">
-                <AdminOnDemandOrderDetails />
-              </AdminRoute>
-            }
-          />
-          <Route
-            path="/admin/ondemand/products"
-            element={
-              <AdminRoute requiredPage="ondemand">
-                <AdminOnDemandProducts />
-              </AdminRoute>
-            }
-          />
-          <Route
-            path="/admin/ondemand/settings"
-            element={
-              <AdminRoute requiredPage="ondemand">
-                <AdminOnDemandSettings />
-              </AdminRoute>
-            }
-          />
+          {isOnDemandEnabled && (
+            <>
+              <Route
+                path="/admin/print-queue"
+                element={
+                  <AdminRoute requiredPage="print-queue">
+                    <AdminPrintQueue />
+                  </AdminRoute>
+                }
+              />
+              <Route
+                path="/admin/printer-activity"
+                element={
+                  <AdminRoute requiredPage="super-admin">
+                    <AdminPrinterActivity />
+                  </AdminRoute>
+                }
+              />
+              <Route
+                path="/admin/ondemand/orders"
+                element={
+                  <AdminRoute requiredPage="ondemand">
+                    <AdminOnDemandOrders />
+                  </AdminRoute>
+                }
+              />
+              <Route
+                path="/admin/ondemand/orders/:id"
+                element={
+                  <AdminRoute requiredPage="ondemand">
+                    <AdminOnDemandOrderDetails />
+                  </AdminRoute>
+                }
+              />
+              <Route
+                path="/admin/ondemand/products"
+                element={
+                  <AdminRoute requiredPage="ondemand">
+                    <AdminOnDemandProducts />
+                  </AdminRoute>
+                }
+              />
+              <Route
+                path="/admin/ondemand/settings"
+                element={
+                  <AdminRoute requiredPage="ondemand">
+                    <AdminOnDemandSettings />
+                  </AdminRoute>
+                }
+              />
+            </>
+          )}
           <Route
             path="/admin/wp-archive"
             element={
@@ -588,22 +593,26 @@ function App() {
           <Route path="/faq" element={<FAQ />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/support-us" element={<SupportUs />} />
-          <Route path="/ondemand" element={<OnDemand />} />
-          <Route path="/ondemand/courses" element={<OnDemandCourses />} />
-          <Route path="/ondemand/review" element={<Navigate to="/ondemand/courses" replace />} />
-          <Route path="/ondemand/:id" element={<OnDemandProduct />} />
-          <Route
-            path="/ondemand/checkout"
-            element={
-              <ProtectedRoute>
-                <OnDemandCheckout />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/ondemand/orders"
-            element={<Navigate to="/my-orders?tab=ondemand" replace />}
-          />
+          {isOnDemandEnabled && (
+            <>
+              <Route path="/ondemand" element={<OnDemand />} />
+              <Route path="/ondemand/courses" element={<OnDemandCourses />} />
+              <Route path="/ondemand/review" element={<Navigate to="/ondemand/courses" replace />} />
+              <Route path="/ondemand/:id" element={<OnDemandProduct />} />
+              <Route
+                path="/ondemand/checkout"
+                element={
+                  <ProtectedRoute>
+                    <OnDemandCheckout />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/ondemand/orders"
+                element={<Navigate to="/my-orders?tab=ondemand" replace />}
+              />
+            </>
+          )}
           <Route path="/shipping-refund-policy" element={<ShippingPolicy />} />
           <Route path="/refund-policy" element={<ShippingPolicy />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />

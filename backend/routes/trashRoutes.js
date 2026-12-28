@@ -4,6 +4,7 @@ const Coupon = require("../models/Coupon");
 const User = require("../models/User");
 const OnDemandProduct = require("../models/OnDemandProduct");
 const { purgeableOnDemandFilter } = require("../utils/onDemandTrash");
+const { isOnDemandEnabled } = require("../utils/onDemandEnabled");
 const protect = require("../middleware/authMiddleware");
 const admin = require("../middleware/adminMiddleware");
 const { requireAdminPage } = require("../middleware/adminMiddleware");
@@ -28,7 +29,7 @@ router.get("/", protect, admin, (req, res, next) => {
     const canSeeProducts = isSuper || pages.includes("products") || pages.includes("add-products");
     const canSeeCoupons = isSuper || pages.includes("coupons");
     const canSeeUsers = isSuper || pages.includes("users");
-    const canSeeOnDemand = isSuper || pages.includes("ondemand");
+    const canSeeOnDemand = isOnDemandEnabled() && (isSuper || pages.includes("ondemand"));
 
     // One page at a time, newest first. Only the fields shown are read, and each collection
     // gives at most page*limit items, so a full bin no longer loads every deleted record.

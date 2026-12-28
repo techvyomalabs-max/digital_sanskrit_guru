@@ -50,6 +50,7 @@ import LoadingSpinner from "../components/common/LoadingSpinner";
 import PackIncludes from "../components/orders/PackIncludes";
 import ReturnPhotoPicker from "../components/orders/ReturnPhotoPicker";
 import OnDemandOrdersSection from "../components/ondemand/OnDemandOrdersSection";
+import { isOnDemandEnabled } from "../utils/onDemandEnabled";
 import "./MyOrders.css";
 import { creditNoteList, downloadCreditNote, downloadInvoice } from "../utils/downloadInvoice";
 
@@ -275,11 +276,11 @@ function MyOrders() {
   const { token, user } = useAuth();
   // OnDemand orders are separate orders, shown on their own tab here
   const [ordersTab, setOrdersTab] = useState(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "ondemand" ? "ondemand" : "store"
+    isOnDemandEnabled && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "ondemand" ? "ondemand" : "store"
   );
   const [onDemandOrders, setOnDemandOrders] = useState([]);
   useEffect(() => {
-    if (!token) return undefined;
+    if (!token || !isOnDemandEnabled) return undefined;
     let active = true;
     axios
       .get("/api/ondemand/my-orders", { headers: { Authorization: `Bearer ${token}` } })

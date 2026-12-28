@@ -49,6 +49,7 @@ import { useWishlist } from "../../hooks/useWishlist";
 import { Usb } from "lucide-react";
 import { useOnDemandWishlist } from "../../utils/onDemandWishlist";
 import { useOnDemandCart } from "../../utils/onDemandCart";
+import { isOnDemandEnabled } from "../../utils/onDemandEnabled";
 import { useDeliveryLocation } from "../../hooks/useDeliveryLocation";
 import { useToast } from "../../hooks/useToast";
 import { CategoryIcon, getCategoryIcon } from "../../utils/categoryIcons";
@@ -135,7 +136,7 @@ function Navbar({ bannerActive = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   // On the OnDemand page the header search searches OnDemand products (results on that page)
-  const isOnDemandSearch = location.pathname === "/ondemand";
+  const isOnDemandSearch = isOnDemandEnabled && location.pathname === "/ondemand";
 
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef(null);
@@ -1118,13 +1119,15 @@ function Navbar({ bannerActive = false }) {
                   >
                     Budget Picks
                   </button>
-                  <button
-                    type="button"
-                    className="navbar-quick-nav-btn"
-                    onClick={() => navigate("/ondemand")}
-                  >
-                    OnDemand
-                  </button>
+                  {isOnDemandEnabled && (
+                    <button
+                      type="button"
+                      className="navbar-quick-nav-btn"
+                      onClick={() => navigate("/ondemand")}
+                    >
+                      OnDemand
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -1685,10 +1688,12 @@ function Navbar({ bannerActive = false }) {
             <Info size={18} className="navbar-link-icon" />
             <span>About Us</span>
           </NavLink>
-          <NavLink className={linkClassName} to="/ondemand" end onClick={handleNavClick}>
-            <Usb size={18} className="navbar-link-icon" />
-            <span>OnDemand device bundles</span>
-          </NavLink>
+          {isOnDemandEnabled && (
+            <NavLink className={linkClassName} to="/ondemand" end onClick={handleNavClick}>
+              <Usb size={18} className="navbar-link-icon" />
+              <span>OnDemand device bundles</span>
+            </NavLink>
+          )}
           <NavLink className={linkClassName} to="/wishlist" onClick={handleNavClick}>
             <Heart size={18} className="navbar-link-icon" />
             <span>Wishlist</span>

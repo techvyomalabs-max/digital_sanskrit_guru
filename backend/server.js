@@ -235,8 +235,14 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
   app.use("/api/admin/payments", requireDatabase, adminPaymentRoutes);
   app.use("/api/admin/reviews", requireDatabase, reviewAdminRoutes);
   app.use("/api/admin/wp-archive", requireDatabase, require("./routes/wpArchiveRoutes"));
-  app.use("/api/ondemand", requireDatabase, require("./routes/onDemandRoutes"));
-  app.use("/api/printer", requireDatabase, require("./routes/printerRoutes"));
+  // OnDemand and its print shop: off when ONDEMAND_ENABLED=false (the API then answers 404)
+  const { isOnDemandEnabled } = require("./utils/onDemandEnabled");
+  if (isOnDemandEnabled()) {
+    app.use("/api/ondemand", requireDatabase, require("./routes/onDemandRoutes"));
+    app.use("/api/printer", requireDatabase, require("./routes/printerRoutes"));
+  } else {
+    app.use(["/api/ondemand", "/api/printer"], (req, res) => res.status(404).json({ message: "Not found" }));
+  }
 
   // ── Legacy URL & trailing-slash redirects ─────────────────────────────────
   app.use(createRedirectMiddleware(legacyRedirectMap));
@@ -264,9 +270,11 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
             hideFromListings: { $ne: true },
             optionParent: null
           }).select("_id slug updatedAt").lean();
-          const OnDemandProduct = require("./models/OnDemandProduct");
-          onDemandProducts = await OnDemandProduct.find({ isDeleted: { $ne: true }, active: true, slug: { $type: "string" } })
-            .select("slug updatedAt").limit(1000).lean();
+          if (isOnDemandEnabled()) {
+            const OnDemandProduct = require("./models/OnDemandProduct");
+            onDemandProducts = await OnDemandProduct.find({ isDeleted: { $ne: true }, active: true, slug: { $type: "string" } })
+              .select("slug updatedAt").limit(1000).lean();
+          }
         }
         xml = buildSitemapXml({ products, onDemandProducts });
         if (dbConnected) appCache.set(SITEMAP_CACHE_KEY, xml, 3600);
