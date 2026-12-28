@@ -106,6 +106,22 @@ html {
   }
 }
 
+/* ── One content edge on laptops and monitors ───────────────────────────────
+   The navbar, page sections and footer share one box: the site width, with the
+   same 20px side gap as the pages, so the logo, section text and footer text
+   start at the same place on every screen. */
+@media (min-width: 901px) {
+  .navbar-inner,
+  .navbar-attached-bar-inner {
+    width: min(var(--site-max-width, 1800px), calc(100% - 2 * var(--space-5, 20px)));
+  }
+
+  .site-footer {
+    padding-left: max(var(--space-5, 20px), env(safe-area-inset-left));
+    padding-right: max(var(--space-5, 20px), env(safe-area-inset-right));
+  }
+}
+
 /* ── Hover only where a mouse exists ────────────────────────────────────── */
 @media (hover: none) {
   .product-card:hover {
@@ -273,11 +289,11 @@ button:disabled,
   }
 }
 
-/* ── Very wide screens: long lines stay readable ────────────────────────── */
+/* ── Very wide screens: long lines stay readable ──────────────────────────
+   The home page is already held to the site width by its sections. */
 @media (min-width: 1920px) {
-  .home-page,
   .collection-shell {
-    max-width: 1760px;
+    max-width: var(--site-max-width, 1800px);
     margin-inline: auto;
   }
 }
