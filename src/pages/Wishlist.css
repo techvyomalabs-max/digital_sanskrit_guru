@@ -5,7 +5,7 @@
 }
 
 .wishlist-shell {
-  max-width: var(--site-max-width, 1500px);
+  max-width: 1200px;
   margin: 0 auto;
   background: var(--site-surface);
   border: 1px solid var(--site-border);
