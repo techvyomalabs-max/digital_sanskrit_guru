@@ -42,7 +42,7 @@
 
 .checkout-heading-row h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 800;
   color: var(--site-text, #0f172a);
   letter-spacing: -0.02em;
@@ -1260,7 +1260,7 @@
   }
 
   .checkout-heading-row h1 {
-    font-size: 20px;
+    font-size: 22px;
   }
 
   .checkout-step-card {

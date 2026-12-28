@@ -135,7 +135,7 @@
   align-items: center;
   gap: 8px;
   padding: 12px 26px;
-  border-radius: 12px;
+  border-radius: var(--radius-full, 999px);
   background: var(--site-button-bg, #b45309);
   color: var(--site-button-text, #ffffff);
   font-size: 14.5px;
@@ -156,7 +156,7 @@
   align-items: center;
   gap: 8px;
   padding: 11px 20px;
-  border-radius: 12px;
+  border-radius: var(--radius-full, 999px);
   background: var(--site-surface-muted, #f8fafc);
   color: var(--site-text, #1e293b);
   border: 1px solid var(--site-border, #cbd5e1);
@@ -315,7 +315,7 @@
 
 .cart-heading-row h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 800;
   color: var(--site-text, #0f172a);
   letter-spacing: -0.02em;
@@ -1035,7 +1035,7 @@
   }
 
   .cart-heading-row h1 {
-    font-size: 16px;
+    font-size: 22px;
     white-space: nowrap;
   }
 

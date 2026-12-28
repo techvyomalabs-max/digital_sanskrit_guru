@@ -5,7 +5,7 @@
 }
 
 .wishlist-shell {
-  max-width: 1200px;
+  max-width: var(--site-max-width, 1500px);
   margin: 0 auto;
   background: var(--site-surface);
   border: 1px solid var(--site-border);
@@ -27,9 +27,15 @@
 .wishlist-title-area h1 {
   margin: 0 0 8px 0;
   color: var(--site-text);
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.5px;
+}
+
+@media (max-width: 680px) {
+  .wishlist-title-area h1 {
+    font-size: 22px;
+  }
 }
 
 .wishlist-title-area p {
