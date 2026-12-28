@@ -46,9 +46,6 @@ import {
 import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
 import { useWishlist } from "../../hooks/useWishlist";
-import { Usb } from "lucide-react";
-import { useOnDemandWishlist } from "../../utils/onDemandWishlist";
-import { useOnDemandCart } from "../../utils/onDemandCart";
 import { useDeliveryLocation } from "../../hooks/useDeliveryLocation";
 import { useToast } from "../../hooks/useToast";
 import { CategoryIcon, getCategoryIcon } from "../../utils/categoryIcons";
@@ -120,9 +117,6 @@ function Navbar({ bannerActive = false }) {
   const { user, logout } = useAuth();
   const { cartItems } = useCart();
   const { wishlist } = useWishlist();
-  const onDemandWishlist = useOnDemandWishlist();
-  // Store items plus OnDemand products, as on the Wishlist page
-  const wishlistCount = wishlist.length + onDemandWishlist.products.length;
   const {
     selectedAddress,
     addresses,
@@ -134,8 +128,6 @@ function Navbar({ bannerActive = false }) {
   const { showToast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
-  // On the OnDemand page the header search searches OnDemand products (results on that page)
-  const isOnDemandSearch = location.pathname === "/ondemand";
 
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef(null);
@@ -290,7 +282,7 @@ function Navbar({ bannerActive = false }) {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const queryFromUrl = params.get("q") || params.get("search") || "";
-    if (location.pathname === "/search" || location.pathname === "/ondemand") {
+    if (location.pathname === "/search") {
       setSearchQuery(queryFromUrl);
     } else if (location.pathname === "/" && queryFromUrl) {
       setSearchQuery(queryFromUrl);
@@ -444,7 +436,6 @@ function Navbar({ bannerActive = false }) {
   }, [searchResults]);
 
   const handleSearchKeyDown = (e) => {
-    if (isOnDemandSearch) return; // no store suggestions on the OnDemand page
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (navigableItems.length > 0) {
@@ -464,12 +455,6 @@ function Navbar({ bannerActive = false }) {
   const handleSearchSubmit = (e) => {
     e?.preventDefault?.();
     setIsSearchFocused(false);
-    if (isOnDemandSearch) {
-      const q = searchQuery.trim();
-      navigate(q ? `/ondemand?q=${encodeURIComponent(q)}` : "/ondemand", { replace: true });
-      searchInputRef.current?.blur();
-      return;
-    }
     if (activeSuggestionIndex >= 0 && navigableItems[activeSuggestionIndex]) {
       navigate(navigableItems[activeSuggestionIndex].url);
       setActiveSuggestionIndex(-1);
@@ -566,12 +551,9 @@ function Navbar({ bannerActive = false }) {
     );
   }, [activeAddress]);
 
-  // Store items plus OnDemand bundles in the cart (each bundle counts as one)
-  const onDemandCart = useOnDemandCart();
-  const onDemandBundleCount = onDemandCart.bundles.length;
   const totalCartCount = useMemo(
-    () => cartItems.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0) + onDemandBundleCount,
-    [cartItems, onDemandBundleCount]
+    () => cartItems.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0),
+    [cartItems]
   );
 
   const linkClassName = ({ isActive }) =>
@@ -689,17 +671,11 @@ function Navbar({ bannerActive = false }) {
                   <input
                     ref={searchInputRef}
                     className="navbar-search"
-                    placeholder={isOnDemandSearch ? "Search OnDemand by name, teacher, topic or genre" : "Search products, courses, and topics"}
-                    aria-label={isOnDemandSearch ? "Search OnDemand products" : "Search products, courses, and topics"}
+                    placeholder="Search products, courses, and topics"
+                    aria-label="Search products, courses, and topics"
                     value={searchQuery}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
-                      if (isOnDemandSearch) {
-                        // Results update on the page as you type
-                        const q = e.target.value.trim();
-                        navigate(q ? `/ondemand?q=${encodeURIComponent(q)}` : "/ondemand", { replace: true });
-                        return;
-                      }
                       if (!hasLoadedCatalog.current) loadCatalog();
                       setIsSearchFocused(true);
                       setActiveSuggestionIndex(-1);
@@ -718,8 +694,6 @@ function Navbar({ bannerActive = false }) {
                         setIsSearchFocused(false);
                         if (location.pathname === "/search") {
                           navigate("/collection");
-                        } else if (isOnDemandSearch) {
-                          navigate("/ondemand", { replace: true });
                         } else if (searchInputRef.current) {
                           searchInputRef.current.focus();
                         }
@@ -735,7 +709,7 @@ function Navbar({ bannerActive = false }) {
                   </button>
                 </form>
 
-                {isSearchFocused && !isOnDemandSearch && searchQuery.trim().length >= 2 && (
+                {isSearchFocused && searchQuery.trim().length >= 2 && (
                   <div className="navbar-search-dropdown" role="listbox">
                     {/* Multilingual Indic AI Recognition Banner */}
                     {searchResults.isIndicSearch && searchResults.detectedLanguage && (
@@ -1029,16 +1003,6 @@ function Navbar({ bannerActive = false }) {
                   >
                     ← Storefront
                   </Link>
-                  {/* Print-shop accounts: only their Print queue */}
-                  {user?.adminRole === "Printer" && Number(user?.adminLevel) === 2 ? (
-                    <NavLink
-                      to="/admin/print-queue"
-                      className={({ isActive }) => `navbar-quick-nav-btn${isActive ? " active" : ""}`}
-                    >
-                      Print Queue
-                    </NavLink>
-                  ) : (
-                  <>
                   <NavLink
                     to="/admin"
                     end
@@ -1080,8 +1044,6 @@ function Navbar({ bannerActive = false }) {
                   >
                     Users
                   </NavLink>
-                  </>
-                  )}
                 </>
               ) : (
                 <>
@@ -1117,13 +1079,6 @@ function Navbar({ bannerActive = false }) {
                     onClick={() => handleSectionNav("budget-picks")}
                   >
                     Budget Picks
-                  </button>
-                  <button
-                    type="button"
-                    className="navbar-quick-nav-btn"
-                    onClick={() => navigate("/ondemand")}
-                  >
-                    OnDemand
                   </button>
                 </>
               )}
@@ -1615,8 +1570,8 @@ function Navbar({ bannerActive = false }) {
             <span className="mobile-bottom-icon">
               {renderIcon("wishlist", storeIcons.wishlist)}
             </span>
-            {wishlistCount > 0 ? (
-              <span className="mobile-bottom-badge">{wishlistCount}</span>
+            {wishlist.length > 0 ? (
+              <span className="mobile-bottom-badge">{wishlist.length}</span>
             ) : null}
           </div>
           <span className="mobile-bottom-label">Wishlist</span>
@@ -1685,14 +1640,10 @@ function Navbar({ bannerActive = false }) {
             <Info size={18} className="navbar-link-icon" />
             <span>About Us</span>
           </NavLink>
-          <NavLink className={linkClassName} to="/ondemand" end onClick={handleNavClick}>
-            <Usb size={18} className="navbar-link-icon" />
-            <span>OnDemand device bundles</span>
-          </NavLink>
           <NavLink className={linkClassName} to="/wishlist" onClick={handleNavClick}>
             <Heart size={18} className="navbar-link-icon" />
             <span>Wishlist</span>
-            <span className="navbar-inline-count">{wishlistCount}</span>
+            <span className="navbar-inline-count">{wishlist.length}</span>
           </NavLink>
           {user && (
             <>

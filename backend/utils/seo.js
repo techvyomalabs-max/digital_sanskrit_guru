@@ -44,7 +44,6 @@ const CANONICAL_PATHS = {
   "/faq": "/faq",
   "/contact": "/contact",
   "/support-us": "/support-us",
-  "/ondemand": "/ondemand",
   "/shipping-refund-policy": "/shipping-refund-policy",
   "/refund-policy": "/shipping-refund-policy",
   "/privacy-policy": "/privacy-policy",
@@ -62,7 +61,6 @@ const SITEMAP_STATIC_PATHS = [
   { path: "/faq", changefreq: "monthly", priority: "0.5" },
   { path: "/contact", changefreq: "yearly", priority: "0.4" },
   { path: "/support-us", changefreq: "monthly", priority: "0.4" },
-  { path: "/ondemand", changefreq: "weekly", priority: "0.6" },
   { path: "/shipping-refund-policy", changefreq: "yearly", priority: "0.3" },
   { path: "/privacy-policy", changefreq: "yearly", priority: "0.3" },
   { path: "/terms-and-conditions", changefreq: "yearly", priority: "0.3" }
@@ -93,12 +91,6 @@ const APP_ROUTES = [
   "/admin/coupons",
   "/admin/financial-dashboard",
   "/admin/marketing",
-  "/admin/print-queue",
-  "/admin/printer-activity",
-  "/admin/ondemand/orders",
-  "/admin/ondemand/orders/:id",
-  "/admin/ondemand/products",
-  "/admin/ondemand/settings",
   "/admin/orders",
   "/admin/orders/:id",
   "/admin/products",
@@ -122,12 +114,6 @@ const APP_ROUTES = [
   "/my-library",
   "/my-library/pack/:orderId/:itemIndex",
   "/my-orders",
-  "/ondemand",
-  "/ondemand/checkout",
-  "/ondemand/orders",
-  "/ondemand/courses",
-  "/ondemand/review",
-  "/ondemand/:id",
   "/privacy",
   "/privacy-policy",
   "/product/:id",
@@ -330,9 +316,8 @@ function toDateOnly(value) {
   return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : "";
 }
 
-/** products: [{ _id, slug, updatedAt }] — listed, non-deleted main products only.
- *  onDemandProducts: [{ slug, updatedAt }] — shown OnDemand products, at /ondemand/<slug>. */
-function buildSitemapXml({ products = [], onDemandProducts = [], siteUrl = getSeoSiteUrl(), today = new Date() } = {}) {
+/** products: [{ _id, slug, updatedAt }] — listed, non-deleted main products only. */
+function buildSitemapXml({ products = [], siteUrl = getSeoSiteUrl(), today = new Date() } = {}) {
   const todayStr = toDateOnly(today);
   const entries = SITEMAP_STATIC_PATHS.map(({ path, changefreq, priority }) => ({
     loc: `${siteUrl}${path}`,
@@ -348,16 +333,6 @@ function buildSitemapXml({ products = [], onDemandProducts = [], siteUrl = getSe
       lastmod: toDateOnly(product.updatedAt) || todayStr,
       changefreq: "weekly",
       priority: "0.8"
-    });
-  }
-  for (const product of onDemandProducts) {
-    const key = String(product?.slug || "").trim();
-    if (!key) continue;
-    entries.push({
-      loc: `${siteUrl}/ondemand/${encodeURIComponent(key)}`,
-      lastmod: toDateOnly(product.updatedAt) || todayStr,
-      changefreq: "weekly",
-      priority: "0.7"
     });
   }
   const body = entries

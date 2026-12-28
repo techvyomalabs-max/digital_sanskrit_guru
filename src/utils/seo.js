@@ -33,7 +33,6 @@ const CANONICAL_PATHS = {
   "/faq": "/faq",
   "/contact": "/contact",
   "/support-us": "/support-us",
-  "/ondemand": "/ondemand",
   "/shipping-refund-policy": "/shipping-refund-policy",
   "/refund-policy": "/shipping-refund-policy",
   "/privacy-policy": "/privacy-policy",

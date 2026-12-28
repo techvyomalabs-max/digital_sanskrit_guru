@@ -61,4 +61,3 @@ public/products.json
 
 # The release tag live on the production server (written by deploy.yml)
 DEPLOYED_VERSION
-backend/storage/

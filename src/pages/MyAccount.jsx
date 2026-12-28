@@ -1084,9 +1084,10 @@ function MyAccount() {
 
   const orderSummary = useMemo(() => {
     const delivered = orders.filter((order) => String(order?.status || "").toLowerCase() === "delivered").length;
-    // "On the way" means shipped and not delivered yet. Cancelled, digital (Completed) and
-    // not-yet-shipped orders have no shipment moving, so they must not show the banner.
-    const open = orders.filter((order) => String(order?.status || "").toLowerCase() === "shipped").length;
+    const open = orders.filter((order) => {
+      const status = String(order?.status || "").toLowerCase();
+      return status && status !== "delivered";
+    }).length;
     const latestOrder = orders[0] || null;
 
     return {
