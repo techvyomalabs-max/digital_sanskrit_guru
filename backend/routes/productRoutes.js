@@ -384,6 +384,38 @@ async function attachOptionCategories(products) {
   return products;
 }
 
+/**
+ * Cards for products linked to another product as formats, keyed by their own category
+ * (only categories other than the main product's). In that category the collection shows
+ * the format itself, e.g. the bulk purchase, not the main product: its page opens the main
+ * product with that format chosen.
+ */
+async function loadFormatCards(products) {
+  const cards = new Map();
+  const ownByChild = new Map();
+  for (const product of products) {
+    if (!Array.isArray(product?.optionCategories) || product.optionCategories.length === 0) continue;
+    const own = categoryKey(getCategoryLabel(product));
+    for (const o of Array.isArray(product.options) ? product.options : []) {
+      const childId = String(o?.product?._id || o?.product || "");
+      if (childId) ownByChild.set(childId, own);
+    }
+  }
+  if (ownByChild.size === 0) return cards;
+  const children = await Product.find({ _id: { $in: [...ownByChild.keys()] }, isDeleted: { $ne: true } })
+    .select(PUBLIC_PRODUCT_EXCLUDE)
+    .populate("bundleItems.product", "name slug image price internationalPrice internationalCountryPrices marketPrices category isDigital digitalType digitalDelivery externalAccessManual")
+    .lean();
+  for (const child of children) {
+    const category = String(child.category || "").trim();
+    const key = categoryKey(category);
+    if (!category || category.toLowerCase() === "general" || key === ownByChild.get(String(child._id))) continue;
+    if (!cards.has(key)) cards.set(key, []);
+    cards.get(key).push(toPublicProduct(child));
+  }
+  return cards;
+}
+
 const getCategoryLabel = (product) => {
   const raw = String(product?.category || "").trim();
 
@@ -1832,6 +1864,7 @@ router.get("/", async (req, res) => {
       await attachOptionCategories(products);
       return products.map(toPublicProduct);
     });
+    const formatCards = await cacheStaleWhileRevalidate("products:format-cards", TTL.PRODUCTS_LIST, () => loadFormatCards(baseProducts));
     const settings = await StoreSettings.findOne().lean();
     const pricingConfig = {
       pricingMarkets: settings?.pricingMarkets || [],
@@ -1885,22 +1918,23 @@ router.get("/", async (req, res) => {
       if (category === "Bundle" || isCombo) {
         return isBundleProduct(product) || (Boolean(comboCategory) && categoryKey(getCategoryLabel(product)) === categoryKey(comboCategory));
       }
-      // A product with grouped formats also shows under each linked format's own category,
-      // since the linked products themselves are hidden from the shop
-      const wanted = categoryKey(category);
-      return (
-        categoryKey(getCategoryLabel(product)) === wanted ||
-        (Array.isArray(product.optionCategories) && product.optionCategories.some((c) => categoryKey(c) === wanted))
-      );
+      return categoryKey(getCategoryLabel(product)) === categoryKey(category);
     };
+    // Grouped formats from another category show as their own cards in that category
+    const formatCardsFor = (category) =>
+      category === "All" || category === "Festive Offer" || category === "Bundle" ? [] : formatCards.get(categoryKey(category)) || [];
 
     const categoryCounts = { All: baseProducts.length };
     categories.forEach((category) => {
       if (category === "All") return;
-      categoryCounts[category] = baseProducts.filter((product) => matchesCategory(product, category)).length;
+      categoryCounts[category] =
+        baseProducts.filter((product) => matchesCategory(product, category)).length + formatCardsFor(category).length;
     });
 
-    const filteredProducts = baseProducts.filter((product) => matchesCategory(product, selectedCategory));
+    const filteredProducts = [
+      ...baseProducts.filter((product) => matchesCategory(product, selectedCategory)),
+      ...formatCardsFor(selectedCategory)
+    ];
 
     filteredProducts.sort((a, b) => {
       if (sortOption === "priceLow") {
@@ -2696,5 +2730,6 @@ router.reconcileSingleFormats = reconcileSingleFormats;
 router.setLinkedOptionsActive = setLinkedOptionsActive;
 router.setProductVisibility = setProductVisibility;
 router.attachOptionCategories = attachOptionCategories;
+router.loadFormatCards = loadFormatCards;
 
 module.exports = router;
