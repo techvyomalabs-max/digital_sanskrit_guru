@@ -8,8 +8,10 @@ const { createPresignedPost } = require("@aws-sdk/s3-presigned-post");
 // are private: stored under <prefix>/private/..., never given a public link, and only shown
 // through the API to the order's owner and admins.
 // "review-photo": customers' own photos in a product review (public, shown on the product page).
-const ALLOWED_KINDS = ["product", "banner", "site", "return-evidence", "review-photo"];
-const PRIVATE_KINDS = new Set(["return-evidence"]);
+// "print-file": the book PDF an OnDemand product is printed from (private; only the
+// backend reads it, to make page images for the print shop).
+const ALLOWED_KINDS = ["product", "banner", "site", "return-evidence", "review-photo", "print-file"];
+const PRIVATE_KINDS = new Set(["return-evidence", "print-file"]);
 
 const ALLOWED_TYPES = {
   "image/jpeg": "jpg",
@@ -18,6 +20,13 @@ const ALLOWED_TYPES = {
 };
 
 const MAX_BYTES = 2 * 1024 * 1024; // 2MB
+
+// Kinds that take something other than images, with their own types and size limit
+const KIND_RULES = {
+  "print-file": { types: { "application/pdf": "pdf" }, maxBytes: 80 * 1024 * 1024 }
+};
+const typesFor = (kind) => KIND_RULES[kind]?.types || ALLOWED_TYPES;
+const maxBytesFor = (kind) => KIND_RULES[kind]?.maxBytes || MAX_BYTES;
 
 /**
  * Reads Amazon S3 & CDN configuration from process.env at call time.
@@ -63,9 +72,9 @@ function buildObjectKey({ prefix, kind, contentType } = {}) {
     throw err;
   }
 
-  const ext = ALLOWED_TYPES[contentType];
+  const ext = typesFor(kind)[contentType];
   if (!ext) {
-    const err = new Error(`Invalid content type: '${contentType}'. Allowed types: ${Object.keys(ALLOWED_TYPES).join(", ")}`);
+    const err = new Error(`Invalid content type: '${contentType}'. Allowed types: ${Object.keys(typesFor(kind)).join(", ")}`);
     err.status = 400;
     throw err;
   }
@@ -88,8 +97,8 @@ async function createPresignedUpload({ kind, contentType } = {}) {
     throw err;
   }
 
-  if (!contentType || !ALLOWED_TYPES[contentType]) {
-    const err = new Error(`Invalid content type: '${contentType}'. Allowed types: ${Object.keys(ALLOWED_TYPES).join(", ")}`);
+  if (!contentType || !typesFor(kind)[contentType]) {
+    const err = new Error(`Invalid content type: '${contentType}'. Allowed types: ${Object.keys(typesFor(kind)).join(", ")}`);
     err.status = 400;
     throw err;
   }
@@ -122,7 +131,7 @@ async function createPresignedUpload({ kind, contentType } = {}) {
     Bucket: config.bucket,
     Key: key,
     Conditions: [
-      ["content-length-range", 1, MAX_BYTES],
+      ["content-length-range", 1, maxBytesFor(kind)],
       ["eq", "$Content-Type", contentType]
     ],
     Fields: {
@@ -164,6 +173,17 @@ function isReviewPhotoUrl(url, config = getMediaConfig()) {
   return /^[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(url.slice(base.length));
 }
 
+/**
+ * True when a storage key is one of our print-file uploads
+ * (<prefix>/private/print-file/<uuid>.pdf), so nothing else can be attached to a product.
+ */
+function isPrintFileKey(key, config = getMediaConfig()) {
+  if (typeof key !== "string") return false;
+  const base = `${config?.prefix ? `${config.prefix}/` : ""}private/print-file/`;
+  if (!key.startsWith(base)) return false;
+  return /^[0-9a-f-]{36}\.pdf$/i.test(key.slice(base.length));
+}
+
 /** Reads a private stored file: { body (stream), contentType, contentLength }. */
 async function getPrivateObject(key) {
   const config = getMediaConfig();
@@ -185,6 +205,8 @@ async function getPrivateObject(key) {
 
 module.exports = {
   isReturnEvidenceKey,
+  isPrintFileKey,
+  KIND_RULES,
   isReviewPhotoUrl,
   getPrivateObject,
   PRIVATE_KINDS,

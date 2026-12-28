@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { redirectTarget, withRedirect } from "../utils/authRedirect";
 import axios from "axios";
 import { Eye, EyeOff, CheckCircle2, MessageCircle, ChevronDown, AlertTriangle } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
@@ -15,6 +16,7 @@ import "./Register.css";
 function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const { search } = useLocation();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -226,7 +228,7 @@ function Register() {
           emailVerificationToken
         }
       );
-      navigate("/");
+      navigate(redirectTarget(search, "/"), { replace: true });
     } catch (err) {
       if (err?.response?.data?.code === "EMAIL_NOT_VERIFIED") resetEmailVerification();
       setError(err?.response?.data?.message || "Registration failed");
@@ -494,7 +496,7 @@ function Register() {
           </form>
 
           <p className="register-footer-text">
-            Already have an account? <Link to="/login">Login</Link>
+            Already have an account? <Link to={withRedirect("/login", search)}>Login</Link>
           </p>
         </section>
       </div>

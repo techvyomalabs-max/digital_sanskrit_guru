@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const { isPrinter } = require("../utils/printerAccess");
 
 const adminMiddleware = async (req, res, next) => {
   try {
@@ -6,6 +7,11 @@ const adminMiddleware = async (req, res, next) => {
 
     if (!user || !user.isAdmin) {
       return res.status(403).json({ message: "Admin access denied" });
+    }
+
+    // A Printer (print-shop staff) may only use the Print queue API, nothing else in admin
+    if (isPrinter(user) && !String(req.originalUrl || "").startsWith("/api/printer/")) {
+      return res.status(403).json({ message: "Printer accounts can only use the Print queue." });
     }
 
     req.adminUser = user;
