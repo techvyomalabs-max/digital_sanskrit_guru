@@ -14,6 +14,17 @@ const MAX_SOURCE_LINKS = 3;
 
 const CONTACT_LINK = { label: "Contact Us", to: "/contact" };
 
+// Customer Seva Team, shown in the chat so customers don't have to look for the number
+export const CUSTOMER_SEVA_PHONE_DISPLAY = "+91 94808 65623";
+export const CUSTOMER_SEVA_PHONE_DIAL = "+919480865623";
+export const CUSTOMER_SEVA_HOURS = "10 AM – 7 PM, Mon to Sat";
+export const customerSevaWhatsAppUrl = (message = "Hello Customer Seva Team, ") =>
+  `https://wa.me/919480865623?text=${encodeURIComponent(message)}`;
+const ORDER_WHATSAPP_LINK = {
+  label: "WhatsApp your order number",
+  to: customerSevaWhatsAppUrl("Hello Customer Seva Team, I need help with my order. Order number: ")
+};
+
 const PRIVATE_TOPICS = [
   {
     // Personal details typed into the question
@@ -33,13 +44,13 @@ const PRIVATE_TOPICS = [
   },
   {
     match: /\b(payments?|paid|charged|transaction|money (was |got )?deducted)\b/i,
-    text: "I can't see payment details here. Our Customer Seva Team can check this for you.",
-    links: [CONTACT_LINK]
+    text: `I can't see payment details here. Our Customer Seva Team can check this for you: send a WhatsApp message to ${CUSTOMER_SEVA_PHONE_DISPLAY} with your order number.`,
+    links: [ORDER_WHATSAPP_LINK, CONTACT_LINK]
   },
   {
     match: /\b(track|tracking|invoice|my (orders?|parcel|package|delivery)|orders? (status|id|number|no))\b/i,
-    text: "You can see the status and tracking details of every order on your Orders page. If you checked out as a guest, use the link in your order confirmation email.",
-    links: [{ label: "Go to My Orders", to: "/my-orders" }]
+    text: `You can see the status and tracking details of every order on your Orders page. If you checked out as a guest, use the link in your order confirmation email. For quick tracking and response, you may also send a WhatsApp message to our Customer Seva Team on ${CUSTOMER_SEVA_PHONE_DISPLAY} with your order number.`,
+    links: [{ label: "Go to My Orders", to: "/my-orders" }, ORDER_WHATSAPP_LINK]
   }
 ];
 

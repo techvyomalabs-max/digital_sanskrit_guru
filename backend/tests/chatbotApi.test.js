@@ -130,3 +130,13 @@ test("the live reply format with a link inside a sentence parses", async () => {
   const [block] = parseChatMarkdown("Such as a book [FAQ - Digital Sanskrit Guru](https://www.digitalsanskritguru.com/faq/)?");
   assert.deepEqual(block.segments.map((segment) => segment.type), ["text", "link", "text"]);
 });
+
+test("order tracking reply gives the Customer Seva WhatsApp number", async () => {
+  const { getPrivateTopicReply, CUSTOMER_SEVA_PHONE_DISPLAY } = await load();
+  const reply = getPrivateTopicReply("Track my order");
+  assert.ok(reply.text.includes(CUSTOMER_SEVA_PHONE_DISPLAY));
+  assert.ok(reply.text.includes("order number"));
+  const whatsapp = reply.links.find((link) => link.to.startsWith("https://wa.me/919480865623?text="));
+  assert.ok(whatsapp, "WhatsApp link");
+  assert.match(decodeURIComponent(whatsapp.to), /Order number: $/);
+});

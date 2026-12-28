@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Bot, RotateCcw, SendHorizontal, Sparkles, X } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
-import { parseChatMarkdown } from "../../utils/chatbotApi";
+import {
+  CUSTOMER_SEVA_HOURS,
+  CUSTOMER_SEVA_PHONE_DIAL,
+  CUSTOMER_SEVA_PHONE_DISPLAY,
+  customerSevaWhatsAppUrl,
+  parseChatMarkdown
+} from "../../utils/chatbotApi";
 import {
   CHATBOT_STARTER_REPLIES,
   isChatbotEnabled,
@@ -394,7 +400,13 @@ function ChatWidget() {
             </button>
           </form>
           <p className="chat-panel-footnote">
-            Automated assistant. Please don't share personal details here. For order-specific help, contact our Customer Seva Team.
+            Automated assistant. Please don't share personal details here. For order-specific help, contact our Customer Seva Team on{" "}
+            <a href={customerSevaWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
+              WhatsApp
+            </a>{" "}
+            or call{" "}
+            <a href={`tel:${CUSTOMER_SEVA_PHONE_DIAL}`}>{CUSTOMER_SEVA_PHONE_DISPLAY}</a>{" "}
+            ({CUSTOMER_SEVA_HOURS}).
           </p>
         </section>
       )}
