@@ -814,7 +814,7 @@ function Home() {
               <span className="home-section-kicker">Bundle deals</span>
               <h2>Bundle Products</h2>
             </div>
-            <Link to="/collection" className="home-inline-link">See more<span className="sr-only"> bundle products</span></Link>
+            <Link to="/collection?category=Bundle" className="home-inline-link">See more<span className="sr-only"> bundle products</span></Link>
           </div>
 
           <div className="home-slider-wrapper">
