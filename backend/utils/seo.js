@@ -10,6 +10,8 @@
  * other host — a preview, a raw server IP — are marked noindex.
  */
 
+const { isOnDemandEnabled, isOnDemandPagePath } = require("./onDemandEnabled");
+
 const DEFAULT_SITE_URL = "https://digitalsanskritguru.com";
 
 function getSeoSiteUrl() {
@@ -156,6 +158,8 @@ function isKnownPagePath(pathname) {
   } catch {
     return false;
   }
+  // With OnDemand switched off, its pages are missing pages
+  if (!isOnDemandEnabled() && isOnDemandPagePath(p)) return false;
   return APP_ROUTE_PATTERNS.some((pattern) => pattern.test(p));
 }
 
@@ -334,7 +338,8 @@ function toDateOnly(value) {
  *  onDemandProducts: [{ slug, updatedAt }] — shown OnDemand products, at /ondemand/<slug>. */
 function buildSitemapXml({ products = [], onDemandProducts = [], siteUrl = getSeoSiteUrl(), today = new Date() } = {}) {
   const todayStr = toDateOnly(today);
-  const entries = SITEMAP_STATIC_PATHS.map(({ path, changefreq, priority }) => ({
+  const onDemandOn = isOnDemandEnabled();
+  const entries = SITEMAP_STATIC_PATHS.filter(({ path }) => onDemandOn || !isOnDemandPagePath(path)).map(({ path, changefreq, priority }) => ({
     loc: `${siteUrl}${path}`,
     lastmod: todayStr,
     changefreq,
@@ -350,7 +355,7 @@ function buildSitemapXml({ products = [], onDemandProducts = [], siteUrl = getSe
       priority: "0.8"
     });
   }
-  for (const product of onDemandProducts) {
+  for (const product of onDemandOn ? onDemandProducts : []) {
     const key = String(product?.slug || "").trim();
     if (!key) continue;
     entries.push({

@@ -24,6 +24,7 @@ import { downloadFromApi } from "../utils/downloadInvoice";
 import FinanceAdvancesPanel from "../components/admin/FinanceAdvancesPanel";
 import OnDemandFinanceTab from "../components/admin/OnDemandFinanceTab";
 import { fyLabel, fyRange, fyStartYearOf, quarterOf, recentFinancialYears, recentQuarters, todayInIndia } from "../utils/financialYear";
+import { isOnDemandEnabled } from "../utils/onDemandEnabled";
 
 ChartJS.register(
   CategoryScale,
@@ -87,7 +88,7 @@ function AdminFinancialDashboard() {
   const { token, user } = useAuth();
   // OnDemand has its own tab, figures and endpoint; the Store (DSG) tab is unchanged
   const [tab, setTab] = useState("store");
-  const canSeeOnDemand = Number(user?.adminLevel) === 1 || (Array.isArray(user?.allowedPages) && user.allowedPages.includes("ondemand"));
+  const canSeeOnDemand = isOnDemandEnabled && (Number(user?.adminLevel) === 1 || (Array.isArray(user?.allowedPages) && user.allowedPages.includes("ondemand")));
   const { alert: dialogAlert } = useDialog();
 
   const [data, setData] = useState(null);

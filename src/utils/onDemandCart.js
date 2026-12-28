@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
+import { isOnDemandEnabled } from "./onDemandEnabled";
 
 // OnDemand bundles in the customer's cart, shared by the Cart page section and the
 // header cart count (each bundle counts as one item). Kept in the account, signed in only.
@@ -32,7 +33,9 @@ export function refreshOnDemandCart() {
 }
 
 export function useOnDemandCart() {
-  const { token } = useAuth();
+  // Switched off: behaves as if signed out, so nothing is loaded or shown
+  const { token: authToken } = useAuth();
+  const token = isOnDemandEnabled ? authToken : "";
   const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   useEffect(() => {
