@@ -11,6 +11,8 @@ import { isOptionsParent } from "../utils/productOptions";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import "./Wishlist.css";
 import { productPath } from "../utils/productLink";
+import { useOnDemandWishlist } from "../utils/onDemandWishlist";
+import { onDemandProductPath } from "../utils/onDemand";
 import { getShownMrp } from "../utils/productMrp";
 
 function Wishlist() {
@@ -18,6 +20,18 @@ function Wishlist() {
   const { selectedAddress } = useDeliveryLocation();
   const { addToCart } = useCart();
   const { showToast } = useToast();
+  // OnDemand products are kept in their own list; shown here in their own section
+  const onDemand = useOnDemandWishlist();
+  const onDemandItems = onDemand.products;
+  const totalCount = wishlist.length + onDemandItems.length;
+  const removeOnDemand = async (product) => {
+    try {
+      await onDemand.toggle(product);
+      showToast("Removed from wishlist");
+    } catch {
+      showToast("Couldn't update your wishlist. Please try again.", "error");
+    }
+  };
 
   const handleRemove = (productId) => {
     removeFromWishlist(productId);
@@ -42,7 +56,7 @@ function Wishlist() {
             <p>
               {isLoadingWishlist
                 ? "Loading your wishlist..."
-                : `You have ${wishlist.length} item${wishlist.length !== 1 ? "s" : ""} saved in your wishlist.`}
+                : `You have ${totalCount} item${totalCount !== 1 ? "s" : ""} saved in your wishlist.`}
             </p>
           </div>
           <Link to="/collection" className="wishlist-back-link">
@@ -52,7 +66,9 @@ function Wishlist() {
 
         {isLoadingWishlist ? (
           <LoadingSpinner text="Loading saved items..." minHeight="260px" />
-        ) : wishlist.length > 0 ? (
+        ) : totalCount > 0 ? (
+          <>
+          {wishlist.length > 0 ? (
           <div className="wishlist-list-container">
             {/* Header row (Desktop only) */}
             <div className="wishlist-list-header">
@@ -190,6 +206,59 @@ function Wishlist() {
               })}
             </div>
           </div>
+          ) : null}
+
+          {onDemandItems.length > 0 ? (
+            <div className="wishlist-list-container od-wishlist">
+              <div className="wishlist-list-header">
+                <div className="col-product">OnDemand</div>
+                <div className="col-price">Price</div>
+                <div className="col-stock">Delivery</div>
+                <div className="col-actions"></div>
+              </div>
+              <div className="wishlist-list-items">
+                {onDemandItems.map((product) => {
+                  const mrp = Number(product.mrp) > Number(product.price) ? Number(product.mrp) : 0;
+                  return (
+                    <div key={product._id} className="wishlist-item-row">
+                      <div className="wishlist-item-cell col-product">
+                        <div className="wishlist-item-product-info">
+                          <Link to={onDemandProductPath(product)} className="wishlist-item-image-wrap">
+                            <img src={product.image || "/no-image.webp"} alt={product.name} loading="lazy" decoding="async" />
+                          </Link>
+                          <div className="wishlist-item-details">
+                            <span className="wishlist-item-category">{product.category || "OnDemand"}</span>
+                            <Link to={onDemandProductPath(product)} className="wishlist-item-title">{product.name}</Link>
+                            <span className="wishlist-bundle-badge">OnDemand</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="wishlist-item-cell col-price" data-label="Price">
+                        <div className="wishlist-price-wrap">
+                          <span className="wishlist-current-price">{formatCurrencyExact(product.price, "INR")}</span>
+                          {mrp ? <span className="wishlist-original-price">{formatCurrencyExact(mrp, "INR")}</span> : null}
+                        </div>
+                      </div>
+                      <div className="wishlist-item-cell col-stock" data-label="Delivery">
+                        <span className="wishlist-stock-badge in-stock">On a device or as a printed book</span>
+                      </div>
+                      <div className="wishlist-item-cell col-actions" data-label="">
+                        <div className="wishlist-action-buttons">
+                          <Link to={onDemandProductPath(product)} className="wishlist-add-to-cart-btn">
+                            Choose device
+                          </Link>
+                          <button type="button" className="wishlist-remove-btn" onClick={() => removeOnDemand(product)} aria-label="Remove from wishlist" title="Remove item">
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+          </>
         ) : (
           <div className="wishlist-empty-state">
             <div className="wishlist-empty-icon"><Heart size={44} aria-hidden="true" /></div>

@@ -16,6 +16,11 @@ const router = express.Router();
 async function handlePresign(req, res) {
   try {
     const { kind, contentType } = req.body || {};
+    // Book print files are uploaded only through the OnDemand product page
+    // (POST /api/ondemand/admin/products/:id/print-file/presign)
+    if (kind === "print-file") {
+      return res.status(400).json({ message: "Upload print files from the OnDemand product page." });
+    }
     const result = await createPresignedUpload({ kind, contentType });
 
     return res.status(200).json({
@@ -46,7 +51,7 @@ router.post(
   "/presign",
   protect,
   admin,
-  requireAnyAdminPage("products", "add-products", "marketing", "theme", "settings"),
+  requireAnyAdminPage("products", "add-products", "marketing", "theme", "settings", "ondemand"),
   mediaRateLimiter,
   handlePresign
 );

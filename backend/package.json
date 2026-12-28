@@ -14,6 +14,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1156.0",
     "@aws-sdk/s3-presigned-post": "^3.1156.0",
+    "@napi-rs/canvas": "^1.2.1",
     "axios": "^1.7.9",
     "bcryptjs": "^3.0.3",
     "compression": "^1.7.4",
@@ -27,6 +28,7 @@
     "mongoose": "^9.2.2",
     "node-cache": "^5.1.2",
     "nodemailer": "^10.0.3",
+    "pdfjs-dist": "^6.5.438",
     "pdfkit": "^0.20.2",
     "razorpay": "^2.9.6",
     "web-push": "^3.6.7"

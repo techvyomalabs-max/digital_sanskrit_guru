@@ -1145,7 +1145,10 @@ async function sendWishlistReminderEmail(user, wishlistItems = []) {
     const pName = escapeHtml(item.name || "Product");
     const pPrice = item.price ? `₹${Number(item.price)}` : "Available now";
     const pImg = escapeHtml(item.image || "https://digitalsanskritguru.com/placeholder.png");
-    const pLink = siteLink(`/product/${encodeURIComponent(String(item._id || ""))}`);
+    // OnDemand items carry their own page link
+    const pLink = item.link
+      ? siteLink(item.link)
+      : siteLink(`/product/${encodeURIComponent(String(item._id || ""))}`);
 
     return `
       <tr>
@@ -1429,5 +1432,9 @@ module.exports = {
   buildAccessGrantedEmail,
   sendAccessGrantedEmail,
   buildAccessPendingAdminAlert,
-  sendAccessPendingAdminAlert
+  sendAccessPendingAdminAlert,
+  // Shared with the OnDemand order emails (utils/onDemandMessages.js)
+  htmlWrapper,
+  escapeHtml,
+  getCourierTrackingUrl
 };
