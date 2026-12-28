@@ -23,7 +23,7 @@
 
 .contact-hero h1 {
   color: inherit;
-  font-size: 38px;
+  font-size: clamp(28px, 3vw, 40px);
   font-weight: 800;
   margin-bottom: var(--space-2);
 }
@@ -50,7 +50,7 @@
 /* ── Layout ───────────────────────────────────────────────────────────────── */
 
 .contact-container {
-  max-width: 1100px;
+  max-width: var(--site-reading-width, 1240px);
   margin: 0 auto;
   padding: 0 var(--space-6) var(--space-8);
   display: grid;
@@ -399,7 +399,7 @@
   }
 
   .contact-hero h1 {
-    font-size: 30px;
+    font-size: 28px;
   }
 
   .contact-hero-subtitle {
