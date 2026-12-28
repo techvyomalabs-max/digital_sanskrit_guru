@@ -582,7 +582,7 @@ function Home() {
             <span className="home-section-kicker">Customer ratings</span>
             <h2>Top Rated Picks</h2>
           </div>
-          <Link to="/collection" className="home-inline-link">See more<span className="sr-only"> top rated picks</span></Link>
+          <Link to="/collection?sort=rating" className="home-inline-link">See more<span className="sr-only"> top rated picks</span></Link>
         </div>
 
         <div className="home-slider-wrapper">
@@ -625,7 +625,7 @@ function Home() {
               <span className="home-section-kicker">Fresh drop</span>
               <h2>New Arrivals</h2>
             </div>
-            <Link to="/collection" className="home-inline-link">See more<span className="sr-only"> new arrivals</span></Link>
+            <Link to="/collection?sort=latest" className="home-inline-link">See more<span className="sr-only"> new arrivals</span></Link>
           </div>
           <div className="home-mini-grid home-desktop-only">
             {isLoadingProducts ? (
@@ -688,7 +688,7 @@ function Home() {
               <span className="home-section-kicker">Best value</span>
               <h2>Budget Picks</h2>
             </div>
-            <Link to="/collection" className="home-inline-link">See more<span className="sr-only"> budget picks</span></Link>
+            <Link to="/collection?sort=priceLow" className="home-inline-link">See more<span className="sr-only"> budget picks</span></Link>
           </div>
           <div className="home-mini-grid home-desktop-only">
             {isLoadingProducts ? (
