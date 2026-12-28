@@ -11,7 +11,7 @@
 }
 
 .policy-page .policy-container {
-  max-width: 1040px;
+  max-width: var(--site-reading-width, 1240px);
   margin: 0 auto;
 }
 
@@ -35,7 +35,7 @@
 }
 
 .policy-page .policy-title {
-  font-size: 2.25rem;
+  font-size: clamp(28px, 3vw, 40px);
   font-weight: 800;
   color: var(--site-text, #0f172a);
   margin: 0 0 12px;

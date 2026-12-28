@@ -10,7 +10,7 @@ const FAQ_CATEGORIES = [
     name: "Learning Journey & Fluency",
     shortName: "Learning Journey",
     tagline: "Beginners roadmap, conversational Sanskrit, combos & scripture study",
-    color: "#2563eb",
+    color: "var(--site-button-bg, #2563eb)",
     icon: BookOpen,
     questions: [
       {
@@ -66,7 +66,7 @@ const FAQ_CATEGORIES = [
     name: "Product Formats & Media",
     shortName: "Media & Formats",
     tagline: "USB pen drives, downloadable Windows offline, Web & Flipbooks",
-    color: "#8b5cf6",
+    color: "var(--site-button-bg, #2563eb)",
     icon: Disc3,
     questions: [
       {
@@ -104,7 +104,7 @@ const FAQ_CATEGORIES = [
     name: "Technical Support & Devices",
     shortName: "Tech & Setup",
     tagline: "macOS compatibility, mobile setup, ZIP extraction & USB care",
-    color: "#ef4444",
+    color: "var(--site-button-bg, #2563eb)",
     icon: Laptop,
     questions: [
       {
@@ -160,7 +160,7 @@ const FAQ_CATEGORIES = [
     name: "Payments & Order Guidance",
     shortName: "Payments & Orders",
     tagline: "UPI, International cards, ordering guide & physical store",
-    color: "#10b981",
+    color: "var(--site-button-bg, #2563eb)",
     icon: CreditCard,
     questions: [
       {
@@ -228,7 +228,7 @@ const FAQ_CATEGORIES = [
     name: "About Vyoma & Portals",
     shortName: "About Vyoma",
     tagline: "Organization mission, leadership scholars & online courses",
-    color: "#f59e0b",
+    color: "var(--site-button-bg, #2563eb)",
     icon: Landmark,
     questions: [
       {

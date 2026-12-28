@@ -25,6 +25,7 @@ const ROUTE_MAP = {
   about: { label: "About Us", path: "/about" },
   faq: { label: "FAQs", path: "/faq" },
   contact: { label: "Contact Us", path: "/contact" },
+  "support-us": { label: "Support Us", path: "/support-us" },
   "shipping-refund-policy": { label: "Shipping & Refund Policy", path: "/shipping-refund-policy" },
   "refund-policy": { label: "Refund Policy", path: "/refund-policy" },
   "privacy-policy": { label: "Privacy Policy", path: "/privacy-policy" },
