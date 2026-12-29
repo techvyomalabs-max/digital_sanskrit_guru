@@ -1270,3 +1270,27 @@ export function searchWebsite(query, options = {}) {
     totalResultsCount: matchingCategories.length + matchingPages.length + finalProducts.length
   };
 }
+
+/**
+ * The site's search for any list (library, combo packs, OnDemand…): the same matching as
+ * the main search (typos, spelling variants like Gita / Geeta, Devanagari, IAST), and the
+ * same rule that, when some items contain the words as typed, items found only by
+ * near-spelling are left out. `toSearchable(item)` returns { name, category, description,
+ * aboutProduct } for an item. Returns the matching items, best first (ties keep order).
+ */
+export function searchList(items = [], query = "", toSearchable = (item) => item) {
+  const q = String(query || "").trim();
+  const list = Array.isArray(items) ? items : [];
+  if (!q) return list;
+  const scored = [];
+  list.forEach((item, i) => {
+    const view = toSearchable(item) || {};
+    const score = scoreProduct(view, q);
+    if (score > 0) scored.push({ item, i, score, literal: isLiteralProductMatch(view, q) });
+  });
+  const hasLiteral = scored.some((r) => r.literal);
+  return scored
+    .filter((r) => !hasLiteral || r.literal)
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map((r) => r.item);
+}

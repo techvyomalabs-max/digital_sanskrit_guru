@@ -355,3 +355,27 @@ describe("Did you mean", () => {
     assert.equal(searchWebsite("sandhya", { catalogProducts: catalog }).suggestedCorrection, null);
   });
 });
+
+describe("searchList: one search engine for every search box", () => {
+  it("matches spelling variants and Devanagari, best first, and leaves out near-spellings when exact matches exist", async () => {
+    const { searchList } = await import("../../src/utils/searchText.js");
+    const books = [
+      { name: "Sandhi Rules" },
+      { name: "Bhagavad Gita - Web Version" },
+      { name: "Sandhyavandanam Guide" },
+      { name: "Gita Dhyanam Flipbook" }
+    ];
+    const names = (q) => searchList(books, q, (b) => b).map((b) => b.name);
+    assert.deepEqual(names("sandhya"), ["Sandhyavandanam Guide"]);
+    assert.ok(names("geeta").includes("Bhagavad Gita - Web Version"));
+    assert.deepEqual(names(""), books.map((b) => b.name));
+    assert.deepEqual(names("xyzzy"), []);
+  });
+
+  it("uses the fields the caller gives, e.g. a combo's books", async () => {
+    const { searchList } = await import("../../src/utils/searchText.js");
+    const combo = { name: "Grammar Combo", parts: ["Dhaturupa Parichaya", "Sabdarupa"] };
+    const found = searchList([combo], "dhaturupa", (c) => ({ name: c.name, description: c.parts.join(" ") }));
+    assert.equal(found.length, 1);
+  });
+});

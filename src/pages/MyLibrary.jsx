@@ -10,6 +10,7 @@ import ComboLibraryCard from "../components/library/ComboLibraryCard";
 import ComboPackView from "../components/library/ComboPackView";
 import { comboPackKey } from "../components/library/comboPack";
 import "./MyLibrary.css";
+import { searchList } from "../utils/searchText";
 
 const formatDate = (dateString) => {
   if (!dateString) return "N/A";
@@ -466,22 +467,16 @@ function MyLibrary() {
 
   // Apply search query filter
   const filteredBooks = useMemo(() => {
-    if (!searchQuery.trim()) return digitalBooks;
-    const query = searchQuery.toLowerCase().trim();
-    return digitalBooks.filter((book) => {
-      if (book.kind === "combo") {
-        const comboNameMatches = String(book.name || "").toLowerCase().includes(query);
-        const compMatches = Array.isArray(book.components) && book.components.some((c) =>
-          String(c.name || "").toLowerCase().includes(query)
-        );
-        return comboNameMatches || compMatches;
-      }
-      return (
-        String(book.name || "").toLowerCase().includes(query) ||
-        String(book.format || "").toLowerCase().includes(query) ||
-        String(book.bundleName || "").toLowerCase().includes(query)
-      );
-    });
+    // The site's search engine: typos, Gita / Geeta, Devanagari, best match first.
+    // A combo also matches on the names of the books inside it.
+    return searchList(digitalBooks, searchQuery, (book) => ({
+      name: book.name || "",
+      category: [book.format, book.bundleName].filter(Boolean).join(" "),
+      description:
+        book.kind === "combo" && Array.isArray(book.components)
+          ? book.components.map((c) => c?.name || "").join(" ")
+          : ""
+    }));
   }, [digitalBooks, searchQuery]);
 
   const activePack = useMemo(() => {
