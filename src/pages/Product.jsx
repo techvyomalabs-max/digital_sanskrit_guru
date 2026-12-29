@@ -1614,16 +1614,6 @@ function Product() {
                   </div>
                 </>
               )}
-              {activeMedia?.kind === "trailer" && activeMedia.trailerType !== "link" && (
-                <button
-                  type="button"
-                  className="product-video-expand-btn"
-                  onClick={() => setShowLightbox(true)}
-                  aria-label="Watch the trailer larger"
-                >
-                  <Maximize2 size={14} aria-hidden="true" /> Watch larger
-                </button>
-              )}
               {activeMedia?.kind === "trailer" ? (
                 activeMedia.trailerType === "iframe" ? (
                   <iframe
@@ -1672,6 +1662,16 @@ function Product() {
                 </>
               )}
             </div>
+            {activeMedia?.kind === "trailer" && activeMedia.trailerType !== "link" && (
+              <button
+                type="button"
+                className="product-video-expand-btn"
+                onClick={() => setShowLightbox(true)}
+                aria-label="Watch the trailer larger"
+              >
+                <Maximize2 size={14} aria-hidden="true" /> Watch larger
+              </button>
+            )}
           </div>
         </div>
 
