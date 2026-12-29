@@ -648,9 +648,8 @@ function Product() {
     };
   }, [product?.name, breadcrumbCategory]);
 
-  // Choosing another format starts the gallery at its first picture. The format's own pictures
-  // are part of the gallery itself (see galleryImages below), so the arrows and thumbnails can
-  // always come back to them.
+  // Choosing another format starts the gallery at its first picture: the gallery shows that
+  // format's own pictures (see galleryImages below).
   useEffect(() => {
     if (!isOptionsParent(product) || !memoBuyProduct) return;
     setSelectedMedia(null);
@@ -1294,10 +1293,10 @@ function Product() {
   // description and points), falling back to the listing's where the format has none. The
   // page title, reviews, share text and search-engine tags stay the listing's.
   const formatInfo = isOptionsParent(product) && buyProduct ? buyProduct : null;
-  // Gallery: the chosen format's own pictures first, then the main product's (no repeats)
-  const galleryImages = Array.from(
-    new Set([...(formatInfo ? getGalleryImages(formatInfo) : []), ...getGalleryImages(product)])
-  );
+  // Gallery: only the chosen format's own pictures, so a Flipbook doesn't show paperback
+  // photos. The main product's pictures are used only when the format has none of its own.
+  const formatImages = formatInfo ? getGalleryImages(formatInfo) : [];
+  const galleryImages = Array.from(new Set(formatImages.length > 0 ? formatImages : getGalleryImages(product)));
   const hasText = (value) => htmlToPlainText(String(value || "")).trim() !== "";
   const formatAbout = Array.isArray(formatInfo?.aboutProduct)
     ? formatInfo.aboutProduct.filter((point) => String(point || "").trim())
