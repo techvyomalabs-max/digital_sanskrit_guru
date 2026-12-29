@@ -1844,6 +1844,22 @@ router.get("/", async (req, res) => {
           return products.map(toPublicProduct);
         }
       );
+      // ?withFormats=1 (the search page): also the products linked to another product as
+      // formats, as their own cards, like the collection page shows them in their category.
+      // Each card has isFormatCard and formatParentId (the main product it opens).
+      if (req.query.withFormats === "1" && !includeHidden) {
+        const formatCardList = await cacheStaleWhileRevalidate("products:all:format-cards", TTL.PRODUCTS_LIST, async () => {
+          const parents = publicList.filter((p) => p?.hasOptions === true).map((p) => ({ ...p }));
+          await attachOptionCategories(parents);
+          const cards = await loadFormatCards(parents);
+          return [...cards.values()].flat().map((card) => ({
+            ...card,
+            isFormatCard: true,
+            formatParentId: String(card.optionParent?._id || card.optionParent || "")
+          }));
+        });
+        return res.json([...publicList, ...formatCardList]);
+      }
       return res.json(publicList);
     }
 

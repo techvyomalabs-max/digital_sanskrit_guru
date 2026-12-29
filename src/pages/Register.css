@@ -287,56 +287,112 @@
   }
 }
 
-/* Email code, entered on this page before the account is created */
-.register-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+/* Details step: same spacing as the form itself */
+.register-details-step {
+  display: grid;
+  gap: var(--space-3);
 }
 
-.register-verified-tag {
+.register-details-step[hidden] {
+  display: none;
+}
+
+/* Code step: "Verify your email", shown after pressing Register */
+.register-card {
+  scroll-margin-top: 140px;
+}
+
+.register-verify-step {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.register-verify-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--site-link) 12%, transparent);
+  color: var(--site-link);
+}
+
+.register-verify-text {
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--site-text-soft);
+  overflow-wrap: anywhere;
+}
+
+.register-verify-text strong {
+  color: var(--site-text);
+}
+
+.register-link-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #15803d;
-}
-
-.register-email-row {
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-}
-
-.register-email-row input {
-  flex: 1;
-  min-width: 0;
-}
-
-.register-email-code-btn {
-  padding: 10px 14px;
-  background: var(--site-surface);
-  border: 1.5px solid var(--site-link);
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--site-link);
-  border-radius: var(--radius-md);
+  font-size: 13px;
   font-weight: 700;
-  font-size: 12.5px;
-  white-space: nowrap;
-  flex-shrink: 0;
   cursor: pointer;
 }
 
-.register-email-code-btn:disabled {
+.register-link-btn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.register-link-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-.register-field-note {
-  font-size: 12px;
-  color: #15803d;
+.register-code-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 52px));
+  justify-content: center;
+  gap: 8px;
+  margin-top: var(--space-2);
+}
+
+.register-form .register-code-boxes input {
+  width: 100%;
+  height: 56px;
+  padding: 0;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.register-verify-note {
+  font-size: 12.5px;
+  color: var(--site-text-soft);
+}
+
+.register-verify-footer {
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--site-text-soft);
+}
+
+.register-verify-footer p {
+  margin: 0;
+}
+
+.register-verify-hint {
+  margin-top: 4px !important;
+  font-size: 12.5px;
+}
+
+.register-resend-wait {
   font-weight: 600;
+  color: var(--site-text);
 }
 
 .register-field-error-inline {

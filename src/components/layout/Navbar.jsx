@@ -2,7 +2,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import axios from "axios";
-import { fetchPublicCatalog } from "../../utils/productCatalog";
+import { fetchSearchCatalog, oneResultPerProduct } from "../../utils/productCatalog";
 import {
   House,
   Info,
@@ -84,7 +84,16 @@ function runSuggestionSearch(trimmed, catalogProducts) {
   if (!trimmed || trimmed.length < 2 || catalogProducts.length === 0) {
     return { ...EMPTY_SEARCH_RESULTS, query: trimmed, effectiveQuery: trimmed };
   }
-  return searchWebsite(trimmed, { catalogProducts, enableAutoCorrection: true });
+  // Same engine, product list and "one result per product" as the search page, so the
+  // suggestions match what pressing Enter shows
+  const results = searchWebsite(trimmed, { catalogProducts, enableAutoCorrection: true });
+  const matchingProducts = oneResultPerProduct(results.matchingProducts);
+  return {
+    ...results,
+    matchingProducts,
+    totalProductsCount: matchingProducts.length,
+    totalResultsCount: results.matchingCategories.length + results.matchingPages.length + matchingProducts.length
+  };
 }
 
 const DEFAULT_COLLECTION_CATEGORIES = [
@@ -394,7 +403,7 @@ function Navbar({ bannerActive = false }) {
   const loadCatalog = useCallback(() => {
     if (hasLoadedCatalog.current || isAdminRoute) return;
     hasLoadedCatalog.current = true;
-    fetchPublicCatalog()
+    fetchSearchCatalog()
       .then(setCatalogProducts)
       .catch(() => {});
   }, [isAdminRoute]);
