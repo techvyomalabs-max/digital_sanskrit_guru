@@ -66,3 +66,59 @@ describe("format cards for other categories", () => {
     assert.equal(find.mock.callCount(), 0);
   });
 });
+
+describe("full product list with format cards (search page)", () => {
+  const http = require("node:http");
+  const express = require("express");
+  const { appCache } = require("../utils/cache");
+  afterEach(() => {
+    mock.restoreAll();
+    appCache.flushAll();
+  });
+
+  async function get(path) {
+    const app = express();
+    app.use("/api/products", require("../routes/productRoutes"));
+    const server = app.listen(0);
+    try {
+      return await new Promise((resolve, reject) => {
+        http.get({ port: server.address().port, path }, (res) => {
+          const chunks = [];
+          res.on("data", (c) => chunks.push(c));
+          res.on("end", () => resolve(JSON.parse(Buffer.concat(chunks).toString())));
+        }).on("error", reject);
+      });
+    } finally {
+      server.close();
+    }
+  }
+
+  it("adds each linked format from another category as its own card, only when asked", async () => {
+    appCache.flushAll();
+    const parentId = id(), bulkId = id(), paperbackId = id();
+    const parent = { _id: parentId, name: "Gita", category: "Book-Paperback", hasOptions: true, options: [{ product: paperbackId }, { product: bulkId }] };
+    const other = { _id: id(), name: "Other", category: "Audio" };
+    const bulk = { _id: bulkId, name: "Gita - Bulk Purchase", category: "Bulk Products", optionParent: parentId, hideFromListings: true };
+    const paperback = { _id: paperbackId, name: "Gita - Paperback", category: "Book-Paperback", optionParent: parentId, hideFromListings: true };
+    const lean = (docs) => ({ lean: async () => docs });
+    mock.method(Product, "find", (filter) => {
+      const ids = filter?._id?.$in;
+      if (ids) {
+        const picked = [bulk, paperback].filter((d) => ids.map(String).includes(String(d._id)));
+        // attachOptionCategories: .select().lean(); loadFormatCards: .select().populate().lean()
+        return { select: () => ({ ...lean(picked), populate: () => lean(picked) }) };
+      }
+      return { select: () => ({ populate: () => ({ populate: () => lean([parent, other]) }) }) };
+    });
+
+    const plain = await get("/api/products");
+    assert.deepEqual(plain.map((p) => p.name), ["Gita", "Other"]);
+
+    const withFormats = await get("/api/products?withFormats=1");
+    assert.deepEqual(withFormats.map((p) => p.name), ["Gita", "Other", "Gita - Bulk Purchase"]);
+    const card = withFormats[2];
+    assert.equal(card.isFormatCard, true);
+    assert.equal(card.formatParentId, String(parentId));
+    assert.equal(card.category, "Bulk Products");
+  });
+});

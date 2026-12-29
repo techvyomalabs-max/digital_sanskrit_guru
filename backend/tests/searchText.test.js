@@ -300,3 +300,58 @@ describe("searchText utility (pure)", async () => {
   });
 });
 
+
+describe("Search keeps the customer's word (management review: sandhya showed sandhi)", () => {
+  const P = (name, category, description = "") => ({ _id: name, name, category, description });
+  const catalog = [
+    P("Nitya Karma Prayoga", "Book-Paperback", "Daily rituals including sandhya vandana"),
+    P("Sandhi Rules for Beginners", "Book-Paperback", "Learn sandhi"),
+    P("Sandhi Practice Workbook", "Book-Paperback"),
+    P("Visarga Sandhi", "Book-Paperback"),
+    P("Bhagavad Gita", "Book-Paperback")
+  ];
+  const names = (r) => r.matchingProducts.map((p) => p.name);
+
+  it("does not switch 'sandhya' to 'sandhi' or show sandhi books when sandhya is found", async () => {
+    const { searchWebsite } = await import("../../src/utils/searchText.js");
+    const r = searchWebsite("sandhya", { catalogProducts: catalog });
+    assert.equal(r.isAutoCorrected, false);
+    assert.equal(r.effectiveQuery, "sandhya");
+    assert.deepEqual(names(r), ["Nitya Karma Prayoga"]);
+  });
+
+  it("does not switch a phrase when only part of it is written exactly", async () => {
+    const { searchWebsite } = await import("../../src/utils/searchText.js");
+    const r = searchWebsite("sandhya vandanam", { catalogProducts: catalog });
+    assert.equal(r.isAutoCorrected, false);
+    assert.equal(r.effectiveQuery, "sandhya vandanam");
+  });
+
+  it("still corrects a word found nowhere, and suggests rather than switches otherwise", async () => {
+    const { searchWebsite } = await import("../../src/utils/searchText.js");
+    const typo = searchWebsite("bhagvad", { catalogProducts: catalog });
+    assert.equal(typo.isAutoCorrected, true);
+    assert.deepEqual(names(typo), ["Bhagavad Gita"]);
+
+    const near = searchWebsite("sandi", { catalogProducts: catalog });
+    assert.equal(near.isAutoCorrected, false);
+    assert.equal(near.suggestedCorrection?.corrected, "sandhi");
+  });
+
+  it("keeps near matches when nothing contains the word as typed", async () => {
+    const { searchWebsite } = await import("../../src/utils/searchText.js");
+    const r = searchWebsite("sandhiii", { catalogProducts: catalog });
+    assert.ok(r.matchingProducts.length > 0);
+  });
+});
+
+describe("Did you mean", () => {
+  it("is not offered for a word that is in the catalog", async () => {
+    const { searchWebsite } = await import("../../src/utils/searchText.js");
+    const catalog = [
+      { _id: "a", name: "Nitya Karma Prayoga", category: "Book-Paperback", description: "Daily rituals including sandhya vandana" },
+      { _id: "b", name: "Sandhi Rules", category: "Book-Paperback" }
+    ];
+    assert.equal(searchWebsite("sandhya", { catalogProducts: catalog }).suggestedCorrection, null);
+  });
+});
