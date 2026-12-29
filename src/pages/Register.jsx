@@ -24,6 +24,9 @@ function Register() {
   const [phoneCountry, setPhoneCountry] = useState("India");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [honeyPot, setHoneyPot] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -167,6 +170,7 @@ function Register() {
     setError("");
     setPhoneError("");
     setPasswordError("");
+    setConfirmPasswordError("");
 
     const fullPhone = getFullPhoneNumber();
     const phoneValidation = validatePhoneNumber(fullPhone, phoneCountry);
@@ -203,6 +207,10 @@ function Register() {
     }
     if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
       setPasswordError("Password must contain at least one letter and one number.");
+      return;
+    }
+    if (confirmPassword !== password) {
+      setConfirmPasswordError("Passwords do not match. Please type the same password again.");
       return;
     }
 
@@ -441,6 +449,7 @@ function Register() {
                 id="register-password"
                 type={showPassword ? "text" : "password"}
                 placeholder="At least 8 characters with letter & number"
+                autoComplete="new-password"
                 value={password}
                 className={passwordError ? "invalid-input" : ""}
                 onChange={(e) => {
@@ -472,6 +481,49 @@ function Register() {
                 }}
               >
                 <AlertTriangle size={14} className="ui-inline-icon" aria-hidden="true" />{passwordError}
+              </span>
+            )}
+
+            <label htmlFor="register-confirm-password">Confirm Password</label>
+            <div className="password-input-wrapper">
+              <input
+                id="register-confirm-password"
+                type={showConfirmPassword ? "text" : "password"}
+                placeholder="Type the same password again"
+                autoComplete="new-password"
+                value={confirmPassword}
+                className={confirmPasswordError ? "invalid-input" : ""}
+                aria-invalid={confirmPasswordError ? "true" : undefined}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value);
+                  if (confirmPasswordError) setConfirmPasswordError("");
+                }}
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                title={showConfirmPassword ? "Hide password" : "Show password"}
+                tabIndex="-1"
+              >
+                {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            {confirmPasswordError && (
+              <span
+                className="register-field-error"
+                role="alert"
+                style={{
+                  color: "#dc2626",
+                  fontSize: "12px",
+                  fontWeight: "600",
+                  marginTop: "4px",
+                  display: "block"
+                }}
+              >
+                <AlertTriangle size={14} className="ui-inline-icon" aria-hidden="true" />{confirmPasswordError}
               </span>
             )}
 
