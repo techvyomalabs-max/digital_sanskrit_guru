@@ -296,7 +296,7 @@ img, video, iframe, embed, object {
   }
 
   .collection-mobile-toolbar {
-    top: 96px !important;
+    top: var(--collection-toolbar-top, 96px) !important;
     padding: 0 8px 6px !important;
   }
 }
