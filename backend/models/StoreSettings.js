@@ -422,6 +422,12 @@ const storeSettingsSchema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
+    // Screen tips (first-visit guided tours). Off: no tips start by themselves anywhere;
+    // "Show me around this page" in the footer still works.
+    pageToursEnabled: {
+      type: Boolean,
+      default: true
+    },
     gstPercent: {
       type: Number,
       default: 18,

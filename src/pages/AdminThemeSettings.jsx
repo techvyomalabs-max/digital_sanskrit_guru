@@ -230,6 +230,10 @@ function AdminThemeSettings() {
   const [newAnimUrl,           setNewAnimUrl]           = useState("");
   const [newAnimError,         setNewAnimError]         = useState("");
   const [isSavingFestive,      setIsSavingFestive]      = useState(false);
+  // Screen tips (first-visit guided tours) on/off for the whole store
+  const [pageToursEnabled, setPageToursEnabled] = useState(true);
+  const [isSavingTips, setIsSavingTips] = useState(false);
+  const [tipsMessage, setTipsMessage] = useState("");
   const [festiveMessage,       setFestiveMessage]       = useState("");
 
   // Festive banner state
@@ -322,6 +326,7 @@ function AdminThemeSettings() {
         setHeroBanners(normalizeHeroBanners(res.data.heroBanners));
       }
       // Load festive animation settings
+      setPageToursEnabled(res.data?.pageToursEnabled !== false);
       if (res.data?.festiveAnimation) {
         setFestiveEnabled(Boolean(res.data.festiveAnimation.enabled));
         setFestiveType(String(res.data.festiveAnimation.type      || "diwali"));
@@ -610,6 +615,21 @@ function AdminThemeSettings() {
       setThemeMessage(err?.response?.data?.message || "Could not save theme settings.");
     } finally {
       setIsSavingTheme(false);
+    }
+  };
+
+  const saveScreenTips = async (enabled) => {
+    setIsSavingTips(true);
+    setTipsMessage("");
+    try {
+      await axios.put("/api/settings", { pageToursEnabled: enabled }, { headers: { Authorization: `Bearer ${token}` } });
+      setPageToursEnabled(enabled);
+      setTipsMessage(enabled ? "Screen tips turned on." : "Screen tips turned off for all visitors.");
+      window.dispatchEvent(new CustomEvent("siteSettingsUpdated"));
+    } catch (err) {
+      setTipsMessage(err?.response?.data?.message || "Could not save the screen tips setting.");
+    } finally {
+      setIsSavingTips(false);
     }
   };
 
@@ -2049,6 +2069,51 @@ function AdminThemeSettings() {
                 : "New custom themes are saved to store settings and become selectable immediately."}
             </span>
           </div>
+        </section>
+
+        {/* ── Screen Tips ── */}
+        <section className="card">
+          <div className="pricing-controls-header">
+            <div>
+              <h3>Screen Tips</h3>
+              <p>
+                Short guided tips that point out parts of a page on a visitor's first visit. A visitor sees them
+                once: closing them turns them off on every page, and for signed-in customers on every device.
+                Customers can always replay them from "Show me around this page" in the footer.
+              </p>
+            </div>
+            <span className={`pricing-badge${pageToursEnabled ? " pricing-badge-active" : ""}`}>
+              {pageToursEnabled ? "On" : "Off"}
+            </span>
+          </div>
+          <div className="festive-toggle-row">
+            <label className="festive-toggle-label">
+              <div
+                className={`festive-toggle${pageToursEnabled ? " on" : ""}`}
+                onClick={() => !isSavingTips && saveScreenTips(!pageToursEnabled)}
+                role="switch"
+                aria-checked={pageToursEnabled}
+                aria-disabled={isSavingTips}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if ((e.key === " " || e.key === "Enter") && !isSavingTips) {
+                    e.preventDefault();
+                    saveScreenTips(!pageToursEnabled);
+                  }
+                }}
+              >
+                <span className="festive-toggle-thumb" />
+              </div>
+              <span className="festive-toggle-text">
+                {isSavingTips
+                  ? "Saving..."
+                  : pageToursEnabled
+                    ? "Tips are ON: new visitors see them once"
+                    : "Tips are OFF: they never start by themselves"}
+              </span>
+            </label>
+          </div>
+          {tipsMessage && <p className="pricing-hint">{tipsMessage}</p>}
         </section>
 
         {/* ── Festive Animation ── */}

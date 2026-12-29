@@ -5,9 +5,11 @@
 // works on desktop and phone. Steps whose element is not on the page are skipped,
 // and so are steps whose `skipIfVisible` element is on screen.
 //
-// A tour shows once per browser. Finishing or closing it marks it as seen.
-// "Don't show tips again" turns off every tour. The footer link replays the
-// tour for the page you are on.
+// Tips start by themselves only while the store setting "Screen tips" is on (admin,
+// Theme & Site). Finishing, closing or skipping any tour, or "Don't show tips again",
+// turns off every automatic tour, so a visitor sees at most one. For signed-in
+// customers that choice is also saved to their account, so it holds on every device.
+// The footer link "Show me around this page" always replays the tour for the page.
 
 // Bump this when the tours change enough that returning visitors should see them again.
 export const TOUR_VERSION = 1;
@@ -399,8 +401,22 @@ export function markTourSeen(key) {
   }
 }
 
+// The store setting: null until loaded, then true or false
+let siteToursEnabled = null;
+
+export function setSiteToursEnabled(enabled) {
+  siteToursEnabled = enabled !== false;
+}
+
+/** null while the store setting is loading, then whether tips may start by themselves */
+export function siteToursAllowed() {
+  return siteToursEnabled;
+}
+
 export function shouldAutoStartTour(key) {
-  return Boolean(key && PAGE_TOURS[key]) && !toursTurnedOff() && !hasSeenTour(key);
+  return (
+    Boolean(key && PAGE_TOURS[key]) && siteToursEnabled !== false && !toursTurnedOff() && !hasSeenTour(key)
+  );
 }
 
 // Ask the tour component to (re)start the tour for the current page.
