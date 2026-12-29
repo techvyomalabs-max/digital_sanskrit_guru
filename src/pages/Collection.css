@@ -540,7 +540,8 @@
 
   .collection-mobile-toolbar {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto auto;
+    justify-content: start;
     gap: 8px;
     margin-bottom: 10px;
     position: sticky;
@@ -603,7 +604,9 @@
   .collection-sort-box-mobile {
     display: flex;
     position: relative;
-    width: 100%;
+    /* Only as wide as the longest choice, not the whole row */
+    width: auto;
+    max-width: 100%;
     min-width: 0;
     padding: 0;
     min-height: 40px;
@@ -623,8 +626,9 @@
   }
 
   .collection-sort-box-mobile select {
-    width: 100%;
+    width: auto;
     min-width: 0;
+    max-width: 100%;
     min-height: 38px;
     padding: 0 10px 0 34px;
     border: none;

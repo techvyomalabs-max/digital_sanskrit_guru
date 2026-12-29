@@ -309,7 +309,7 @@ img, video, iframe, embed, object {
 
   /* Keep the filter button and sort box on one row; the sort text just gets a bit smaller */
   .collection-mobile-toolbar {
-    grid-template-columns: auto minmax(0, 1fr) !important;
+    grid-template-columns: auto minmax(0, auto) !important;
     gap: 6px !important;
   }
 
