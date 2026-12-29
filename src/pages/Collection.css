@@ -544,7 +544,8 @@
     gap: 8px;
     margin-bottom: 10px;
     position: sticky;
-    top: 124px;
+    /* --collection-toolbar-top is the header's live bottom edge, set by Collection.jsx */
+    top: var(--collection-toolbar-top, 124px);
     z-index: 20;
     background: var(--site-surface);
     padding-bottom: 6px;
@@ -552,15 +553,15 @@
   }
 
   html.banner-active .collection-mobile-toolbar {
-    top: 164px;
+    top: var(--collection-toolbar-top, 164px);
   }
 
   @media (min-width: 901px) and (max-width: 1200px) {
     .collection-mobile-toolbar {
-      top: 72px;
+      top: var(--collection-toolbar-top, 72px);
     }
     html.banner-active .collection-mobile-toolbar {
-      top: 112px;
+      top: var(--collection-toolbar-top, 112px);
     }
   }
 
