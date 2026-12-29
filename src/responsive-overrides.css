@@ -307,8 +307,14 @@ img, video, iframe, embed, object {
     gap: 6px !important;
   }
 
+  /* Keep the filter button and sort box on one row; the sort text just gets a bit smaller */
   .collection-mobile-toolbar {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: auto minmax(0, 1fr) !important;
+    gap: 6px !important;
+  }
+
+  .collection-sort-box-mobile select {
+    font-size: 13px !important;
   }
 }
 
