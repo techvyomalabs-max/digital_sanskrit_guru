@@ -63,7 +63,8 @@ import {
   MonitorSmartphone,
   Minus,
   Plus,
-  Camera
+  Camera,
+  Maximize2
 } from "lucide-react";
 import { validatePhoneNumber } from "../utils/phoneValidation";
 import {
@@ -1540,7 +1541,7 @@ function Product() {
               </div>
             )}
 
-            <div className="main-image-container">
+            <div className={`main-image-container${activeMedia?.kind === "trailer" ? " is-video" : ""}`}>
               <div className="product-image-actions">
                 <button
                   type="button"
@@ -1661,6 +1662,16 @@ function Product() {
                 </>
               )}
             </div>
+            {activeMedia?.kind === "trailer" && activeMedia.trailerType !== "link" && (
+              <button
+                type="button"
+                className="product-video-expand-btn"
+                onClick={() => setShowLightbox(true)}
+                aria-label="Watch the trailer larger"
+              >
+                <Maximize2 size={14} aria-hidden="true" /> Watch larger
+              </button>
+            )}
           </div>
         </div>
 
@@ -3208,6 +3219,34 @@ function Product() {
           onClose={() => setIsBulkOtpModalOpen(false)}
           onVerified={handleBulkOtpVerified}
         />
+      )}
+
+      {showLightbox && activeMedia?.kind === "trailer" && activeMedia.trailerType !== "link" && (
+        <div className="product-lightbox-modal" onClick={() => setShowLightbox(false)}>
+          <div className="product-lightbox-content" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="lightbox-close-btn"
+              onClick={() => setShowLightbox(false)}
+              aria-label="Close video"
+            >
+              <X size={22} aria-hidden="true" />
+            </button>
+            {activeMedia.trailerType === "iframe" ? (
+              <iframe
+                src={activeMedia.src}
+                title={activeMedia.title}
+                className="product-lightbox-video"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            ) : (
+              <video className="product-lightbox-video" controls autoPlay preload="metadata">
+                <source src={activeMedia.src} />
+              </video>
+            )}
+          </div>
+        </div>
       )}
 
       {showLightbox && activeMedia?.kind === "image" && (
