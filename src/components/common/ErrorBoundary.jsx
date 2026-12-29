@@ -1,26 +1,6 @@
 import { Component } from "react";
 import { House, RefreshCw, TriangleAlert } from "lucide-react";
-
-const CHUNK_RELOAD_KEY = "dsg-chunk-reload-at";
-
-// After a new release, an open tab can ask for page files that no longer exist
-function isStaleBuildError(error) {
-  return /dynamically imported module|Importing a module script failed|Loading chunk|ChunkLoadError/i.test(
-    String(error?.message || error)
-  );
-}
-
-function reloadOnceForNewBuild() {
-  try {
-    const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
-    if (Date.now() - lastReload < 30000) return false;
-    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
-  } catch {
-    return false;
-  }
-  window.location.reload();
-  return true;
-}
+import { isStaleBuildError, reloadOnceForNewBuild } from "../../utils/staleBuild";
 
 // Shows a friendly page instead of a blank screen if a page fails to render.
 // `resetKey` clears the error when the shopper navigates somewhere else.

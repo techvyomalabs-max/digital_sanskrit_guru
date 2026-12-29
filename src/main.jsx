@@ -30,6 +30,7 @@ import { applySiteTheme, readStoredSiteTheme, DEFAULT_SITE_THEME, applySiteBackg
 import { legacyHashToPath, legacyQueryToPath } from "./utils/legacyHash";
 import { captureAttribution } from "./utils/attribution";
 import ErrorBoundary from "./components/common/ErrorBoundary";
+import { reloadOnceForNewBuild } from "./utils/staleBuild";
 
 captureAttribution();
 
@@ -56,6 +57,12 @@ if (storedThemeSettings) {
 } else {
   applySiteTheme(DEFAULT_SITE_THEME, [], false);
 }
+
+// Vite reports a page file (JS or CSS) that failed to load. After a release that usually
+// means this tab has the old page, so load the new one instead of showing an error.
+window.addEventListener("vite:preloadError", (event) => {
+  if (reloadOnceForNewBuild()) event.preventDefault();
+});
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
