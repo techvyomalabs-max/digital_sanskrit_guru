@@ -188,14 +188,20 @@ button:disabled,
     min-height: 42px !important;
   }
 
+  /* Collection filter bar: 40px keeps a comfortable tap size in one slim row */
   .collection-mobile-filter-btn {
-    width: 44px !important;
-    min-width: 44px !important;
-    height: 44px !important;
-    min-height: 44px !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
   }
 
-  .collection-sort-box select,
+  .collection-sort-box-mobile select {
+    height: 38px !important;
+    min-height: 38px !important;
+  }
+
+  .collection-sort-box:not(.collection-sort-box-mobile) select,
   .search-results-toolbar select {
     height: 42px !important;
     min-height: 42px !important;

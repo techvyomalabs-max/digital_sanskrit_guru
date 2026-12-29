@@ -599,25 +599,48 @@
     line-height: 1;
   }
 
+  /* One slim box: the sort icon sits inside the dropdown instead of a box around a box */
   .collection-sort-box-mobile {
     display: flex;
+    position: relative;
     width: 100%;
     min-width: 0;
-    padding: 0 8px;
-    min-height: 36px;
+    padding: 0;
+    min-height: 40px;
     align-items: center;
-    gap: 8px;
+    gap: 0;
+    border: 1px solid var(--site-border);
+    background: var(--site-surface);
   }
 
   .collection-sort-box-mobile label {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
     font-size: 12px;
+    pointer-events: none;
   }
 
   .collection-sort-box-mobile select {
     width: 100%;
     min-width: 0;
-    min-height: 32px;
-    padding: 0 8px;
+    min-height: 38px;
+    padding: 0 10px 0 34px;
+    border: none;
+    background: transparent;
+    font-size: 14px;
+  }
+
+  .collection-sort-box-mobile:focus-within {
+    border-color: var(--site-button-bg);
+  }
+
+  /* Keyboard focus ring drawn inside the box, so it doesn't make the bar look bigger */
+  .collection-sort-box-mobile select:focus-visible {
+    outline-width: 2px !important;
+    outline-offset: -2px !important;
+    border-radius: var(--radius-md);
   }
 
   .collection-main-head .collection-sort-box {
