@@ -5,6 +5,7 @@ import { formatDate } from "../../utils/date";
 import { isExternalDelivery } from "../../utils/digitalDelivery";
 import { isKindleProduct } from "../../utils/kindle";
 import "./ComboLibraryCard.css";
+import { searchList } from "../../utils/searchText";
 
 const SEARCH_FROM = 8; // show the item search for packs bigger than this
 
@@ -46,8 +47,7 @@ export default function ComboPackView({ combo, isLoading, onOpenReader }) {
   const [query, setQuery] = useState("");
   const components = useMemo(() => (Array.isArray(combo?.components) ? combo.components : []), [combo]);
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? components.filter((c) => String(c.name || "").toLowerCase().includes(q)) : components;
+    return searchList(components, query, (c) => ({ name: c?.name || "" }));
   }, [components, query]);
 
   const backLink = (

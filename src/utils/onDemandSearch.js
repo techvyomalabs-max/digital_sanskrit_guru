@@ -3,7 +3,7 @@
  * transliteration and spelling variants (Gita / Geeta), Indic scripts, and "Did you mean…".
  * OnDemand products are mapped onto the fields that engine reads; nothing in it changes.
  */
-import { getSearchSuggestion, scoreProduct } from "./searchText.js";
+import { getSearchSuggestion, searchList } from "./searchText.js";
 
 const views = new WeakMap();
 
@@ -23,13 +23,7 @@ function searchView(product) {
 
 /** Products matching the query, best first (ties keep their order). Empty query: all, as given. */
 export function searchOnDemand(products = [], query = "") {
-  const q = String(query || "").trim();
-  if (!q) return products;
-  return products
-    .map((p, i) => ({ p, i, score: scoreProduct(searchView(p), q) }))
-    .filter((r) => r.score > 0)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .map((r) => r.p);
+  return searchList(products, query, searchView);
 }
 
 /** A corrected search that finds something ("bagavad" -> "bhagavad"), or null. */
