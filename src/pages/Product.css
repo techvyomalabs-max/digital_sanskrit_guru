@@ -3933,6 +3933,58 @@ body.product-buybar-open .ux-back-to-top {
   align-self: start;
 }
 
+/* Trailer video: fills the picture frame at 16:9 (it had no size and showed at the
+   browser's 300 x 150 default) */
+.product-left .main-image-container.is-video {
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  background: #000000;
+}
+
+.product-main-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000000;
+}
+
+/* Under the video (not on it, where it would cover YouTube's title or controls) */
+.product-video-expand-btn {
+  /* Same order as the picture frame, so on phones it stays right under the video */
+  order: 1;
+  grid-column: -2 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 7px 14px;
+  border: 1px solid var(--site-border);
+  border-radius: var(--radius-full, 999px);
+  background: var(--site-surface);
+  color: var(--site-text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.product-video-expand-btn:hover {
+  border-color: var(--site-link);
+  color: var(--site-link);
+}
+
+/* "Watch larger": the trailer in the picture pop-up, up to 1100px wide */
+.product-lightbox-video {
+  display: block;
+  width: min(1100px, 90vw);
+  aspect-ratio: 16 / 9;
+  max-height: 80vh;
+  border: 0;
+  border-radius: 12px;
+  background: #000000;
+}
+
 .product-center {
   grid-area: center;
 }
@@ -4165,6 +4217,25 @@ body.product-buybar-open .ux-back-to-top {
 
 .product-left .image-gallery {
   max-width: 460px;
+}
+
+/* Laptops and monitors: a bigger gallery and thumbnails, so pictures and the trailer
+   are easy to see */
+@media (min-width: 1280px) {
+  .product-container {
+    grid-template-columns: minmax(300px, 560px) minmax(0, 1fr);
+  }
+
+  .product-left .image-gallery {
+    max-width: 560px;
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .product-left .thumbnail,
+  .product-left .thumbnail-video {
+    width: 72px;
+    height: 72px;
+  }
 }
 
 /* Title block */

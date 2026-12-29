@@ -1176,6 +1176,34 @@ router.get("/me", protect, async (req, res) => {
   }
 });
 
+// Screen tips: whether this customer has turned them off (shared across their devices)
+router.get("/screen-tips", protect, async (req, res) => {
+  try {
+    const user = await User.findById(req.user).select("screenTipsOff").lean();
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json({ off: user.screenTipsOff === true });
+  } catch (err) {
+    console.error("[Auth] screen-tips read error:", err.message);
+    res.status(500).json({ message: "Could not load screen tips setting." });
+  }
+});
+
+router.put("/screen-tips", protect, async (req, res) => {
+  if (typeof req.body?.off !== "boolean") {
+    return res.status(400).json({ message: "off must be true or false" });
+  }
+  try {
+    const user = await User.findByIdAndUpdate(req.user, { $set: { screenTipsOff: req.body.off } }, { new: true })
+      .select("screenTipsOff")
+      .lean();
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json({ off: user.screenTipsOff === true });
+  } catch (err) {
+    console.error("[Auth] screen-tips save error:", err.message);
+    res.status(500).json({ message: "Could not save screen tips setting." });
+  }
+});
+
 router.get("/addresses", protect, async (req, res) => {
   try {
     const user = await User.findById(req.user).select("addresses");

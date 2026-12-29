@@ -208,14 +208,20 @@ function Footer() {
               </a>
             </li>
             <li>
-              <a href="https://www.vyomausa.org" target="_blank" rel="noopener noreferrer" className="footer-ext-link">
-                <span>Vyoma Labs (USA)</span>
+              <a href="https://www.sanskritfromhome.org" target="_blank" rel="noopener noreferrer" className="footer-ext-link">
+                <span>Learn Sanskrit From Home</span>
                 <ExternalLink size={12} />
               </a>
             </li>
             <li>
-              <a href="https://www.sanskritfromhome.org" target="_blank" rel="noopener noreferrer" className="footer-ext-link">
-                <span>Learn Sanskrit From Home</span>
+              <a href="https://digitalsanskrit.com" target="_blank" rel="noopener noreferrer" className="footer-ext-link">
+                <span>Digital Sanskrit OTT</span>
+                <ExternalLink size={12} />
+              </a>
+            </li>
+            <li>
+              <a href="https://sanskritlanguagelab.com" target="_blank" rel="noopener noreferrer" className="footer-ext-link">
+                <span>Language Lab</span>
                 <ExternalLink size={12} />
               </a>
             </li>

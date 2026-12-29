@@ -171,6 +171,12 @@ const userSchema = mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // Screen tips turned off by this customer (closed or "Don't show tips again"), so they
+  // stay off on every device and browser they sign in on
+  screenTipsOff: {
+    type: Boolean,
+    default: false
+  },
   marketingOptOutAt: {
     type: Date,
     default: null

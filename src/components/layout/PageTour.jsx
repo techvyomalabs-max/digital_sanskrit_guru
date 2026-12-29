@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
+import axios from "axios";
 import {
   PAGE_TOURS,
   START_TOUR_EVENT,
   getTourKeyForPath,
   markTourSeen,
+  setSiteToursEnabled,
   shouldAutoStartTour,
+  siteToursAllowed,
+  toursTurnedOff,
   turnOffTours
 } from "../../utils/pageTours";
+import { useAuth } from "../../hooks/useAuth";
 import "./PageTour.css";
 
 // Wait this long after a page opens before showing its tour, so the page can settle.
@@ -109,6 +114,59 @@ function prefersReducedMotion() {
 }
 
 export default function PageTour() {
+  const { token } = useAuth();
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+
+  // Turns automatic tips off on this browser and, when signed in, on the account
+  const turnOffForGood = useCallback(() => {
+    turnOffTours();
+    if (tokenRef.current) {
+      axios
+        .put("/api/auth/screen-tips", { off: true }, { headers: { Authorization: `Bearer ${tokenRef.current}` } })
+        .catch(() => {});
+    }
+  }, []);
+
+  // Store setting: Screen tips on/off (admin, Theme & Site); reloaded when admin saves
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      axios
+        .get("/api/settings/public")
+        .then((res) => active && setSiteToursEnabled(res.data?.pageToursEnabled !== false))
+        .catch(() => active && setSiteToursEnabled(true));
+    load();
+    window.addEventListener("siteSettingsUpdated", load);
+    return () => {
+      active = false;
+      window.removeEventListener("siteSettingsUpdated", load);
+    };
+  }, []);
+
+  // Signed in: if tips were turned off on this browser, save that to the account; if the
+  // account has them off (from another device), turn them off here too
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    const headers = { Authorization: `Bearer ${token}` };
+    if (toursTurnedOff()) {
+      axios.put("/api/auth/screen-tips", { off: true }, { headers }).catch(() => {});
+    } else {
+      axios
+        .get("/api/auth/screen-tips", { headers })
+        .then((res) => {
+          if (active && res.data?.off === true) turnOffTours();
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
   const { pathname } = useLocation();
   const driverRef = useRef(null);
   const pathnameRef = useRef(pathname);
@@ -172,7 +230,7 @@ export default function PageTour() {
           optOut.className = "dsg-tour-optout";
           optOut.textContent = "Don't show tips again";
           optOut.addEventListener("click", () => {
-            turnOffTours();
+            turnOffForGood();
             markTourSeen(tourKey);
             track(tourKey, "turned_off", lastIndex + 1);
             activeDriver.destroy();
@@ -184,6 +242,9 @@ export default function PageTour() {
           // "api" means we closed it ourselves (page changed); show it again next time.
           if (reason === "api") return;
           markTourSeen(tourKey);
+          // Finishing or closing one tour turns off the automatic tours everywhere; the
+          // footer link still shows them on request
+          if (!replay) turnOffForGood();
           track(tourKey, reason === "done" ? "completed" : "skipped", lastIndex + 1);
         }
       });
@@ -193,7 +254,7 @@ export default function PageTour() {
       tourDriver.drive();
       return true;
     },
-    [stopTour]
+    [stopTour, turnOffForGood]
   );
 
   // First visit to a page: wait for it to load and for other popups to close, then show its tour.
@@ -210,6 +271,12 @@ export default function PageTour() {
     const check = () => {
       if (cancelled) return;
       if (Date.now() - startedAt > READY_TIMEOUT_MS) return;
+      // Wait for the store setting; stop if tips are switched off (or were turned off meanwhile)
+      if (siteToursAllowed() === null) {
+        timer = window.setTimeout(check, POLL_MS);
+        return;
+      }
+      if (!shouldAutoStartTour(tourKey)) return;
       if (document.visibilityState === "hidden" || somethingIsInTheWay() || !pageIsReady(tour)) {
         timer = window.setTimeout(check, POLL_MS);
         return;
