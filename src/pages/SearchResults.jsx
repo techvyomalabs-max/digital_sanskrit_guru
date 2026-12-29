@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpDown, LayoutGrid, Lightbulb, RefreshCw, SlidersHorizontal, WifiOff, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { fetchPublicCatalog } from "../utils/productCatalog";
+import { fetchSearchCatalog, oneResultPerProduct } from "../utils/productCatalog";
 import {
   Sparkles,
   Truck,
@@ -86,7 +86,7 @@ function SearchResults() {
   );
 
   useEffect(() => {
-    fetchPublicCatalog()
+    fetchSearchCatalog()
       .then(setProducts)
       .catch(() => {
         setProducts([]);
@@ -142,7 +142,11 @@ function SearchResults() {
     });
   }, [query, products, isLoadingProducts, noCorrect]);
 
-  const searchMatchedProducts = websiteSearch.matchingProducts;
+  // Every match, format cards included: used for the Department filter, so a format
+  // (e.g. a bulk purchase) is listed under its own category like on the collection page
+  const allMatchedProducts = websiteSearch.matchingProducts;
+  // "All": one result per main product, whichever of it and its formats ranked best
+  const searchMatchedProducts = useMemo(() => oneResultPerProduct(allMatchedProducts), [allMatchedProducts]);
   const isAutoCorrected = websiteSearch.isAutoCorrected;
   const effectiveQuery = websiteSearch.effectiveQuery;
   const isIndicSearch = websiteSearch.isIndicSearch;
@@ -154,7 +158,7 @@ function SearchResults() {
     const counts = {};
     const matched = [];
 
-    searchMatchedProducts.forEach((product) => {
+    allMatchedProducts.forEach((product) => {
       const category = getCategoryLabel(product);
       if (!counts[category]) {
         counts[category] = 0;
@@ -168,7 +172,7 @@ function SearchResults() {
       categoryCounts: counts,
       matchedCategories: matched,
     };
-  }, [searchMatchedProducts]);
+  }, [allMatchedProducts]);
 
   const activeCategory = useMemo(() => {
     if (!rawCategory || !rawCategory.trim()) return "All";
@@ -186,11 +190,11 @@ function SearchResults() {
       return searchMatchedProducts;
     }
 
-    return searchMatchedProducts.filter((product) => {
+    return allMatchedProducts.filter((product) => {
       const category = getCategoryLabel(product).toLowerCase();
       return category === activeCategory.toLowerCase();
     });
-  }, [searchMatchedProducts, activeCategory]);
+  }, [searchMatchedProducts, allMatchedProducts, activeCategory]);
 
   const sortedProducts = useMemo(() => {
     const nextProducts = [...filteredProducts];
