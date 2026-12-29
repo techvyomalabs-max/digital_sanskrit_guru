@@ -333,6 +333,7 @@ function normalizeSettings(settings) {
   return {
     businessDetails: normalizeBusinessDetails(settings?.businessDetails || {}),
     enableCurrentLocation: settings?.enableCurrentLocation !== false,
+    pageToursEnabled: settings?.pageToursEnabled !== false,
     gstPercent: Number(settings?.gstPercent || 0),
     deliveryCharge: Number(settings?.deliveryCharge || 0),
     warehouseLocation: normalizeWarehouseLocation(settings?.warehouseLocation || {}),
@@ -480,6 +481,7 @@ function buildPublicSettingsPayload(settings) {
       stateCode: normalized.businessDetails.stateCode
     },
     enableCurrentLocation: normalized.enableCurrentLocation,
+    pageToursEnabled: normalized.pageToursEnabled,
     gstPercent: normalized.gstPercent,
     deliveryCharge: normalized.deliveryCharge,
     warehouseLocation: normalized.warehouseLocation,
@@ -519,6 +521,7 @@ function summarizeSettingsChanges(previousSettings = {}, nextSettings = {}) {
     changes.push("Business / GST details");
   }
   if (Boolean(previousSettings?.enableCurrentLocation) !== Boolean(nextSettings?.enableCurrentLocation)) changes.push("current location visibility");
+  if ((previousSettings?.pageToursEnabled !== false) !== (nextSettings?.pageToursEnabled !== false)) changes.push("screen tips");
   if (Number(previousSettings?.gstPercent || 0) !== Number(nextSettings?.gstPercent || 0)) changes.push("GST");
   if (Number(previousSettings?.deliveryCharge || 0) !== Number(nextSettings?.deliveryCharge || 0)) changes.push("delivery charge");
   if (JSON.stringify(previousSettings?.warehouseLocation || {}) !== JSON.stringify(nextSettings?.warehouseLocation || {})) changes.push("warehouse location");
@@ -584,7 +587,8 @@ const THEME_KEYS = new Set([
   "storeIcons",
   "homeSectionVisibility",
   "collectionFilterVisibility",
-  "sponsors"
+  "sponsors",
+  "pageToursEnabled"
 ]);
 
 const PRICING_KEYS = new Set([
@@ -850,6 +854,9 @@ router.put("/", protect, admin, (req, res, next) => {
 
   if (hasEnableCurrentLocation) {
     settings.enableCurrentLocation = Boolean(req.body.enableCurrentLocation);
+  }
+  if (typeof req.body?.pageToursEnabled === "boolean") {
+    settings.pageToursEnabled = req.body.pageToursEnabled;
   }
 
   settings.gstPercent = Number.isNaN(rawGst) ? settings.gstPercent : gstPercent;
