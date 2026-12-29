@@ -419,29 +419,6 @@ function Product() {
     applySeoTags(location.pathname, seoCanonicalPath, { noindex: seoNoindex });
   }, [location.pathname, seoCanonicalPath, seoNoindex]);
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      if (product?.name) {
-        window.dispatchEvent(
-          new CustomEvent("dsg:breadcrumb", {
-            detail: {
-              name: product.name,
-              category: product.category || ""
-            }
-          })
-        );
-      }
-    }
-    return () => {
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("dsg:breadcrumb", {
-            detail: { name: "", category: "" }
-          })
-        );
-      }
-    };
-  }, [product?.name, product?.category]);
   const [managedRelatedProducts, setManagedRelatedProducts] = useState([]);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -650,6 +627,26 @@ function Product() {
       (isOptionsParent(product) ? getBuyProduct(product, pickDefaultOptionId(product.publicOptions, formatParam, formatContext)) : null),
     [product, selectedOptionId, formatParam, formatContext]
   );
+
+  // Breadcrumb: the same category the page shows, i.e. the chosen format's own category
+  // (e.g. E-Book - Kindle) when the product has formats, else the product's
+  const breadcrumbCategory = String(
+    (isOptionsParent(product) && String(memoBuyProduct?.category || "").trim()) || product?.category || ""
+  ).trim();
+  useEffect(() => {
+    if (typeof window !== "undefined" && product?.name) {
+      window.dispatchEvent(
+        new CustomEvent("dsg:breadcrumb", {
+          detail: { name: product.name, category: breadcrumbCategory }
+        })
+      );
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("dsg:breadcrumb", { detail: { name: "", category: "" } }));
+      }
+    };
+  }, [product?.name, breadcrumbCategory]);
 
   // Choosing another format starts the gallery at its first picture. The format's own pictures
   // are part of the gallery itself (see galleryImages below), so the arrows and thumbnails can
