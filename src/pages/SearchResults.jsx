@@ -148,6 +148,8 @@ function SearchResults() {
   // "All": one result per main product, whichever of it and its formats ranked best
   const searchMatchedProducts = useMemo(() => oneResultPerProduct(allMatchedProducts), [allMatchedProducts]);
   const isAutoCorrected = websiteSearch.isAutoCorrected;
+  // Shown when the typed word was kept but a close spelling also matches products
+  const suggestedCorrection = !isAutoCorrected && !noCorrect ? websiteSearch.suggestedCorrection : null;
   const effectiveQuery = websiteSearch.effectiveQuery;
   const isIndicSearch = websiteSearch.isIndicSearch;
   const detectedLanguage = websiteSearch.detectedLanguage;
@@ -382,6 +384,26 @@ function SearchResults() {
                   </button>
                 </div>
               </div>
+            )}
+
+            {suggestedCorrection && (
+              <p className="search-results-did-you-mean">
+                Did you mean{" "}
+                <button
+                  type="button"
+                  className="search-results-autocorrect-link"
+                  onClick={() => {
+                    const nextParams = new URLSearchParams(searchParams);
+                    nextParams.set("q", suggestedCorrection.corrected);
+                    nextParams.delete("no_correct");
+                    nextParams.delete("cat");
+                    setSearchParams(nextParams);
+                  }}
+                >
+                  &ldquo;{suggestedCorrection.corrected}&rdquo;
+                </button>
+                ?
+              </p>
             )}
 
             {overviewQuery && (

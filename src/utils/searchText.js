@@ -784,6 +784,34 @@ export function scoreProduct(product, query, options = {}) {
 }
 
 /**
+ * True when every word of the query appears as written (or as the start of a word, or in
+ * its Sanskrit-normalised spelling) in the product's name, category, description or About
+ * text: a "real" match, not one found only through typo tolerance or sound-alike matching.
+ */
+export function isLiteralProductMatch(product, query) {
+  const words = foldText(query).split(" ").filter(Boolean);
+  if (words.length === 0) return false;
+  const { foldedName, foldedCategory, descWords, foldedAbout } = getProductSearchText(product);
+  const haystack = `${foldedName} ${foldedCategory} ${descWords.join(" ")} ${foldedAbout || ""}`;
+  const normHaystack = normalizeSanskrit(haystack);
+  const compactHaystack = haystack.replace(/\s+/g, "");
+  return words.every((w) => {
+    if (haystack.includes(w)) return true;
+    const nw = normalizeSanskrit(w);
+    return Boolean(nw) && (normHaystack.includes(nw) || (nw.length >= 4 && compactHaystack.includes(nw)));
+  });
+}
+
+/** True when every query word is a whole word in the product's text (no partial or fuzzy match). */
+function hasWholeWords(product, query) {
+  const words = foldText(query).split(" ").filter(Boolean);
+  if (words.length === 0) return false;
+  const { nameWords, catWords, descWords, foldedAbout } = getProductSearchText(product);
+  const vocab = new Set([...nameWords, ...catWords, ...descWords, ...String(foldedAbout || "").split(" ")]);
+  return words.every((w) => vocab.has(w));
+}
+
+/**
  * Searches and ranks store categories and product formats matching the query.
  * Returns an array of matching category objects with live product counts.
  */
@@ -1139,6 +1167,7 @@ export function searchWebsite(query, options = {}) {
   const correction = autoCorrectQuery(queryToSearch, catalogProducts);
   let effectiveQuery = queryToSearch;
   let isAutoCorrected = false;
+  let suggestedCorrection = null;
 
   if (!isIndicSearch && enableAutoCorrection && correction.hasCorrection) {
     const correctionScored = [];
@@ -1151,18 +1180,22 @@ export function searchWebsite(query, options = {}) {
       }
     }
 
-    // Auto-correct if raw produced 0 matches, or correction yields more or significantly higher quality matches
-    const topRawScore = rawScored.length > 0 ? Math.max(...rawScored.map((x) => x._score)) : 0;
-    const topCorrScore = correctionScored.length > 0 ? Math.max(...correctionScored.map((x) => x._score)) : 0;
-
-    if (
-      rawScored.length === 0 ||
-      correctionScored.length > rawScored.length ||
-      (topCorrScore > topRawScore && correction.confidence >= 0.7) ||
-      correction.confidence >= 0.85
-    ) {
+    // Switch to the corrected word only when what the customer typed is found nowhere as
+    // written. If it is (e.g. "sandhya" in a description), keep their word and offer the
+    // correction as "Did you mean …?" instead of replacing it (e.g. with "sandhi").
+    const rawHasLiteral = rawScored.some((p) => isLiteralProductMatch(p, queryToSearch));
+    const correctionHasLiteral = correctionScored.some((p) => isLiteralProductMatch(p, correction.correctedQuery));
+    if (!rawHasLiteral && correctionHasLiteral) {
       effectiveQuery = correction.correctedQuery;
       isAutoCorrected = true;
+    } else if (
+      // A real word in the catalog (e.g. "sandhya") gets no "Did you mean …?"
+      !rawScored.some((p) => hasWholeWords(p, queryToSearch)) &&
+      correction.correctedQuery &&
+      foldText(correction.correctedQuery) !== foldText(queryToSearch) &&
+      correctionHasLiteral
+    ) {
+      suggestedCorrection = { original: rawQuery, corrected: correction.correctedQuery };
     }
   }
 
@@ -1204,6 +1237,18 @@ export function searchWebsite(query, options = {}) {
       }
     }
   }
+  // When some products contain the words as typed, products found only through typo or
+  // sound-alike matching (e.g. "sandhi" for "sandhya") are left out: they are a different
+  // thing, not a spelling of it. With no such products, the near matches are kept.
+  const literalProducts = finalProducts.filter(
+    (p) =>
+      isLiteralProductMatch(p, effectiveQuery) ||
+      (isIndicSearch && indicResult.transliteratedQuery && isLiteralProductMatch(p, indicResult.transliteratedQuery))
+  );
+  if (literalProducts.length > 0 && literalProducts.length < finalProducts.length) {
+    finalProducts.length = 0;
+    finalProducts.push(...literalProducts);
+  }
   finalProducts.sort((a, b) => (b._score || 0) - (a._score || 0));
 
   return {
@@ -1217,6 +1262,7 @@ export function searchWebsite(query, options = {}) {
       corrected: effectiveQuery,
       confidence: correction.confidence
     } : null,
+    suggestedCorrection,
     matchingCategories,
     matchingPages,
     matchingProducts: finalProducts,

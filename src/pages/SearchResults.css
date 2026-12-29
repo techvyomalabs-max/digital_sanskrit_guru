@@ -278,6 +278,18 @@
 }
 
 /* AI Auto-Correction Banner */
+/* "Did you mean …?" when the typed word was kept and a close spelling also matches */
+.search-results-did-you-mean {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: var(--site-text);
+}
+
+.search-results-did-you-mean .search-results-autocorrect-link {
+  font-size: 15px;
+  font-weight: 700;
+}
+
 .search-results-autocorrect-banner {
   background: var(--site-surface-muted, #f5f3ef);
   border: 1px solid var(--site-border, #e2e8f0);
