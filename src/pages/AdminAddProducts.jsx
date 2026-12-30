@@ -470,6 +470,8 @@ function AdminAddProducts() {
   const [visibilityMessage, setVisibilityMessage] = useState("");
   const [relatedProductItems, setRelatedProductItems] = useState([createEmptyRelatedProduct()]);
   const [category, setCategory] = useState("General");
+  // Other shop categories this product is also listed in (listing only; tax uses `category`)
+  const [extraCategories, setExtraCategories] = useState([]);
   const [categoryOptions, setCategoryOptions] = useState(DEFAULT_CATEGORY_OPTIONS);
   const [pricingMarkets, setPricingMarkets] = useState([]);
   const [newCategory, setNewCategory] = useState("");
@@ -937,6 +939,7 @@ function AdminAddProducts() {
     setMrp("");
     setRelatedProductItems([createEmptyRelatedProduct()]);
     setCategory("General");
+    setExtraCategories([]);
     setStock("1");
     setWeight("0");
     setHeight("0");
@@ -985,6 +988,7 @@ function AdminAddProducts() {
       bundleFormats,
       relatedProductItems,
       category,
+      extraCategories,
       stock,
       weight,
       height,
@@ -1430,6 +1434,23 @@ function AdminAddProducts() {
             )
           )
         );
+
+        // Products that list it under "Also show in" get the new name there too
+        const oldKey = editingCategoryName.toLowerCase();
+        const renameExtras = (list) =>
+          (Array.isArray(list) ? list : []).map((extra) => (String(extra).toLowerCase() === oldKey ? value : extra));
+        await Promise.all(
+          products
+            .filter((product) => (product?.extraCategories || []).some((extra) => String(extra).toLowerCase() === oldKey))
+            .map((product) =>
+              axios.put(
+                `/api/products/${product._id}`,
+                { extraCategories: renameExtras(product.extraCategories) },
+                { headers: { Authorization: `Bearer ${token}` } }
+              )
+            )
+        );
+        setExtraCategories((current) => renameExtras(current));
 
         await loadProducts();
         if (category.toLowerCase() === editingCategoryName.toLowerCase()) {
@@ -2146,6 +2167,9 @@ function AdminAddProducts() {
         }))
         .filter((item) => item.productId),
       category: category.trim() || "General",
+      extraCategories: extraCategories.filter(
+        (extra) => extra.trim() && extra.trim().toLowerCase() !== (category.trim() || "General").toLowerCase()
+      ),
       stock: formSummary.numericStock,
       weight: Math.max(0, Number(weight || 0)),
       height: Math.max(0, Number(height || 0)),
@@ -2374,6 +2398,7 @@ function AdminAddProducts() {
         : [createEmptyRelatedProduct()]
     );
     setCategory(product.category || "General");
+    setExtraCategories(Array.isArray(product.extraCategories) ? product.extraCategories : []);
     setStock(String(product.stock ?? 1));
     setWeight(String(product.weight ?? 0));
     setHeight(String(product.height ?? 0));
@@ -3538,6 +3563,39 @@ function AdminAddProducts() {
                       </div>
                     </div>
                   </div>
+                  <fieldset className="admin-field admin-field-wide admin-extra-categories">
+                    <legend>Also show in these categories</legend>
+                    <small>
+                      Optional. The product is also listed on these category pages in the shop. Tax, invoices and
+                      reports still use the category above.
+                    </small>
+                    <div className="admin-extra-categories-list">
+                      {categoryOptions
+                        .filter(
+                          (option) =>
+                            option.toLowerCase() !== (category || "General").toLowerCase() && option.toLowerCase() !== "general"
+                        )
+                        .map((option) => {
+                          const checked = extraCategories.some((extra) => extra.toLowerCase() === option.toLowerCase());
+                          return (
+                            <label key={option} className={`admin-extra-category-chip${checked ? " is-checked" : ""}`}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setExtraCategories((current) =>
+                                    checked
+                                      ? current.filter((extra) => extra.toLowerCase() !== option.toLowerCase())
+                                      : [...current, option]
+                                  )
+                                }
+                              />
+                              {option}
+                            </label>
+                          );
+                        })}
+                    </div>
+                  </fieldset>
                   <label className="admin-field admin-field-wide">
                     <span>Description</span>
                     <textarea

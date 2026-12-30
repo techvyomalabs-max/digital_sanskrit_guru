@@ -359,6 +359,22 @@ const normalizeMarketPrices = (rawItems = []) => {
   }, []);
 };
 
+// "Also show in" categories: trimmed, one of each, not the product's own category, at most 10
+function normalizeExtraCategories(value, ownCategory = "") {
+  const own = String(ownCategory || "").trim().toLowerCase();
+  const seen = new Set();
+  const out = [];
+  for (const raw of Array.isArray(value) ? value : []) {
+    const label = String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const key = label.toLowerCase();
+    if (!label || key === "general" || key === own || seen.has(key)) continue;
+    seen.add(key);
+    out.push(label);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
 /**
  * Adds optionCategories to each product with grouped formats: the categories of the
  * products linked to it as formats, which are hidden from the shop themselves.
@@ -1238,6 +1254,7 @@ router.post("/", protect, admin, (req, res, next) => {
       trailerVideoUrl: normalizeTrailerVideoUrl(b.trailerVideoUrl),
       stock,
       category: String(b.category || "General").trim() || "General",
+      extraCategories: normalizeExtraCategories(b.extraCategories, String(b.category || "General").trim() || "General"),
       weight: normalizeNonNegativeNumber(b.weight, 0),
       height: normalizeNonNegativeNumber(b.height, 0),
       width: normalizeNonNegativeNumber(b.width, 0),
@@ -1371,6 +1388,10 @@ router.put("/:id", protect, admin, requireAdminPage("products"), largeJson, asyn
         : product.trailerVideoUrl;
     product.stock = req.body.stock ?? product.stock;
     product.category = req.body.category ?? product.category;
+    product.extraCategories =
+      req.body.extraCategories !== undefined
+        ? normalizeExtraCategories(req.body.extraCategories, product.category)
+        : normalizeExtraCategories(product.extraCategories, product.category);
     product.weight = req.body.weight !== undefined ? Math.max(0, Number(req.body.weight)) : product.weight;
     product.height = req.body.height !== undefined ? Math.max(0, Number(req.body.height)) : product.height;
     product.width = req.body.width !== undefined ? Math.max(0, Number(req.body.width)) : product.width;
@@ -1904,7 +1925,11 @@ router.get("/", async (req, res) => {
     for (const product of baseProducts) {
       // Categories of grouped formats count too, so a category doesn't vanish once its
       // products are grouped under a product from another category
-      const labels = [getCategoryLabel(product), ...(Array.isArray(product.optionCategories) ? product.optionCategories : [])];
+      const labels = [
+        getCategoryLabel(product),
+        ...(Array.isArray(product.optionCategories) ? product.optionCategories : []),
+        ...(Array.isArray(product.extraCategories) ? product.extraCategories : [])
+      ];
       for (const label of labels) {
         const key = categoryKey(label);
         if (!labelCountsByKey.has(key)) labelCountsByKey.set(key, new Map());
@@ -1926,15 +1951,24 @@ router.get("/", async (req, res) => {
       ...regularCategories.filter((category) => category !== "Festive Offer" && category !== "Bundle")
     ];
 
+    // A product also shows in the categories an admin ticked under "Also show in"
+    const inExtraCategory = (product, category) =>
+      Boolean(category) &&
+      Array.isArray(product?.extraCategories) &&
+      product.extraCategories.some((extra) => categoryKey(extra) === categoryKey(category));
     const matchesCategory = (product, category) => {
       if (category === "All") return true;
       if (category === "Festive Offer") return festiveOffersFilterEnabled && isFestiveOfferProduct(product);
       const isCombo = Boolean(comboCategory) && categoryKey(category) === categoryKey(comboCategory);
       // Old "?category=Bundle" links keep working and show the combo category
       if (category === "Bundle" || isCombo) {
-        return isBundleProduct(product) || (Boolean(comboCategory) && categoryKey(getCategoryLabel(product)) === categoryKey(comboCategory));
+        return (
+          isBundleProduct(product) ||
+          (Boolean(comboCategory) && categoryKey(getCategoryLabel(product)) === categoryKey(comboCategory)) ||
+          inExtraCategory(product, comboCategory)
+        );
       }
-      return categoryKey(getCategoryLabel(product)) === categoryKey(category);
+      return categoryKey(getCategoryLabel(product)) === categoryKey(category) || inExtraCategory(product, category);
     };
     // Grouped formats from another category show as their own cards in that category
     const formatCardsFor = (category) =>

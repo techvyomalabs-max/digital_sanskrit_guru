@@ -273,6 +273,13 @@ const productSchema = new mongoose.Schema(
       default: "General"
     },
 
+    // More shop categories the product is also listed in (e.g. "Combo"). Listing only:
+    // tax, invoices and reports keep using `category`.
+    extraCategories: {
+      type: [String],
+      default: []
+    },
+
     discountType: {
       type: String,
       enum: ["none", "festive", "new_launch", "weekly", "monthly", "combo"],
