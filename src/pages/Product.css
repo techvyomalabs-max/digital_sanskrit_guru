@@ -3965,6 +3965,12 @@
   padding: 0 18px;
 }
 
+/* Room at the end of the footer for the bar, so it never covers the footer's last lines
+   (made inside the footer, so its dark background runs on behind the bar) */
+body.product-buybar-open .site-footer > :last-child {
+  margin-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+}
+
 /* Keep the chat, WhatsApp and back-to-top buttons above the bar */
 body.product-buybar-open .chat-launcher-wrap,
 body.product-buybar-open .whatsapp-float-container,
@@ -3995,6 +4001,11 @@ body.product-buybar-open .ux-back-to-top {
   body.product-buybar-open .whatsapp-float-container,
   body.product-buybar-open .ux-back-to-top {
     transform: translateY(-64px);
+  }
+
+  /* Phones: the page already leaves room for the bottom menu; add the bar's height */
+  body.product-buybar-open .site-footer > :last-child {
+    margin-bottom: 64px;
   }
 }
 
