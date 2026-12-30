@@ -93,6 +93,47 @@ function Collection() {
   const restoreViewRef = useRef(navigationType === "POP" ? readSavedView(location.search) : null);
   const currentPageRef = useRef(1);
   const pendingScrollRef = useRef(null);
+  const mobileToolbarRef = useRef(null);
+
+  // Keep the phone filter bar just under the header. The header's height changes with the
+  // screen width, the offer banner, and the menu row that hides while scrolling down.
+  useEffect(() => {
+    const toolbar = mobileToolbarRef.current;
+    const navbar = document.querySelector(".navbar");
+    if (!toolbar || !navbar) return undefined;
+    let frame = 0;
+    const place = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        // The .navbar box keeps the full height while its menu row is hidden, so use the
+        // lowest visible part of the header instead.
+        let lowest = 0;
+        for (const part of navbar.children) {
+          const style = window.getComputedStyle(part);
+          if (style.position === "fixed" || style.position === "absolute" || style.display === "none") continue;
+          if (part.classList.contains("navbar-attached-bar-hidden") || Number(style.opacity) === 0) continue;
+          const rect = part.getBoundingClientRect();
+          if (rect.height > 0) lowest = Math.max(lowest, rect.bottom);
+        }
+        const bottom = Math.max(0, Math.round(lowest || navbar.getBoundingClientRect().bottom));
+        toolbar.style.setProperty("--collection-toolbar-top", `${bottom}px`);
+      });
+    };
+    place();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
+    observer?.observe(navbar);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, { passive: true });
+    // The menu row slides away over 0.3s; place the bar again once it has finished.
+    navbar.addEventListener("transitionend", place);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place);
+      navbar.removeEventListener("transitionend", place);
+    };
+  }, []);
   const pageRootRef = useRef(null);
   const lastScrollYRef = useRef(0);
   const searchRef = useRef(location.search);
@@ -347,7 +388,7 @@ function Collection() {
           </div>
 
           <div className="collection-main">
-            <div className="collection-mobile-toolbar">
+            <div className="collection-mobile-toolbar" ref={mobileToolbarRef}>
               <button
                 type="button"
                 className="collection-mobile-filter-btn"
