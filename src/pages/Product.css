@@ -240,6 +240,101 @@
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
 
+/* Full-screen picture you can zoom into (components/product/ZoomableImage.jsx) */
+.product-lightbox-content .zoomable-image {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.zoomable-image-frame {
+  width: 85vw;
+  height: calc(90vh - 96px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  /* the picture handles pinch and drag itself */
+  touch-action: none;
+  cursor: zoom-in;
+  user-select: none;
+}
+
+.zoomable-image-frame.is-zoomed {
+  cursor: grab;
+}
+
+.zoomable-image-frame.is-zoomed:active {
+  cursor: grabbing;
+}
+
+.zoomable-image-frame .product-lightbox-img {
+  max-width: 100%;
+  max-height: 100%;
+  transform-origin: center center;
+  transition: transform 0.08s ease-out;
+  will-change: transform;
+  -webkit-user-drag: none;
+}
+
+.zoomable-image-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.zoomable-image-controls button {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.zoomable-image-controls button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.zoomable-image-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.zoomable-image-level {
+  min-width: 48px;
+  text-align: center;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.zoomable-image-hint {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 13px;
+}
+
+/* Top-left in the full-screen view; clear the gallery pill's own bottom/right placement */
+.product-lightbox-counter {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  right: auto;
+  bottom: auto;
+  z-index: 10;
+}
+
 .lightbox-close-btn {
   position: absolute;
   top: 20px;
