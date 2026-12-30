@@ -2454,8 +2454,9 @@ router.post("/:id/reviews", protect, reviewRateLimiter, async (req, res) => {
     }));
     returnedProduct.reviewsCount = reviewsCount;
 
-    // Invalidate single product cache after review
-    invalidateKeys([`product:${req.params.id}`]);
+    // The page is cached under its link name (and old names), and a format's review also shows on
+    // its parent, so clearing only "product:<id>" left the old page for up to 2 minutes. Clear them all.
+    invalidateProductCache();
     res.status(201).json(returnedProduct);
   } catch (error) {
     res.status(500).json({ message: "Failed to submit review", error: error.message });
