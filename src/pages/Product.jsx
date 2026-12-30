@@ -1885,7 +1885,8 @@ function Product() {
               <p className="stock">
                 {buyProduct.isDigital === true ? (
                   <span className="in-stock">
-                    {buyProduct.externalAccessManual === true
+                    {/* A bundle needs set-up time when any of its items does, same as the note under the buttons */}
+                    {buyProduct.externalAccessManual === true || isManualAccessProduct(buyProduct)
                       ? "Access within 24–48 hours"
                       : isKindleProduct(buyProduct)
                         ? "Sold on Amazon Kindle"
