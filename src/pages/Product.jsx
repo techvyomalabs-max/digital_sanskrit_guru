@@ -78,7 +78,7 @@ import { applySeoTags } from "../utils/seo";
 import { productPath, productUrl } from "../utils/productLink";
 import ReviewPhotoPicker from "../components/reviews/ReviewPhotoPicker";
 import ProductRow from "../components/product/ProductRow";
-import { otherEditions, editionOf } from "../utils/editions";
+import { otherEditions, editionLabelOf } from "../utils/editions";
 import ReviewPhotoStrip from "../components/reviews/ReviewPhotoStrip";
 
 const AVATAR_PALETTES = [
@@ -1719,11 +1719,11 @@ function Product() {
               <div className="product-editions-list">
                 <span className="product-edition-chip is-current" aria-current="true">
                   <Check size={15} aria-hidden="true" />
-                  {editionOf(product).label} (this page) · {formatResolvedPrice(getProductPriceDetails(product, selectedAddress?.country))}
+                  {editionLabelOf(product)} (this page) · {formatResolvedPrice(getProductPriceDetails(product, selectedAddress?.country))}
                 </span>
                 {editions.map((edition) => (
                   <Link key={edition.product._id} to={productPath(edition.product)} className="product-edition-chip">
-                    {edition.label} · {formatResolvedPrice(getProductPriceDetails(edition.product, selectedAddress?.country))}
+                    {editionLabelOf(edition.product)} · {formatResolvedPrice(getProductPriceDetails(edition.product, selectedAddress?.country))}
                   </Link>
                 ))}
               </div>
