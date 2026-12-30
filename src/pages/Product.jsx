@@ -80,6 +80,7 @@ import ReviewPhotoPicker from "../components/reviews/ReviewPhotoPicker";
 import ProductRow from "../components/product/ProductRow";
 import { otherEditions, editionLabelOf } from "../utils/editions";
 import ReviewPhotoStrip from "../components/reviews/ReviewPhotoStrip";
+import ZoomableImage from "../components/product/ZoomableImage";
 
 const AVATAR_PALETTES = [
   { bg: "rgba(37, 99, 235, 0.12)", text: "#2563eb" }, // Blue
@@ -1656,7 +1657,7 @@ function Product() {
                     fetchPriority="high"
                     decoding="async"
                     onClick={() => setShowLightbox(true)}
-                    title="Click to view full screen"
+                    title="Click to view full screen and zoom"
                     style={{ cursor: "zoom-in" }}
                   />
                 </>
@@ -3283,17 +3284,16 @@ function Product() {
               </>
             )}
 
-            <img
+            <ZoomableImage
               src={activeMedia?.src || galleryImages[0] || product.image || "/no-image.webp"}
               alt={product.name}
               className="product-lightbox-img"
             />
-            <div
-              className="main-image-counter-pill"
-              style={{ position: "absolute", bottom: "-36px", right: "50%", transform: "translateX(50%)" }}
-            >
-              {currentMediaNum} / {mediaItems.length}
-            </div>
+            {mediaItems.length > 1 && (
+              <div className="main-image-counter-pill product-lightbox-counter">
+                {currentMediaNum} / {mediaItems.length}
+              </div>
+            )}
           </div>
         </div>
       )}

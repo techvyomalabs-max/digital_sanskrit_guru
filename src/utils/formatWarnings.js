@@ -7,8 +7,14 @@ export function formatWarnings(product) {
   const warnings = [];
   const isKindle = hasText(product.kindleLink) || String(product.digitalType || "").toLowerCase().includes("kindle");
   if (!(Number(product.price) > 0) && !isKindle) warnings.push("No price");
+  // A bundle (combo) gives access through the products inside it, so it has no access link of its own
+  const isBundle =
+    String(product.productType || "").toLowerCase() === "bundle" ||
+    (Array.isArray(product.bundleItems) && product.bundleItems.length > 0);
   if (product.isDigital === true) {
-    if (isKindle) {
+    if (isBundle) {
+      // nothing to check here: each product in the bundle has its own access
+    } else if (isKindle) {
       if (!hasText(product.kindleLink)) warnings.push("No Amazon link");
     } else if (product.digitalDelivery === "external") {
       if (!hasText(product.externalAccessLink)) warnings.push("No access link");
