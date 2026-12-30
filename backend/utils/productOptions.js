@@ -3,6 +3,12 @@ const { toPublicProduct } = require("./productProjection");
 
 const MAX_OPTIONS = 12;
 const MAX_LABEL_LENGTH = 40;
+const MAX_LANGUAGE_LENGTH = 30;
+
+// A type's language (e.g. "Kannada"), shown as "Choose language" on the product page. "" = none.
+function normalizeOptionLanguage(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_LANGUAGE_LENGTH);
+}
 
 function normalizeOptionsInput(input, selfId = "") {
   if (!Array.isArray(input) || input.length === 0) {
@@ -38,7 +44,8 @@ function normalizeOptionsInput(input, selfId = "") {
     }
 
     seen.add(productStr);
-    options.push({ product: productStr, label });
+    const language = normalizeOptionLanguage(item.language);
+    options.push({ product: productStr, label, ...(language ? { language } : {}) });
   }
 
   return { options, error: "" };
@@ -137,8 +144,10 @@ function summarizeOptionsForPublic(parent, productsById) {
     const id = String(opt?.product?._id ?? opt?.product ?? "");
     const target = lookup(id);
     if (!target || target.isDeleted === true) continue;
+    const language = normalizeOptionLanguage(opt?.language);
     out.push({
       label: String(opt?.label || "").trim(),
+      ...(language ? { language } : {}),
       product: toPublicProduct(target)
     });
   }
@@ -148,6 +157,7 @@ function summarizeOptionsForPublic(parent, productsById) {
 module.exports = {
   MAX_OPTIONS,
   MAX_LABEL_LENGTH,
+  normalizeOptionLanguage,
   normalizeOptionsInput,
   validateOptionTargets,
   pickPricingFromOptions,

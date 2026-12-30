@@ -192,7 +192,9 @@ const bundleFormatSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Product",
       default: null
-    }
+    },
+    // Single products: the format's language (e.g. "Kannada"); "" = none
+    language: { type: String, trim: true, maxlength: 30, default: "" }
   },
   { _id: false }
 );
@@ -496,6 +498,13 @@ const productSchema = new mongoose.Schema(
               type: String,
               trim: true,
               maxlength: 40
+            },
+            // The type's language (e.g. "Kannada"); "" = none. Shown as "Choose language".
+            language: {
+              type: String,
+              trim: true,
+              maxlength: 30,
+              default: ""
             }
           },
           { _id: false }

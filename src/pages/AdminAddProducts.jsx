@@ -116,6 +116,8 @@ function createEmptySingleFormat(kind = "new", productType = null) {
     kind,
     key: "",
     label: productType?.label || "",
+    // The type's language (e.g. Kannada); "" = none. Shown as "Choose language" on the product page.
+    language: "",
     // The product type (Paper, Web Version...) this format is; "" = a custom format
     typeKey: productType?.key || "",
     type: productType ? formatTypeForKind(productType.kind) : "",
@@ -1844,11 +1846,14 @@ function AdminAddProducts() {
           setFormMessage(`Format ${n}: add a name (for example Print or Web Version).`);
           return;
         }
-        if (seenLabels.has(label.toLowerCase())) {
-          setFormMessage(`Format ${n}: "${label}" is already listed.`);
+        // The same name can be used once per language (Paperback in Kannada and in Tamil)
+        const rowLanguage = String(row.language || "").trim();
+        const labelKey = `${rowLanguage.toLowerCase()}|${label.toLowerCase()}`;
+        if (seenLabels.has(labelKey)) {
+          setFormMessage(`Format ${n}: "${rowLanguage ? `${rowLanguage} · ` : ""}${label}" is already listed.`);
           return;
         }
-        seenLabels.add(label.toLowerCase());
+        seenLabels.add(labelKey);
         if (row.kind === "linked") {
           const productId = String(row.productId || "").trim();
           if (!productId) {
@@ -2118,6 +2123,7 @@ function AdminAddProducts() {
                 .map(({ row, position }) => ({
                   key: row.key || "",
                   label: String(row.label || "").trim(),
+                  language: String(row.language || "").trim(),
                   type: row.type,
                   price: Number(row.price),
                   stock: row.type === "digital" || String(row.stock ?? "").trim() === "" ? null : Number(row.stock),
@@ -2170,6 +2176,7 @@ function AdminAddProducts() {
               .map(({ row, position }) => ({
                 product: String(row.productId),
                 label: String(row.label || "").trim(),
+                language: String(row.language || "").trim(),
                 position
               }))
           }
@@ -2309,13 +2316,14 @@ function AdminAddProducts() {
           const optionProduct = products.find((candidate) => String(candidate?._id || "") === optionProductId);
           const row = createEmptySingleFormat(format ? "new" : "linked");
           if (!format) {
-            return { ...row, label: String(option?.label || ""), productId: optionProductId };
+            return { ...row, label: String(option?.label || ""), language: String(option?.language || ""), productId: optionProductId };
           }
           return {
             ...row,
             rowKey: `sf-${format.key}`,
             key: String(format.key || ""),
             label: String(format.label || option?.label || ""),
+            language: String(option?.language || format.language || ""),
             type: format.type === "physical" || format.type === "digital" ? format.type : "",
             price: format.price === null || format.price === undefined ? "" : String(format.price),
             stock: optionProduct && optionProduct.isDigital !== true ? String(Number(optionProduct.stock || 0)) : "",
@@ -4507,6 +4515,12 @@ function AdminAddProducts() {
                             or change it if needed, or remove it if it should no longer be sold.
                           </p>
                         ) : null}
+                        {/* Suggestions for each type's Language field (any language can be typed) */}
+                        <datalist id="dsg-format-languages">
+                          {["English", "Sanskrit", "Kannada", "Tamil", "Telugu", "Malayalam", "Hindi", "Marathi", "Gujarati", "Bengali", "Odia"].map((lang) => (
+                            <option key={lang} value={lang} />
+                          ))}
+                        </datalist>
                         {singleFormats.length > 0 ? (
                           <div className="pf-single-formats-list">
                             {singleFormats.map((row, index) => {
@@ -4564,6 +4578,17 @@ function AdminAddProducts() {
                                           onChange={(e) => updateSingleFormat(row.rowKey, "label", e.target.value)}
                                         />
                                       </label>
+                                      <label className="pf-formats-pack-field">
+                                        <span>Language (optional)</span>
+                                        <input
+                                          type="text"
+                                          maxLength={30}
+                                          list="dsg-format-languages"
+                                          placeholder="e.g. Kannada"
+                                          value={row.language || ""}
+                                          onChange={(e) => updateSingleFormat(row.rowKey, "language", e.target.value)}
+                                        />
+                                      </label>
                                       <div className="pf-formats-pack-field">
                                         <span>Existing product</span>
                                         <SearchableProductSelect
@@ -4594,6 +4619,17 @@ function AdminAddProducts() {
                                             placeholder="e.g. Print"
                                             value={row.label}
                                             onChange={(e) => updateSingleFormat(row.rowKey, "label", e.target.value)}
+                                          />
+                                        </label>
+                                        <label className="pf-formats-pack-field">
+                                          <span>Language (optional)</span>
+                                          <input
+                                            type="text"
+                                            maxLength={30}
+                                            list="dsg-format-languages"
+                                            placeholder="e.g. Kannada"
+                                            value={row.language || ""}
+                                            onChange={(e) => updateSingleFormat(row.rowKey, "language", e.target.value)}
                                           />
                                         </label>
                                         {productTypeOf(row) ? null : (

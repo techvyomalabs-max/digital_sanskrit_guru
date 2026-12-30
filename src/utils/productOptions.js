@@ -119,3 +119,49 @@ export function getBuyProduct(product, selectedOptionId) {
   return found?.product || null;
 }
 
+
+/** The languages a grouped product's types come in ("Kannada", "Tamil"...), in the admin's order. */
+export function optionLanguages(publicOptions) {
+  const seen = new Map();
+  for (const entry of Array.isArray(publicOptions) ? publicOptions : []) {
+    const language = String(entry?.language || "").trim();
+    if (language && !seen.has(language.toLowerCase())) seen.set(language.toLowerCase(), language);
+  }
+  return [...seen.values()];
+}
+
+/** A type's name with its language when it has one: "Kannada · Paperback". */
+export function optionDisplayLabel(entry) {
+  const label = String(entry?.label || "").trim();
+  const language = String(entry?.language || "").trim();
+  return language ? `${language} · ${label}` : label;
+}
+
+/** The types shown for a language: that language's own, plus any type with no language (for every language). */
+export function optionsForLanguage(publicOptions, language) {
+  const list = Array.isArray(publicOptions) ? publicOptions : [];
+  const wanted = String(language || "").trim().toLowerCase();
+  if (!wanted) return list;
+  return list.filter((entry) => {
+    const own = String(entry?.language || "").trim().toLowerCase();
+    return !own || own === wanted;
+  });
+}
+
+/**
+ * The type to switch to when a shopper picks another language: the same format name in that
+ * language when there is one (Paperback -> Paperback), otherwise the first one that can be bought.
+ */
+export function optionIdForLanguage(publicOptions, language, currentLabel = "", context = null) {
+  const inLanguage = optionsForLanguage(publicOptions, language).filter(
+    (entry) => String(entry?.language || "").trim().toLowerCase() === String(language || "").trim().toLowerCase()
+  );
+  if (inLanguage.length === 0) return "";
+  const ordered = context ? orderFormatOptions(inLanguage, context) : inLanguage;
+  const wantedLabel = String(currentLabel || "").trim().toLowerCase();
+  const sameName = ordered.find(
+    (entry) => String(entry?.label || "").trim().toLowerCase() === wantedLabel && (!context || entry.status === "available")
+  );
+  const first = sameName || ordered.find((entry) => !context || entry.status === "available") || ordered[0];
+  return String(first?.product?._id || "");
+}

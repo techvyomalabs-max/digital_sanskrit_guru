@@ -51,7 +51,10 @@ function ProductTypesTable({ parent, productsById, sales = {}, productTypes = []
             return (
               <tr key={id || option?.label}>
                 <td>
-                  <strong>{option?.label || product?.name || "Format"}</strong>
+                  <strong>
+                    {option?.language ? `${option.language} · ` : ""}
+                    {option?.label || product?.name || "Format"}
+                  </strong>
                   <span className="ptt-sub">{kindOf(product, type)}{isLinked ? " · linked product" : ""}</span>
                 </td>
                 <td>{product ? `Rs ${Number(product.price || 0)}` : "—"}

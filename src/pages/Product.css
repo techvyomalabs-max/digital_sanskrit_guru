@@ -1269,6 +1269,46 @@
   gap: 10px;
 }
 
+/* "Choose language" pills, above the format cards (types with a language) */
+.product-language-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.product-language-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1.5px solid var(--site-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--site-card-bg, var(--site-surface, #fff));
+  color: var(--site-text, #0f172a);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.product-language-chip:hover {
+  border-color: var(--site-button-bg, #c9922a);
+}
+
+.product-language-chip:focus-visible {
+  outline: 2px solid var(--site-button-bg, #c9922a);
+  outline-offset: 2px;
+}
+
+.product-language-chip.is-selected {
+  border-color: var(--site-button-bg, #c9922a);
+  box-shadow: inset 0 0 0 1px var(--site-button-bg, #c9922a);
+  background: color-mix(in srgb, var(--site-button-bg, #c9922a) 9%, var(--site-card-bg, var(--site-surface, #fff)));
+}
+
 .product-format-option-btn {
   min-width: 120px;
   padding: 10px 14px;
