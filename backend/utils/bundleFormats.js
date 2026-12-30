@@ -113,8 +113,12 @@ function normalizeBundleFormatsInput(input) {
     const label = String(raw.label ?? "").trim().slice(0, MAX_LABEL_LENGTH);
     if (!label) return { formats: [], error: `Format ${n}: add a name (for example USB or Web Version).` };
 
-    const labelKey = label.toLowerCase();
-    if (usedLabels.has(labelKey)) return { formats: [], error: `Format ${n}: "${label}" is already listed.` };
+    // The same name can be used once per language (Paperback in Kannada and in Tamil)
+    const language = String(raw.language ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
+    const labelKey = `${language.toLowerCase()}|${label.toLowerCase()}`;
+    if (usedLabels.has(labelKey)) {
+      return { formats: [], error: `Format ${n}: "${language ? `${language} · ` : ""}${label}" is already listed.` };
+    }
     usedLabels.add(labelKey);
 
     let price = null;
@@ -144,7 +148,7 @@ function normalizeBundleFormatsInput(input) {
 
     let key = String(raw.key || "").trim().toLowerCase();
     if (!KEY_PATTERN.test(key) || usedKeys.has(key)) {
-      const base = slugify(label);
+      const base = slugify(language ? `${language} ${label}` : label);
       key = base;
       let suffix = 2;
       while (usedKeys.has(key)) {
@@ -206,6 +210,8 @@ function normalizeBundleFormatsInput(input) {
     formats.push({
       key,
       label,
+      // Sent back whenever the form sent one (also "", so clearing a language clears it)
+      ...(raw.language !== undefined ? { language } : {}),
       type: normalizeFormatType(raw.type),
       ...(category !== undefined ? { category } : {}),
       price,
@@ -511,7 +517,8 @@ function buildSingleFormatChildFields(parent, format, tax = null) {
   const isDigital = normalizeFormatType(format.type) === "digital";
   const taxValues = tax || { hsnSac: format.hsnSac || "", gstRate: format.gstRate === undefined ? null : format.gstRate };
   const fields = {
-    name: `${String(src.name || "").trim()} – ${format.label}`.slice(0, 200),
+    // With a language the name says it too ("Bhagavad Gita – Kannada · Paperback"), for orders and invoices
+    name: `${String(src.name || "").trim()} – ${format.language ? `${format.language} · ` : ""}${format.label}`.slice(0, 200),
     price: Number.isFinite(Number(format.price)) ? Number(format.price) : 0,
     productType: "single",
     bundleItems: [],
