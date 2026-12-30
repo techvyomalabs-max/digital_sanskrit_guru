@@ -677,6 +677,19 @@ function AdminAddProducts() {
     );
   }, [products, editingProduct]);
 
+  // Products that can go inside a bundle: the list above, plus a grouped product's own types
+  // (e.g. its Web Version), which are full products with their own price and access. A combo's
+  // formats (bundles themselves) stay out, so bundles are never nested.
+  const bundleItemProducts = useMemo(() => {
+    const editingId = String(editingProduct?._id || "");
+    return products.filter((product) => {
+      if (String(product?._id || "") === editingId || product?.hasOptions === true || product?.isDeleted === true) return false;
+      if (!product?.bundleFormatKey) return true;
+      const parentId = String(product?.optionParent?._id || product?.optionParent || "");
+      return String(product?.productType || "single") === "single" && parentId !== editingId;
+    });
+  }, [products, editingProduct]);
+
   // Single product formats: products that can be linked (not already a format of another listing).
   const linkableFormatProducts = useMemo(() => {
     const editingId = String(editingProduct?._id || "");
@@ -758,7 +771,7 @@ function AdminAddProducts() {
             isCustom: true
           };
         }
-        const matchedProduct = availableBundleProducts.find(
+        const matchedProduct = bundleItemProducts.find(
           (product) => String(product?._id || "") === rawProductId
         );
         if (!matchedProduct) return null;
@@ -768,7 +781,7 @@ function AdminAddProducts() {
         };
       })
       .filter(Boolean);
-  }, [availableBundleProducts, bundleItems]);
+  }, [bundleItemProducts, bundleItems]);
 
   const selectedRelatedProducts = useMemo(() => {
     return relatedProductItems
@@ -4381,7 +4394,7 @@ function AdminAddProducts() {
                               ) : (
                                 <div className="admin-bundle-builder-row">
                                   <SearchableProductSelect
-                                    products={availableBundleProducts}
+                                    products={bundleItemProducts}
                                     value={item.productId}
                                     onChange={(val) => updateBundleItem(index, "productId", val)}
                                     placeholder="Search & select bundle product..."
