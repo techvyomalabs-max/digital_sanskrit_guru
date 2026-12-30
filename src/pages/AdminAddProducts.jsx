@@ -3579,8 +3579,11 @@ function AdminAddProducts() {
                   <fieldset className="admin-field admin-field-wide admin-extra-categories">
                     <legend>Also show in these categories</legend>
                     <small>
-                      Optional. The product is also listed on these category pages in the shop. Tax, invoices and
-                      reports still use the category above.
+                      Optional. Also list this product on these category pages in the shop. Tax, invoices and reports
+                      still use the category above.
+                      {extraCategories.length > 0 ? (
+                        <span className="admin-extra-categories-count"> {extraCategories.length} selected.</span>
+                      ) : null}
                     </small>
                     <div className="admin-extra-categories-list">
                       {categoryOptions
@@ -3603,6 +3606,9 @@ function AdminAddProducts() {
                                   )
                                 }
                               />
+                              <span className="admin-extra-category-check" aria-hidden="true">
+                                <Check size={11} strokeWidth={3} />
+                              </span>
                               {option}
                             </label>
                           );
