@@ -42,6 +42,28 @@ export function editionOf(product) {
 }
 
 /**
+ * The format name to show for a product in "Also available as". Display only: matching
+ * editions still uses editionOf, so this never changes which editions are shown.
+ * Order: a format word in the name, then in the category ("USB Stick" -> Pendrive), then
+ * the category itself for a physical product ("Audio CD"), then editionOf's guess.
+ */
+export function editionLabelOf(product) {
+  const name = String(product?.name || "");
+  const category = String(product?.category?.name ?? product?.category ?? "").trim();
+  for (const text of [name, category]) {
+    if (!text) continue;
+    for (const type of TYPE_PATTERNS) {
+      type.pattern.lastIndex = 0;
+      const hit = type.pattern.test(text);
+      type.pattern.lastIndex = 0;
+      if (hit) return type.label;
+    }
+  }
+  if (category && product?.isDigital !== true) return category;
+  return editionOf(product).label;
+}
+
+/**
  * Separate products that are other editions of this one: same plain title, a different
  * edition, shown in the shop. One per edition (the first found).
  */
