@@ -60,7 +60,7 @@ test("partner links survive absent, uncited and withdrawn answers and never beco
   assert.deepEqual(relatedReferences([book, { ...course, platform_id: "vyoma" }]), []);
 });
 
-test("proxy sends separate public queries and returns partner links without waiting for chat", async t => {
+test("proxy uses the title-aware overview API and returns partner links independently", async t => {
   const app = express();
   app.use(express.json());
   app.use("/api/search", router);
@@ -82,17 +82,17 @@ test("proxy sends separate public queries and returns partner links without wait
     });
   }
   const calls = [];
-  const answer = { status: "ready", message: "ಗೀತಾ", cards: [{ ...book, details: ["extra"] }], feedback_receipt: "private" };
+  const answer = { status: "ready", overview: "ಗೀತಾ", sources: [book], cards: [event], feedback_receipt: "private" };
   let reply = answer;
   let related = [course, book, course, event];
   t.mock.method(global, "fetch", async (url, options) => {
     calls.push({ url, ...options });
-    const value = await (url.endsWith("/chat") ? reply : related);
+    const value = await (url.endsWith("/search/overview") ? reply : related);
     if (value instanceof Error) throw value;
     return value instanceof Response ? value : Response.json(value);
   });
 
-  const query = "ಗೀತಾ";
+  const query = "ಭಗವದ್ಗೀತೆ ಕಲಿಯುವುದು ಹೇಗೆ?";
   assert.equal((await search(query)).status, 204);
   assert.equal((await search(query, "related")).status, 204);
   process.env.VYOMA_RELATED_SEARCH_TOKEN = "catalogue";
@@ -112,17 +112,24 @@ test("proxy sends separate public queries and returns partner links without wait
   assert.deepEqual(await ok.json(), { message: "ಗೀತಾ", sources: [book] });
   assert.equal(calls.length, 2);
   for (const call of calls) {
-    assert.match(call.url, /^https:\/\/cross-platform-chatbot\.ai\.vyoma\.org\/v1\/(chat|search)$/);
+    assert.match(call.url, /^https:\/\/cross-platform-chatbot\.ai\.vyoma\.org\/v1\/search(?:\/overview)?$/);
     assert.equal(call.redirect, "error");
     assert.deepEqual(call.headers, {
-      "Content-Type": "application/json", Authorization: call.url.endsWith("/chat") ? "Bearer fixture" : "Bearer catalogue"
+      "Content-Type": "application/json", Authorization: call.url.endsWith("/overview") ? "Bearer fixture" : "Bearer catalogue"
     });
-    assert.deepEqual(JSON.parse(call.body), call.url.endsWith("/chat")
-      ? { platform_id: "dsg", message: query }
+    assert.deepEqual(JSON.parse(call.body), call.url.endsWith("/overview")
+      ? { platform_id: "dsg", query }
       : { platform_id: "dsg", query, mode: "related" });
   }
 
   delete process.env.VYOMA_RELATED_SEARCH_TOKEN;
+  const copiedTitle = "Bhagavad Gita - Flipbook - Digital Sanskrit Guru";
+  reply = { status: "none", overview: "", sources: [] };
+  const before = calls.length;
+  assert.equal((await search(copiedTitle)).status, 204);
+  assert.equal(calls.length, before + 1);
+  assert.ok(calls.at(-1).url.endsWith("/search/overview"));
+  assert.deepEqual(JSON.parse(calls.at(-1).body), { platform_id: "dsg", query: copiedTitle });
   const waiting = Promise.withResolvers();
   reply = waiting.promise;
   const pending = search(query);
@@ -137,7 +144,7 @@ test("proxy sends separate public queries and returns partner links without wait
   assert.equal((await search(query, "related")).status, 204);
   related = [course];
   for (reply of [new Response("", { status: 429 }), new Error("timeout"), new Response("not JSON"),
-    { ...answer, cards: [] }, { ...answer, status: "unavailable" }]) {
+    { ...answer, sources: [] }, { ...answer, status: "unavailable" }]) {
     const response = await search(query);
     assert.equal(response.status, 204);
     assert.equal(await response.text(), "");
