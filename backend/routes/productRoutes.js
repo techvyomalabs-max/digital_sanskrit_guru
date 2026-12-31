@@ -1,4 +1,5 @@
 const express = require("express");
+const { freshPublicRead } = require("../utils/publicCatalogueRead");
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
@@ -1849,6 +1850,8 @@ router.post("/admin/format-groups/:id/revert", protect, admin, requireAdminPage(
 router.get("/", async (req, res) => {
   try {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    const fresh = freshPublicRead(req, res);
+    const readList = fresh ? (_key, _ttl, load) => load() : cacheStaleWhileRevalidate;
     const hasPaginationQuery =
       req.query.page !== undefined ||
       req.query.limit !== undefined ||
@@ -1860,7 +1863,7 @@ router.get("/", async (req, res) => {
       const includeHidden = req.query.includeHidden === "1";
       // Refreshed every TTL.PRODUCTS_LIST seconds in the background, and cleared
       // by invalidateProductCache() on any product write
-      const publicList = await cacheStaleWhileRevalidate(
+      const publicList = await readList(
         `products:all:${includeHidden ? "withHidden" : "listed"}`,
         TTL.PRODUCTS_LIST,
         async () => {
@@ -1879,7 +1882,7 @@ router.get("/", async (req, res) => {
       // formats, as their own cards, like the collection page shows them in their category.
       // Each card has isFormatCard and formatParentId (the main product it opens).
       if (req.query.withFormats === "1" && !includeHidden) {
-        const formatCardList = await cacheStaleWhileRevalidate("products:all:format-cards", TTL.PRODUCTS_LIST, async () => {
+        const formatCardList = await readList("products:all:format-cards", TTL.PRODUCTS_LIST, async () => {
           const parents = publicList.filter((p) => p?.hasOptions === true).map((p) => ({ ...p }));
           await attachOptionCategories(parents);
           const cards = await loadFormatCards(parents);
@@ -1897,12 +1900,12 @@ router.get("/", async (req, res) => {
     // The cache key is built only from the values this route uses, after cleaning them,
     // so extra or junk query parameters can't create endless cache entries
     const { page, limit, sortOption, selectedCategory, country, cacheKey } = productListQuery(req.query);
-    const cached = cacheKey ? appCache.get(cacheKey) : undefined;
+    const cached = !fresh && cacheKey ? appCache.get(cacheKey) : undefined;
     if (cached) return res.json(cached);
 
     // The slow part of this route is loading every product, so that load is shared by
     // all page/sort/category combinations and refreshed in the background
-    const baseProducts = await cacheStaleWhileRevalidate("products:base:paged", TTL.PRODUCTS_LIST, async () => {
+    const baseProducts = await readList("products:base:paged", TTL.PRODUCTS_LIST, async () => {
       const products = await Product.find({ isDeleted: { $ne: true }, hideFromListings: { $ne: true } })
         .select(PUBLIC_PRODUCT_EXCLUDE)
         .populate("bundleItems.product", "name slug image price internationalPrice internationalCountryPrices marketPrices category isDigital digitalType digitalDelivery externalAccessManual")
@@ -1911,7 +1914,7 @@ router.get("/", async (req, res) => {
       await attachOptionCategories(products);
       return products.map(toPublicProduct);
     });
-    const formatCards = await cacheStaleWhileRevalidate("products:format-cards", TTL.PRODUCTS_LIST, () => loadFormatCards(baseProducts));
+    const formatCards = await readList("products:format-cards", TTL.PRODUCTS_LIST, () => loadFormatCards(baseProducts));
     const settings = await StoreSettings.findOne().lean();
     const pricingConfig = {
       pricingMarkets: settings?.pricingMarkets || [],
@@ -2044,7 +2047,7 @@ router.get("/", async (req, res) => {
     };
 
     // Cache paginated result for 60 seconds. Unknown categories aren't cached at all.
-    if (cacheKey && (selectedCategory === "All" || categories.includes(selectedCategory))) {
+    if (!fresh && cacheKey && (selectedCategory === "All" || categories.includes(selectedCategory))) {
       setBounded(cacheKey, payload, TTL.PRODUCTS_LIST, { prefix: "products:list:", maxKeys: 1000 });
     }
 
@@ -2300,7 +2303,8 @@ router.get("/:id", async (req, res) => {
   try {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     const cacheKey = `product:${req.params.id}`;
-    const cached = appCache.get(cacheKey);
+    const fresh = freshPublicRead(req, res);
+    const cached = !fresh && appCache.get(cacheKey);
     if (cached) return res.json(cached);
 
     const targetId = req.params.id;
@@ -2380,7 +2384,7 @@ router.get("/:id", async (req, res) => {
       const byId = new Map(optionDocs.map((d) => [String(d._id), d]));
       publicProduct.publicOptions = summarizeOptionsForPublic(product, byId);
     }
-    appCache.set(cacheKey, publicProduct, TTL.PRODUCT_SINGLE);
+    if (!fresh) appCache.set(cacheKey, publicProduct, TTL.PRODUCT_SINGLE);
     res.json(publicProduct);
   } catch {
     res.status(404).json({ message: "Product not found" });
