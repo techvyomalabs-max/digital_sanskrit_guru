@@ -315,6 +315,12 @@ const productSchema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
+    // Combos: true when the admin set the combo's price themselves instead of the total of
+    // its items' prices. The price itself is in `price` either way.
+    bundlePriceManual: {
+      type: Boolean,
+      default: false
+    },
     // The product's SKU code (e.g. "VL-LAG-B-003"); each type of a product can have its own. Optional.
     sku: {
       type: String,

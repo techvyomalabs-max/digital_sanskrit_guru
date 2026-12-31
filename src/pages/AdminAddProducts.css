@@ -1205,6 +1205,11 @@ body.admin-dark .product-composer-panel button.admin-category-delete-btn:hover {
   color: var(--admin-muted);
 }
 
+/* Price box with the combo "Set my own price" tick under it */
+.pf-price-field{display:grid;gap:6px;align-content:start;}
+.pf-price-field .pf-price-label{display:grid;gap:6px;}
+.pf-combo-price-toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--admin-text);cursor:pointer;width:fit-content;}
+.admin-field .pf-combo-price-toggle input[type="checkbox"]{width:16px;height:16px;min-height:0;padding:0;margin:0;flex:0 0 auto;accent-color:var(--admin-accent,#d97706);}
 .pf-hint {
   display: block;
   margin-top: 4px;
