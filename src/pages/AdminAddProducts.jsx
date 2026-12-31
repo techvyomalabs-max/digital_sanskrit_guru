@@ -430,6 +430,8 @@ function AdminAddProducts() {
   // A type of another product: its own content fields to put back to the main product's on save
   const [resetContentFields, setResetContentFields] = useState([]);
   const [discountType, setDiscountType] = useState("none");
+  // Combos: set the price by hand instead of using the total of the items' prices
+  const [bundlePriceManual, setBundlePriceManual] = useState(false);
   const [festiveOffer, setFestiveOffer] = useState(false);
   const [festiveDiscountPercent, setFestiveDiscountPercent] = useState("0");
   const [productType, setProductType] = useState("single");
@@ -839,12 +841,14 @@ function AdminAddProducts() {
     const normalizedName = name.trim();
     const effectiveType = productType;
     const numericPrice = effectiveType === "bundle"
-      ? Number(calculatedBundlePrice || price || 0)
+      ? bundlePriceManual
+        ? Number(price || 0)
+        : Number(calculatedBundlePrice || price || 0)
       : Number(price || 0);
     const numericStock = Number(stock ?? 1);
     const primaryImage = image.trim();
     // A blank price box must not count as ₹0. For a bundle the price comes from its items.
-    const hasPriceInput = effectiveType === "bundle"
+    const hasPriceInput = effectiveType === "bundle" && !bundlePriceManual
       ? String(calculatedBundlePrice ?? "").trim() !== "" || String(price ?? "").trim() !== ""
       : String(price ?? "").trim() !== "";
     // With formats, each format has its own price and stock; the product's own are not used.
@@ -927,6 +931,7 @@ function AdminAddProducts() {
     setProductType("single");
     setIsDigital(false);
     setSkipOwnershipRules(false);
+    setBundlePriceManual(false);
     setHsnSac("");
     setSku("");
     setSlug("");
@@ -985,6 +990,7 @@ function AdminAddProducts() {
       productType,
       isDigital,
       skipOwnershipRules,
+      bundlePriceManual,
       hsnSac,
       gstRate,
       sku,
@@ -2083,6 +2089,7 @@ function AdminAddProducts() {
       // With formats the product is digital only when every format is
       isDigital: hasSingleFormats ? singleFormats.every((row) => isSingleFormatDigital(row)) : isDigital,
       skipOwnershipRules: productType === "bundle" ? skipOwnershipRules : false,
+      bundlePriceManual: productType === "bundle" && !hasBundleFormats ? bundlePriceManual : false,
       hsnSac: hsnSac.trim(),
       gstRate: gstRate === "" ? null : Number(gstRate),
       sku: sku.trim(),
@@ -2368,6 +2375,7 @@ function AdminAddProducts() {
     setMrp(product.mrp === null || product.mrp === undefined ? "" : String(product.mrp));
     setIsDigital(product.isDigital === true);
     setSkipOwnershipRules(product.skipOwnershipRules === true);
+    setBundlePriceManual(product.productType === "bundle" && product.bundlePriceManual === true);
     setHsnSac(String(product.hsnSac || ""));
     setSku(String(product.sku || ""));
     setSlug(String(product.slug || ""));
@@ -3333,17 +3341,41 @@ function AdminAddProducts() {
                         </div>
                       ) : (
                         <>
-                          <label className="admin-field">
-                            <span>Price</span>
-                            <input
-                              type="number"
-                              min="1"
-                              placeholder="e.g. 999"
-                              value={productType === "bundle" ? String(calculatedBundlePrice || "") : price}
-                              onChange={(e) => setPrice(e.target.value)}
-                              readOnly={productType === "bundle"}
-                            />
-                          </label>
+                          <div className="admin-field pf-price-field">
+                            <label className="pf-price-label">
+                              <span>{productType === "bundle" ? "Combo price" : "Price"}</span>
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder="e.g. 999"
+                                value={productType === "bundle" && !bundlePriceManual ? String(calculatedBundlePrice || "") : price}
+                                onChange={(e) => setPrice(e.target.value)}
+                                readOnly={productType === "bundle" && !bundlePriceManual}
+                              />
+                            </label>
+                            {productType === "bundle" && (
+                              <>
+                                <label className="pf-combo-price-toggle">
+                                  <input
+                                    type="checkbox"
+                                    checked={bundlePriceManual}
+                                    onChange={(e) => {
+                                      const manual = e.target.checked;
+                                      setBundlePriceManual(manual);
+                                      // Start from the items' total, so the box is never empty
+                                      if (manual && !String(price ?? "").trim()) setPrice(String(calculatedBundlePrice || ""));
+                                    }}
+                                  />
+                                  Set my own price
+                                </label>
+                                <small className="pf-hint">
+                                  {bundlePriceManual
+                                    ? `Items total ₹${Number(calculatedBundlePrice || 0).toLocaleString("en-IN")}. Customers pay the price above; GST is split over the items by their value.`
+                                    : "The total of the items' prices. Tick to set your own price instead."}
+                                </small>
+                              </>
+                            )}
+                          </div>
                           <label className="admin-field">
                             <span>Stock</span>
                             <input
