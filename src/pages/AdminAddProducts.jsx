@@ -767,6 +767,7 @@ function AdminAddProducts() {
           return {
             _id: `custom-${customName}`,
             name: customName,
+            isDigital: item?.isDigital === true,
             price: Number(item.price || 0),
             quantity: Math.max(1, Number(item.quantity || 1)),
             image: item.image,
@@ -799,6 +800,15 @@ function AdminAddProducts() {
       0
     );
   }, [selectedBundleProducts]);
+
+  // A combo needs stock, weight and size only when something inside it is shipped
+  const comboHasPhysicalItems = useMemo(
+    () => selectedBundleProducts.some((item) => item?.isDigital !== true),
+    [selectedBundleProducts]
+  );
+  // Digital products (and digital combos with nothing shipped) never use stock, weight or size:
+  // orders skip stock for them and nothing is posted.
+  const hidePhysicalFields = isDigital === true && (productType !== "bundle" || !comboHasPhysicalItems);
 
   const selectedHeroProduct = useMemo(() => {
     return products.find((product) => product?._id === activeHeroBanner.productId) || null;
@@ -849,7 +859,7 @@ function AdminAddProducts() {
       : String(price ?? "").trim() !== "";
     // With formats, each format has its own price and stock; the product's own are not used.
     const isPriceValid = hasSingleFormats || (hasPriceInput && !Number.isNaN(numericPrice) && numericPrice >= 0);
-    const isStockValid = hasSingleFormats || (!Number.isNaN(numericStock) && numericStock >= 0);
+    const isStockValid = hasSingleFormats || hidePhysicalFields || (!Number.isNaN(numericStock) && numericStock >= 0);
 
     return {
       isNameValid: normalizedName.length > 0,
@@ -864,7 +874,7 @@ function AdminAddProducts() {
       numericPrice: hasSingleFormats && Number.isNaN(numericPrice) ? 0 : numericPrice,
       numericStock: hasSingleFormats && Number.isNaN(numericStock) ? 0 : numericStock
     };
-  }, [bundleItems, calculatedBundlePrice, hasSingleFormats, image, name, price, productType, stock]);
+  }, [bundleItems, calculatedBundlePrice, hasSingleFormats, hidePhysicalFields, image, name, price, productType, stock]);
 
   const isLikelyDigital = useMemo(() => {
     if (isDigital) return false;
@@ -3344,16 +3354,23 @@ function AdminAddProducts() {
                               readOnly={productType === "bundle"}
                             />
                           </label>
-                          <label className="admin-field">
-                            <span>Stock</span>
-                            <input
-                              type="number"
-                              min="0"
-                              placeholder="e.g. 25"
-                              value={stock}
-                              onChange={(e) => setStock(e.target.value)}
-                            />
-                          </label>
+                          {hidePhysicalFields ? (
+                            <div className="admin-field">
+                              <span>Stock</span>
+                              <p className="pf-hint">Not needed: digital products never run out.</p>
+                            </div>
+                          ) : (
+                            <label className="admin-field">
+                              <span>Stock</span>
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="e.g. 25"
+                                value={stock}
+                                onChange={(e) => setStock(e.target.value)}
+                              />
+                            </label>
+                          )}
                           <label className="admin-field">
                             <span>M.R.P. (optional)</span>
                             <input
@@ -3369,7 +3386,7 @@ function AdminAddProducts() {
                           </label>
                         </>
                       )}
-                      {(isDigital === true && productType !== "bundle") || hasAnyFormats ? null : (
+                      {hidePhysicalFields || hasAnyFormats ? null : (
                         <div className="admin-field admin-field-wide pf-dimensions">
                           <div className="pf-dimensions-grid">
                             <label className="admin-field">
