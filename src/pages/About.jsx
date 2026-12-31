@@ -33,20 +33,6 @@ function About() {
       </section>
 
       <div className="about-container">
-        <section className="about-section story-section">
-          <Card className="about-card" title={<h2>About Digital Sanskrit Guru</h2>}>
-            <p>
-              Digital Sanskrit Guru is Vyoma&apos;s dedicated platform for Sanskrit learning resources. It brings together
-              structured digital courses, learning kits, grammar books and reference materials in one place, so learners
-              can easily find the right resource for every stage of their journey.
-            </p>
-            <p>
-              From first lessons in the language to advanced study of grammar and literature, Digital Sanskrit Guru
-              supports individuals and families in learning Sanskrit in a way that suits their needs.
-            </p>
-          </Card>
-        </section>
-
         <section className="about-pillars about-pillars--two">
           <Card
             className="pillar-card"
@@ -83,10 +69,8 @@ function About() {
               </h2>
             }
           >
-            <p>
-              To create active Sanskrit consciousness across the world and contribute towards making Sanskrit a living
-              and practised language in society.
-            </p>
+            <p>To transform every individual through &lsquo;3S*&rsquo; consciousness.</p>
+            <p className="about-vision-note">*3S: Saṃskṛta, Saṃskṛti and Saṃskāra</p>
           </Card>
           <Card
             className="about-card mission-card"
@@ -98,7 +82,7 @@ function About() {
             }
           >
             <p className="about-mission-statement">
-              To reach <strong>1 million learners</strong> worldwide.
+              To reach <strong>1 million learners</strong>.
             </p>
           </Card>
         </section>
@@ -123,9 +107,8 @@ function About() {
           <span className="about-cta-icon" aria-hidden="true"><Sparkles size={26} /></span>
           <h2>Begin Your Journey</h2>
           <p>
-            Whether you are a beginner, a dedicated student or a scholar, Digital Sanskrit Guru offers a wide range of
-            resources, including books, products, bundled offerings, multimedia resources, learning kits, audio devices
-            and web-based learning solutions to support your Sanskrit learning journey.
+            Whether you are a beginner, a dedicated student, a scholar or an institution, Digital Sanskrit Guru offers
+            learning kits, books and digital courses to support your Sanskrit learning journey.
           </p>
           <p className="about-cta-blessing">Let us join hands in the Sevā of Saṃskṛta, Saṃskṛti and Saṃskāra.</p>
           <Link to="/collection" className="about-cta-btn">

@@ -232,7 +232,7 @@ function Footer() {
           <ul className="footer-nav-list">
             <li>
               <a
-                href="/downloads/vyoma-product-publication-catalogue.pdf"
+                href="/downloads/vyoma-product-publication-catalogue-2026-12.pdf"
                 download="Vyoma Product and Publication Catalogue.pdf"
                 className="footer-ext-link"
               >
