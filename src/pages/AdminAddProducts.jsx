@@ -2727,6 +2727,22 @@ function AdminAddProducts() {
     setSingleFormats((current) => current.map((row) => (row.rowKey === rowKey ? { ...row, [field]: value } : row)));
   };
 
+  // Linking an existing product: its category becomes the format name, unless the name was typed
+  // by hand. A name filled this way is replaced again if another product is picked.
+  const pickLinkedFormatProduct = (rowKey, productId) => {
+    const picked = products.find((product) => String(product?._id || "") === String(productId || ""));
+    const category = String(picked?.category || "").trim().slice(0, 40);
+    setSingleFormats((current) =>
+      current.map((row) => {
+        if (row.rowKey !== rowKey) return row;
+        const label = String(row.label || "").trim();
+        const nameIsOurs = !label || label === String(row.autoLabel || "");
+        if (!category || category.toLowerCase() === "general" || !nameIsOurs) return { ...row, productId };
+        return { ...row, productId, label: category, autoLabel: category };
+      })
+    );
+  };
+
   const removeSingleFormat = (rowKey) => {
     setSingleFormats((current) => current.filter((row) => row.rowKey !== rowKey));
   };
@@ -4579,7 +4595,7 @@ function AdminAddProducts() {
                                         <input
                                           type="text"
                                           maxLength={40}
-                                          placeholder="e.g. Kindle"
+                                          placeholder="Filled from the product's category"
                                           value={row.label}
                                           onChange={(e) => updateSingleFormat(row.rowKey, "label", e.target.value)}
                                         />
@@ -4600,7 +4616,7 @@ function AdminAddProducts() {
                                         <SearchableProductSelect
                                           products={linkableFormatProducts}
                                           value={row.productId}
-                                          onChange={(val) => updateSingleFormat(row.rowKey, "productId", val)}
+                                          onChange={(val) => pickLinkedFormatProduct(row.rowKey, val)}
                                           placeholder="Search & select the product to link..."
                                         />
                                       </div>
