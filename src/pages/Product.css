@@ -4377,6 +4377,11 @@ body.product-buybar-open .ux-back-to-top {
     grid-template-columns: 72px minmax(0, 1fr);
   }
 
+  /* One picture: no thumbnail column, so the picture gets the full width */
+  .product-left .image-gallery.single-media {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .product-left .thumbnail,
   .product-left .thumbnail-video {
     width: 72px;
