@@ -868,7 +868,7 @@ function AdminAddProducts() {
       numericPrice: hasSingleFormats && Number.isNaN(numericPrice) ? 0 : numericPrice,
       numericStock: hasSingleFormats && Number.isNaN(numericStock) ? 0 : numericStock
     };
-  }, [bundleItems, calculatedBundlePrice, hasSingleFormats, image, name, price, productType, stock]);
+  }, [bundleItems, bundlePriceManual, calculatedBundlePrice, hasSingleFormats, image, name, price, productType, stock]);
 
   const isLikelyDigital = useMemo(() => {
     if (isDigital) return false;
