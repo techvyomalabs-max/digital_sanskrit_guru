@@ -10,7 +10,8 @@ const { createPresignedPost } = require("@aws-sdk/s3-presigned-post");
 // "review-photo": customers' own photos in a product review (public, shown on the product page).
 // "print-file": the book PDF an OnDemand product is printed from (private; only the
 // backend reads it, to make page images for the print shop).
-const ALLOWED_KINDS = ["product", "banner", "site", "return-evidence", "review-photo", "print-file"];
+// "catalogue": the Product & Publication Catalogue PDF in the footer (public).
+const ALLOWED_KINDS = ["product", "banner", "site", "return-evidence", "review-photo", "print-file", "catalogue"];
 const PRIVATE_KINDS = new Set(["return-evidence", "print-file"]);
 
 const ALLOWED_TYPES = {
@@ -23,7 +24,8 @@ const MAX_BYTES = 2 * 1024 * 1024; // 2MB
 
 // Kinds that take something other than images, with their own types and size limit
 const KIND_RULES = {
-  "print-file": { types: { "application/pdf": "pdf" }, maxBytes: 80 * 1024 * 1024 }
+  "print-file": { types: { "application/pdf": "pdf" }, maxBytes: 80 * 1024 * 1024 },
+  catalogue: { types: { "application/pdf": "pdf" }, maxBytes: 30 * 1024 * 1024 }
 };
 const typesFor = (kind) => KIND_RULES[kind]?.types || ALLOWED_TYPES;
 const maxBytesFor = (kind) => KIND_RULES[kind]?.maxBytes || MAX_BYTES;

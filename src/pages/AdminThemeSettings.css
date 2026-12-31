@@ -2167,3 +2167,29 @@ color:var(--admin-muted);
   font-size: 12px;
   color: var(--admin-text-muted, #64748b);
 }
+
+/* Footer Catalogue card */
+.admin-catalogue-current {
+  margin: 4px 0 12px;
+  font-size: 14px;
+}
+
+.admin-catalogue-current a {
+  font-weight: 600;
+}
+
+.admin-catalogue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.admin-catalogue-upload input[type="file"] {
+  display: none;
+}
+
+.admin-catalogue-upload.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
