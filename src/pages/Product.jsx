@@ -15,7 +15,17 @@ import { isDigitalItem } from "../utils/deliveryPricing";
 import { isExternalDelivery } from "../utils/digitalDelivery";
 import { getFormatBlurb } from "../utils/formatBlurb";
 import { isKindleProduct } from "../utils/kindle";
-import { isOptionsParent, isOptionAvailable, pickDefaultOptionId, getBuyProduct, orderFormatOptions } from "../utils/productOptions";
+import {
+  isOptionsParent,
+  isOptionAvailable,
+  pickDefaultOptionId,
+  getBuyProduct,
+  orderFormatOptions,
+  optionLanguages,
+  optionDisplayLabel,
+  optionsForLanguage,
+  optionIdForLanguage
+} from "../utils/productOptions";
 import { couponsForProduct } from "../utils/couponMatching";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { htmlToPlainText } from "../utils/plainText";
@@ -393,6 +403,8 @@ function Product() {
   const [searchParams, setSearchParams] = useSearchParams();
   const formatParam = searchParams.get("format") || "";
   const [selectedOptionId, setSelectedOptionId] = useState("");
+  // The language last chosen, kept while a type with no language (e.g. an Audio Device for all) is selected
+  const [pickedLanguage, setPickedLanguage] = useState("");
   const location = useLocation();
   const { addToCart } = useCart();
   const { user, token } = useAuth();
@@ -1241,9 +1253,10 @@ function Product() {
     : [];
   const popupFormatSuggestions = formatOptionList
     .filter((o) => o.status === "available" && !isSoloFormat(o.product) && String(o.product?._id || "") !== selectedOptionId)
-    .map((o) => ({ product: o.product, label: o.label }));
+    .map((o) => ({ product: o.product, label: optionDisplayLabel(o) }));
   const handleAddSelectedToCart = async () => {
-    const label = formatOptionList.find((o) => String(o?.product?._id || "") === selectedOptionId)?.label || "";
+    const chosen = formatOptionList.find((o) => String(o?.product?._id || "") === selectedOptionId);
+    const label = chosen ? optionDisplayLabel(chosen) : "";
     await addToCart(buyProduct, qty, { formatLabel: label, suggestions: popupFormatSuggestions });
   };
   // With formats, the category is the chosen format's own (e.g. Kindle), else the listing's
@@ -1289,6 +1302,26 @@ function Product() {
     setSelectedOptionId(nextId);
     setSearchParams({ format: nextId }, { replace: true });
     setQty(optionProduct?.productType === "bulk" ? 10 : 1);
+  };
+  // Languages: when a grouped product's types come in two or more languages, the page asks for
+  // the language first and then shows only that language's formats (plus any with no language).
+  const allPublicOptions = isOptionsParent(product) && Array.isArray(product.publicOptions) ? product.publicOptions : [];
+  const languages = optionLanguages(allPublicOptions);
+  const hasLanguagePicker = languages.length >= 2;
+  const selectedOptionEntry = allPublicOptions.find((o) => String(o?.product?._id || "") === selectedOptionId) || null;
+  const languageOf = (value) => languages.find((l) => l.toLowerCase() === String(value || "").trim().toLowerCase()) || "";
+  const selectedLanguage = hasLanguagePicker
+    ? languageOf(selectedOptionEntry?.language) || languageOf(pickedLanguage) || languages[0]
+    : "";
+  const shownFormatOptions = hasLanguagePicker ? optionsForLanguage(allPublicOptions, selectedLanguage) : allPublicOptions;
+  const handleSelectLanguage = (language) => {
+    if (!language || language === selectedLanguage) return;
+    setPickedLanguage(language);
+    // A type for every language (no language of its own, e.g. an Audio Device) stays chosen
+    if (selectedOptionEntry && !String(selectedOptionEntry.language || "").trim()) return;
+    const nextId = optionIdForLanguage(allPublicOptions, language, selectedOptionEntry?.label, formatContext);
+    const next = allPublicOptions.find((o) => String(o?.product?._id || "") === nextId);
+    if (next?.product) handleSelectOption(next.product);
   };
   const extraProductDetails = getExtraProductDetails(product.name);
   // With formats, the details shown are the chosen format's own (e.g. the Kindle edition's
@@ -1732,9 +1765,34 @@ function Product() {
           ) : null}
           {isOptionsParent(product) && Array.isArray(product.publicOptions) && product.publicOptions.length > 0 && (
             <div className="product-format-picker">
-              <div className="product-format-picker-heading">Choose format</div>
+              {hasLanguagePicker ? (
+                <>
+                  <div className="product-format-picker-heading">Choose language</div>
+                  <div className="product-language-picker" role="radiogroup" aria-label="Choose language">
+                    {languages.map((language) => {
+                      const isOn = language === selectedLanguage;
+                      return (
+                        <button
+                          key={language}
+                          type="button"
+                          role="radio"
+                          aria-checked={isOn}
+                          className={`product-language-chip${isOn ? " is-selected" : ""}`}
+                          onClick={() => handleSelectLanguage(language)}
+                        >
+                          {isOn ? <Check size={14} aria-hidden="true" /> : null}
+                          {language}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : null}
+              <div className="product-format-picker-heading">
+                {hasLanguagePicker ? `Choose format · ${selectedLanguage}` : "Choose format"}
+              </div>
               <div className="product-format-picker-options" role="radiogroup" aria-label="Choose format">
-                {orderFormatOptions(product.publicOptions, formatContext).map((option) => {
+                {orderFormatOptions(shownFormatOptions, formatContext).map((option) => {
                   const optProduct = option?.product;
                   const optId = String(optProduct?._id || "");
                   const isSelected = Boolean(optId && optId === selectedOptionId);
@@ -2239,9 +2297,7 @@ function Product() {
         {/* Only facts not already shown at the top of the page (name, rating and reviews are) */}
         {(() => {
           const facts = [];
-          const selectedLabel = isOptionsParent(product)
-            ? (product.publicOptions || []).find((o) => String(o?.product?._id || "") === selectedOptionId)?.label
-            : "";
+          const selectedLabel = isOptionsParent(product) && selectedOptionEntry ? optionDisplayLabel(selectedOptionEntry) : "";
           if (selectedLabel) facts.push({ label: "Format", value: selectedLabel });
           // Stock and category are already shown at the top of the page
           if (isBundle) {
@@ -2270,7 +2326,7 @@ function Product() {
                 <span role="columnheader">Delivery</span>
                 <span role="columnheader">Price</span>
               </div>
-              {orderFormatOptions(product.publicOptions, formatContext).map((option) => {
+              {orderFormatOptions(shownFormatOptions, formatContext).map((option) => {
                 const optProduct = option?.product;
                 const optId = String(optProduct?._id || "");
                 const blurb = getFormatBlurb(option, product.formatNotes, formatTypeNotes[String(optProduct?.formatTypeKey || "")] || "");
@@ -2941,9 +2997,7 @@ function Product() {
       {/* Slim buy bar, so Add to Cart stays within reach while reading the rest of the page */}
       {buyProduct && !isKindleBook && buyProduct.productType !== "bulk" ? (() => {
         const cannotBuy = (buyProduct.isDigital !== true && buyProduct.stock === 0) || digitalOwnership.blocked || isIntlPhysicalRestricted;
-        const chosenLabel = isOptionsParent(product)
-          ? (product.publicOptions || []).find((o) => String(o?.product?._id || "") === selectedOptionId)?.label
-          : "";
+        const chosenLabel = isOptionsParent(product) && selectedOptionEntry ? optionDisplayLabel(selectedOptionEntry) : "";
         return (
           <div className={`product-buybar${showBuyBar ? " is-visible" : ""}`} aria-hidden={!showBuyBar} role="region" aria-label="Quick buy">
             <div className="product-buybar-inner">

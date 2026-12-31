@@ -963,6 +963,7 @@ async function resolveLinkedOptions(raw, selfId = "") {
     linked: norm.options.map((o, i) => ({
       product: String(o.product),
       label: o.label,
+      language: o.language || "",
       ...(Number.isFinite(positions[i]) ? { position: positions[i] } : {})
     })),
     error: ""
@@ -1008,8 +1009,10 @@ async function reconcileSingleFormats(parent, formats, linked, actor = {}) {
 
   const prevOptions = Array.isArray(parentPlain.options) ? parentPlain.options : [];
   const prevIndex = new Map(prevOptions.map((o, i) => [String(o?.product?._id || o?.product || ""), i]));
+  // Each type's language as saved before (kept when a save doesn't send one, e.g. Group Products)
+  const prevLanguage = new Map(prevOptions.map((o) => [String(o?.product?._id || o?.product || ""), String(o?.language || "")]));
   const prevLinked = prevOptions
-    .map((o) => ({ product: String(o?.product?._id || o?.product || ""), label: o?.label || "" }))
+    .map((o) => ({ product: String(o?.product?._id || o?.product || ""), label: o?.label || "", language: String(o?.language || "") }))
     .filter((o) => o.product && !childIds.has(o.product))
     .map((o) => ({ ...o, position: prevIndex.get(o.product) }));
 
@@ -1074,12 +1077,14 @@ async function reconcileSingleFormats(parent, formats, linked, actor = {}) {
     ...generated.map(({ format, child }, i) => ({
       product: child._id,
       label: format.label,
+      language: format.language !== undefined ? String(format.language || "") : prevLanguage.get(String(child._id)) || "",
       position: at(format.position, i),
       doc: child.toObject ? child.toObject() : child
     })),
     ...linkedList.map((l, i) => ({
       product: l.product,
       label: l.label,
+      language: l.language !== undefined ? String(l.language || "") : prevLanguage.get(String(l.product)) || "",
       position: at(l.position, 1000 + i),
       doc: linkedById.get(String(l.product))
     }))
@@ -1099,13 +1104,14 @@ async function reconcileSingleFormats(parent, formats, linked, actor = {}) {
       length: Number(format.length) || 0,
       width: Number(format.width) || 0,
       height: Number(format.height) || 0,
+      language: format.language !== undefined ? String(format.language || "") : prevLanguage.get(String(child._id)) || "",
       product: child._id
     }))
   };
   if (entries.length > 0) {
     const docs = entries.map((e) => e.doc).filter(Boolean);
     update.hasOptions = true;
-    update.options = entries.map((e) => ({ product: e.product, label: e.label }));
+    update.options = entries.map((e) => ({ product: e.product, label: e.label, language: e.language || "" }));
     const pricing = pickPricingFromOptions(docs);
     if (pricing) {
       update.price = pricing.price;
