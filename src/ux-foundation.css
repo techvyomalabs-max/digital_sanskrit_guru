@@ -82,6 +82,12 @@ html {
   text-size-adjust: 100%;
 }
 
+/* The header search sits in the sticky header, well inside that 140px. Without this the
+   browser scrolls the page up on every keystroke trying to give the box room it never gets. */
+html:has(.navbar-search:focus) {
+  scroll-padding-top: 0;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--site-link, #0f62b3) 24%, transparent);
 }

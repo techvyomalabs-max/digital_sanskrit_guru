@@ -705,9 +705,13 @@ function Navbar({ bannerActive = false }) {
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
                       if (isOnDemandSearch) {
-                        // Results update on the page as you type
+                        // Results update on the page as you type; keepScroll stops each keystroke
+                        // from sending the page back to the top
                         const q = e.target.value.trim();
-                        navigate(q ? `/ondemand?q=${encodeURIComponent(q)}` : "/ondemand", { replace: true });
+                        navigate(q ? `/ondemand?q=${encodeURIComponent(q)}` : "/ondemand", {
+                          replace: true,
+                          state: { keepScroll: true }
+                        });
                         return;
                       }
                       if (!hasLoadedCatalog.current) loadCatalog();
