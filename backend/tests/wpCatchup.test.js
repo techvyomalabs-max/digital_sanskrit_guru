@@ -4,6 +4,8 @@ const {
   mapWpStatus,
   isRealOrderStatus,
   toDate,
+  fromUnix,
+  idForJoinDate,
   orderFromPostMeta,
   orderFromHpos,
   buildWpOrderDoc,
@@ -100,6 +102,38 @@ test("wp catch-up: an HPOS (wp_wc_orders) order reads its addresses and totals",
   assert.equal(doc.shipping.name, "Jane Doe");
   assert.equal(doc.items.length, 1);
   assert.equal(doc.items[0].name, "WooCommerce Order #9200");
+});
+
+test("wp catch-up: paid and completed dates are WordPress's own; the order date is only a fallback", () => {
+  const row = { ID: 1, post_status: "wc-completed", post_date_gmt: "2026-09-02 05:00:00" };
+  const paid = Date.UTC(2026, 8, 2, 5, 3) / 1000;
+  const completed = Date.UTC(2026, 8, 5, 9, 0) / 1000;
+  const doc = buildWpOrderDoc(orderFromPostMeta(row, { _date_paid: String(paid), _date_completed: String(completed) }));
+  assert.equal(doc.wpPaidAt.toISOString(), "2026-09-02T05:03:00.000Z");
+  assert.equal(doc.wpDeliveredAt.toISOString(), "2026-09-05T09:00:00.000Z");
+  assert.equal(doc.wpCreatedAt.toISOString(), "2026-09-02T05:00:00.000Z");
+
+  const noDates = buildWpOrderDoc(orderFromPostMeta(row, { _date_completed: "" }));
+  assert.equal(noDates.wpDeliveredAt.toISOString(), "2026-09-02T05:00:00.000Z");
+  // a cancelled order is never "delivered", even with a completed date left on it
+  const cancelled = buildWpOrderDoc(orderFromPostMeta({ ...row, post_status: "wc-cancelled" }, { _date_completed: String(completed) }));
+  assert.equal(cancelled.wpDeliveredAt, null);
+
+  const hpos = buildWpOrderDoc(orderFromHpos({ id: 2, status: "wc-completed", date_created_gmt: "2026-09-02 05:00:00" }, [], { date_completed_gmt: "2026-09-06 01:00:00" }));
+  assert.equal(hpos.wpDeliveredAt.toISOString(), "2026-09-06T01:00:00.000Z");
+  assert.equal(fromUnix("0"), null);
+});
+
+test("wp catch-up: a customer's _id carries the day they registered on WordPress", () => {
+  const when = new Date("2026-10-01T08:00:00Z");
+  const id = idForJoinDate(when);
+  assert.match(id, /^[0-9a-f]{24}$/);
+  assert.equal(parseInt(id.slice(0, 8), 16) * 1000, when.getTime());
+  assert.notEqual(id, idForJoinDate(when));
+  assert.equal(idForJoinDate(null), null);
+  const c = buildCustomerDoc({ user_email: "a@example.com", user_registered: "2026-10-01 08:00:00" });
+  assert.equal(parseInt(c._id.slice(0, 8), 16) * 1000, when.getTime());
+  assert.equal("_id" in buildCustomerDoc({ user_email: "a@example.com", user_registered: "0000-00-00 00:00:00" }), false);
 });
 
 test("wp catch-up: customers get the legacy login; writes only ever insert", () => {
