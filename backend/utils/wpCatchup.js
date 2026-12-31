@@ -2,6 +2,8 @@
 // WooCommerce database into DSG's WP Archive orders (WpOrder) and customer accounts.
 // No database access here, so it can be tested on its own.
 
+const crypto = require("crypto");
+
 const LEGACY_PASSWORD_HASH = "$2a$10$dummyLegacyImportedPasswordHashDoNotUseDirectly";
 
 // WooCommerce order status -> DSG status, as in the original migrate-wp-archive.js
@@ -36,10 +38,24 @@ function toDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// WooCommerce order meta keeps the paid and completed times as Unix seconds
+function fromUnix(value) {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : null;
+}
+
+// DSG reads a customer's join date from the time inside their _id, so an old customer
+// gets an _id made from the day they registered on WordPress. The rest is random.
+function idForJoinDate(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime()) || date.getTime() <= 0) return null;
+  const seconds = Math.floor(date.getTime() / 1000).toString(16).padStart(8, "0");
+  return seconds + crypto.randomBytes(8).toString("hex");
+}
+
 /**
  * One order, read from either WooCommerce storage, in a common shape:
  * { id, status, dateGmt, email, billing:{...}, shipping:{...}, total, tax, shippingTotal,
- *   discount, currency, paymentMethod, transactionId, couponCode }
+ *   discount, currency, paymentMethod, transactionId, couponCode, paidAt, completedAt }
  * billing/shipping: { firstName, lastName, address1, address2, city, state, postcode, country, phone, email }
  */
 function orderFromPostMeta(post, meta = {}) {
@@ -70,7 +86,9 @@ function orderFromPostMeta(post, meta = {}) {
     currency: clean(m._order_currency) || "INR",
     paymentMethod: clean(m._payment_method_title) || clean(m._payment_method),
     transactionId: clean(m._transaction_id),
-    couponCode: ""
+    couponCode: "",
+    paidAt: fromUnix(m._date_paid),
+    completedAt: fromUnix(m._date_completed)
   };
 }
 
@@ -107,7 +125,9 @@ function orderFromHpos(row, addresses = [], operational = {}) {
     currency: clean(row.currency) || "INR",
     paymentMethod: clean(row.payment_method_title) || clean(row.payment_method),
     transactionId: clean(row.transaction_id),
-    couponCode: ""
+    couponCode: "",
+    paidAt: toDate(op.date_paid_gmt),
+    completedAt: toDate(op.date_completed_gmt)
   };
 }
 
@@ -199,8 +219,8 @@ function buildWpOrderDoc(order, lineItems = [], { products, wpTitles, usersByEma
     },
     currencyDisplay: { currency: (order.currency || "INR").toUpperCase(), amount: order.total, detectedCountry: country },
     wpCreatedAt: orderDate,
-    wpPaidAt: paymentStatus === "Paid" ? orderDate : null,
-    wpDeliveredAt: status === "Delivered" ? orderDate : null
+    wpPaidAt: paymentStatus === "Paid" ? order.paidAt || orderDate : null,
+    wpDeliveredAt: status === "Delivered" ? order.completedAt || orderDate : null
   };
 }
 
@@ -211,13 +231,16 @@ function buildCustomerDoc(userRow, meta = {}) {
   const first = clean(meta.first_name);
   const last = clean(meta.last_name);
   const name = (first || last ? `${first} ${last}`.trim() : clean(userRow.display_name) || clean(userRow.user_login)) || "Sanskrit Learner";
+  const registered = toDate(userRow.user_registered);
+  const id = idForJoinDate(registered);
   return {
+    ...(id ? { _id: id } : {}),
     name,
     email,
     password: LEGACY_PASSWORD_HASH,
     role: "customer",
     phone: clean(meta.billing_phone),
-    createdAt: toDate(userRow.user_registered) || new Date()
+    createdAt: registered || new Date()
   };
 }
 
@@ -229,6 +252,8 @@ module.exports = {
   mapWpStatus,
   isRealOrderStatus,
   toDate,
+  fromUnix,
+  idForJoinDate,
   orderFromPostMeta,
   orderFromHpos,
   buildWpOrderDoc,
