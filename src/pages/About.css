@@ -130,6 +130,14 @@
   color: var(--site-link);
 }
 
+/* The note under the vision explaining 3S */
+.about-card p.about-vision-note {
+  margin-top: 8px;
+  font-size: 0.88rem;
+  font-style: italic;
+  color: var(--site-text-muted, #64748b);
+}
+
 /* Pillars Section */
 .about-pillars {
   display: grid;
