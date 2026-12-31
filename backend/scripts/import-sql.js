@@ -3,6 +3,7 @@ const zlib = require("zlib");
 const path = require("path");
 const { spawn, execSync } = require("child_process");
 const readline = require("readline");
+const { createDumpLineCleaner } = require("../utils/wpDumpLines");
 
 // The MySQL password comes only from the environment (never written in the code):
 //   PowerShell:  $env:MYSQL_PASSWORD="..."; node backend/scripts/<this script>.js
@@ -46,8 +47,11 @@ async function runImport() {
     { stdio: ["pipe", "inherit", "inherit"] }
   );
 
+  // If MySQL stops on an error, stop reading the file too
+  let mysqlFailed = false;
   mysqlProc.stdin.on("error", (err) => {
-    if (err.code !== "EPIPE") console.error("stdin error:", err);
+    mysqlFailed = true;
+    if (err.code !== "EPIPE" && err.code !== "EOF") console.error("stdin error:", err);
   });
 
   const raw = fs.createReadStream(sqlFilePath);
@@ -58,20 +62,24 @@ async function runImport() {
     crlfDelay: Infinity
   });
 
+  const cleanLine = createDumpLineCleaner((table) => console.log(`Leaving out ${table} (security plugin log, not needed)`));
   let lineCount = 0;
   for await (let line of rl) {
     lineCount++;
-    // Newer MariaDB dumps start with a "sandbox mode" line that the MySQL client rejects
-    if (line.startsWith("/*M!999999\\- enable the sandbox mode")) continue;
-    if (line.includes("_uca1400_ai_ci")) {
-      line = line
-        .replace(/utf8mb3_uca1400_ai_ci/g, "utf8_general_ci")
-        .replace(/utf8mb4_uca1400_ai_ci/g, "utf8mb4_unicode_ci")
-        .replace(/_uca1400_ai_ci/g, "_unicode_ci");
-    }
+    line = cleanLine(line);
+    if (line === null) continue;
+    if (mysqlFailed) break;
     const canWrite = mysqlProc.stdin.write(line + "\n");
     if (!canWrite) {
-      await new Promise((resolve) => mysqlProc.stdin.once("drain", resolve));
+      await new Promise((resolve) => {
+        const go = () => {
+          mysqlProc.stdin.off("drain", go);
+          mysqlProc.stdin.off("close", go);
+          resolve();
+        };
+        mysqlProc.stdin.on("drain", go);
+        mysqlProc.stdin.on("close", go);
+      });
     }
     if (lineCount % 100000 === 0) {
       console.log(`Processed ${lineCount} lines...`);
@@ -84,7 +92,8 @@ async function runImport() {
     if (code === 0) {
       console.log("✅ FULL IMPORT COMPLETED SUCCESSFULLY!");
     } else {
-      console.error(`❌ Import completed with exit code ${code}`);
+      console.error(`❌ IMPORT FAILED (exit code ${code}). See the ERROR line above; the database is incomplete.`);
+      process.exitCode = 1;
     }
   });
 }
