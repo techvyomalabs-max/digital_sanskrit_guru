@@ -51,13 +51,12 @@ lookup("/related", "search", 4000,
     return related.length ? { related } : null;
   });
 
-lookup("/overview", "chat", 12000, overviewToken, message => ({ message }), answer => {
-  const message = typeof answer?.message === "string" && answer.message.trim();
+// The search service decides which titles are navigation. Never retry a
+// missing overview through chat or promote related hits to citations.
+lookup("/overview", "search/overview", 12000, overviewToken, query => ({ query }), answer => {
+  const message = typeof answer?.overview === "string" && answer.overview.trim();
   if (answer?.status !== "ready" || !message || message.length > 4000) return null;
-  const sources = publicReferences([
-    ...(Array.isArray(answer.sources) ? answer.sources : []),
-    ...(Array.isArray(answer.cards) ? answer.cards : [])
-  ]).slice(0, 6);
+  const sources = publicReferences(answer.sources).slice(0, 5);
   return sources.length ? { message, sources } : null;
 });
 
