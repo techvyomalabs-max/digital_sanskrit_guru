@@ -1277,6 +1277,7 @@ router.post("/", protect, admin, (req, res, next) => {
       optionParent: optionsRes.optionParent,
       isDigital,
       skipOwnershipRules: b.skipOwnershipRules === true,
+      bundlePriceManual: String(b.productType || "") === "bundle" && b.bundlePriceManual === true,
       digitalDelivery: deliveryValidation.digitalDelivery,
       externalAccessLink: deliveryValidation.externalAccessLink,
       externalAccessLabel: deliveryValidation.externalAccessLabel,
@@ -1422,6 +1423,9 @@ router.put("/:id", protect, admin, requireAdminPage("products"), largeJson, asyn
         : product.relatedProducts;
     if (req.body.isDigital !== undefined) {
       product.isDigital = req.body.isDigital === true;
+    }
+    if (req.body.bundlePriceManual !== undefined) {
+      product.bundlePriceManual = req.body.bundlePriceManual === true && product.productType === "bundle";
     }
     if (req.body.skipOwnershipRules !== undefined) {
       product.skipOwnershipRules = req.body.skipOwnershipRules === true;
