@@ -9,7 +9,9 @@ const CHATBOT_API_BASE = String(
   .trim()
   .replace(/\/+$/, "");
 
-// localhost is not on the API's allowlist, so development goes through the Vite proxy
+// Browser clients can identify a site, never put a private server key here.
+const publicToken = String(import.meta.env.VITE_CHATBOT_PUBLIC_TOKEN || "").trim();
+// Development goes through the Vite proxy because localhost is not allowlisted.
 const CHAT_ENDPOINT = import.meta.env.DEV ? "/chatbot-api/v1/chat" : `${CHATBOT_API_BASE}/v1/chat`;
 
 // The widget is shown in local development, and on a deployed site only when
@@ -44,7 +46,10 @@ export async function sendChatMessage(messages, sessionId) {
   try {
     const res = await axios.post(CHAT_ENDPOINT, buildChatRequest(messages, sessionId), {
       baseURL: "", // Not the site's own API, which axios.defaults points at
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(publicToken ? { Authorization: `Bearer ${publicToken}` } : {})
+      },
       timeout: 45000
     });
     return parseChatReply(res.data);

@@ -7,6 +7,7 @@ import {
   CUSTOMER_SEVA_PHONE_DIAL,
   CUSTOMER_SEVA_PHONE_DISPLAY,
   customerSevaWhatsAppUrl,
+  publicMessages,
   parseChatMarkdown
 } from "../../utils/chatbotApi";
 import {
@@ -93,7 +94,8 @@ function welcomeMessage(name) {
 function readStoredConversation() {
   try {
     const parsed = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "null");
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+    const safe = Array.isArray(parsed) ? publicMessages(parsed) : [];
+    return safe.length ? safe : null;
   } catch {
     return null;
   }
@@ -111,7 +113,7 @@ function ChatWidget() {
   const location = useLocation();
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState(() => readStoredConversation() || [welcomeMessage(user?.name)]);
+  const [messages, setMessages] = useState(() => [welcomeMessage(user?.name), ...(readStoredConversation() || [])]);
   const [draft, setDraft] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
@@ -172,7 +174,7 @@ function ChatWidget() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-50)));
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(publicMessages(messages).slice(-50)));
     } catch {
       // Storage can be unavailable (private mode); the chat still works for this visit
     }
