@@ -1,4 +1,5 @@
 const fs = require("fs");
+const zlib = require("zlib");
 const path = require("path");
 const { spawn, execSync } = require("child_process");
 const readline = require("readline");
@@ -14,8 +15,15 @@ function requireMysqlPassword() {
   return value;
 }
 
-const sqlFilePath = "C:/Users/Vyoma-Intern/Downloads/u827042911_fEppv.sql";
-const mysqlBinPath = "C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe";
+// The WordPress dump to load: give its path, e.g.
+//   node backend/scripts/import-sql.js "C:\Users\Vyoma-Intern\Downloads\wp-db-2026-12-31.sql.gz"
+// A .sql or a .sql.gz file both work. With no path, the original Hostinger export is used.
+const sqlFilePath = process.argv[2] || "C:/Users/Vyoma-Intern/Downloads/u827042911_fEppv.sql";
+const mysqlBinPath = process.env.MYSQL_BIN || "C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe";
+if (!fs.existsSync(sqlFilePath)) {
+  console.error(`File not found: ${sqlFilePath}`);
+  process.exit(1);
+}
 const password = requireMysqlPassword();
 
 async function runImport() {
@@ -42,7 +50,9 @@ async function runImport() {
     if (err.code !== "EPIPE") console.error("stdin error:", err);
   });
 
-  const fileStream = fs.createReadStream(sqlFilePath, { encoding: "utf8" });
+  const raw = fs.createReadStream(sqlFilePath);
+  const fileStream = /\.gz$/i.test(sqlFilePath) ? raw.pipe(zlib.createGunzip()) : raw;
+  fileStream.setEncoding("utf8");
   const rl = readline.createInterface({
     input: fileStream,
     crlfDelay: Infinity
@@ -51,6 +61,8 @@ async function runImport() {
   let lineCount = 0;
   for await (let line of rl) {
     lineCount++;
+    // Newer MariaDB dumps start with a "sandbox mode" line that the MySQL client rejects
+    if (line.startsWith("/*M!999999\\- enable the sandbox mode")) continue;
     if (line.includes("_uca1400_ai_ci")) {
       line = line
         .replace(/utf8mb3_uca1400_ai_ci/g, "utf8_general_ci")
