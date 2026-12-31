@@ -41,7 +41,7 @@ test("the request uses the API's field names and sends nothing extra", async () 
     "session-1"
   );
   assert.deepEqual(body, {
-    platform_id: "all",
+    platform_id: "dsg",
     message: "How much are they?",
     session_id: "session-1",
     history: [
@@ -139,4 +139,37 @@ test("order tracking reply gives the Customer Seva WhatsApp number", async () =>
   const whatsapp = reply.links.find((link) => link.to.startsWith("https://wa.me/919480865623?text="));
   assert.ok(whatsapp, "WhatsApp link");
   assert.match(decodeURIComponent(whatsapp.to), /Order number: $/);
+});
+
+test("public policy and course questions reach the store without weakening private routing", async () => {
+  const { getPrivateTopicReply } = await load();
+  for (const text of [
+    "What payment methods are accepted?",
+    "What payment methods do you accept?",
+    "I do not have a credit card. How can I complete my order?",
+    "How can I pay without a credit card?",
+    "Do you have paid courses at Sanskrit From Home?"
+  ]) assert.equal(getPrivateTopicReply(text), null, text);
+  for (const text of [
+    "What payment methods are accepted? My payment failed.",
+    "What payment methods do you accept? name@example.org",
+    "How can I complete my order without a credit card? Order no 123",
+    "What happened to my payment?", "I paid for a course", "DSG123456", "Order #12345",
+    "Order # 123", "My card was declined", "UPI failed", "UPI ID test@bank", "UTR 1234"
+  ]) assert.ok(getPrivateTopicReply(text), text);
+});
+
+test("private exchanges stay out of restored tabs and later requests", async () => {
+  const { publicMessages, buildChatRequest } = await load();
+  const turns = [
+    bot("Namaste Asha", { id: "welcome" }),
+    user("Track my order"), bot("Unmarked legacy tracking reply"),
+    user("My payment failed"), bot("Local reply", { isLocal: true }),
+    user("Help me choose a book"), bot("What level?")
+  ];
+  assert.deepEqual(publicMessages(turns.slice(0, 2)), []);
+  assert.deepEqual(publicMessages(turns), turns.slice(-2));
+  const next = buildChatRequest([...turns, user("Beginner")], "tab");
+  assert.deepEqual(next.history.map(t => t.message), ["Help me choose a book", "What level?"]);
+  assert.equal(next.platform_id, "dsg");
 });

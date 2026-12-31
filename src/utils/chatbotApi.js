@@ -5,8 +5,8 @@
 // order, payment or password data, so those questions are answered here instead and
 // are left out of the history sent with later questions.
 
-// "all" searches the Digital Sanskrit Guru, Vyoma and Sanskrit From Home websites
-export const CHATBOT_PLATFORM_ID = "all";
+// The host is the store. The shared service decides which partners may also answer.
+export const CHATBOT_PLATFORM_ID = "dsg";
 
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_TURNS = 6;
@@ -25,11 +25,20 @@ const ORDER_WHATSAPP_LINK = {
   to: customerSevaWhatsAppUrl("Hello Customer Seva Team, I need help with my order. Order number: ")
 };
 
+// Only whole public questions can override the broad "payment" / "my order"
+// handlers. A personal detail, incident or appended order reference must stay local.
+const PUBLIC_QUESTIONS = [
+  /^(?:what|which) (?:payment (?:methods|options|modes)|modes of payment|ways to pay) (?:are (?:accepted|available|supported)|do you (?:accept|offer|support))$/,
+  /^how can i (?:complete my order|pay) without (?:a )?credit card$/,
+  /^i (?:do not|don't) have (?:a )?credit card how can i (?:complete my order|pay)$/,
+  /^(?:do you (?:have|offer)|are there) (?:any )?paid courses(?: (?:at|on|from) (?:sanskrit from home|sfh))?$/
+];
+
 const PRIVATE_TOPICS = [
   {
     // Personal details typed into the question
-    match: /[^\s@]+@[^\s@]+\.[^\s@]+|(?:\+?\d[\s-]?){10,}/,
-    text: "For your privacy, please don't share email addresses or phone numbers here. Our Customer Seva Team can help you directly.",
+    match: /[^\s@]+@[^\s@]+|(?:\+?\d[\s().-]?){10,}|\b(?:cvv|cvc|utr|txn|transaction id|card number)\b/i,
+    text: "For your privacy, please don't share account or contact details here. Our Customer Seva Team can help you directly.",
     links: [CONTACT_LINK]
   },
   {
@@ -43,19 +52,22 @@ const PRIVATE_TOPICS = [
     links: [{ label: "Open My Digital Library", to: "/my-library" }]
   },
   {
-    match: /\b(payments?|paid|charged|transaction|money (was |got )?deducted)\b/i,
+    match: /\b(payments?|paid|charged|transaction|(?:card|upi|transfer) (?:was |is )?(?:declined|failed|rejected|pending)|money (was |got )?deducted)\b/i,
     text: `I can't see payment details here. Our Customer Seva Team can check this for you: send a WhatsApp message to ${CUSTOMER_SEVA_PHONE_DISPLAY} with your order number.`,
     links: [ORDER_WHATSAPP_LINK, CONTACT_LINK]
   },
   {
-    match: /\b(track|tracking|invoice|my (orders?|parcel|package|delivery)|orders? (status|id|number|no))\b/i,
+    match: /\b(track|tracking|invoice|my (orders?|parcel|package|delivery)|orders? (status|id|number|no)|order\s*#\s*[\w-]+|order\s+\d+|dsg[- ]?\d{3,})\b/i,
     text: `You can see the status and tracking details of every order on your Orders page. If you checked out as a guest, use the link in your order confirmation email. For quick tracking and response, you may also send a WhatsApp message to our Customer Seva Team on ${CUSTOMER_SEVA_PHONE_DISPLAY} with your order number.`,
     links: [{ label: "Go to My Orders", to: "/my-orders" }, ORDER_WHATSAPP_LINK]
   }
 ];
 
 function findPrivateTopic(text) {
-  return PRIVATE_TOPICS.find((topic) => topic.match.test(String(text || "")));
+  const value = String(text || "");
+  const question = value.trim().toLowerCase().replace(/’/g, "'").replace(/[?.!,\s]+/g, " ").trim();
+  if (PUBLIC_QUESTIONS.some(pattern => pattern.test(question))) return undefined;
+  return PRIVATE_TOPICS.find((topic) => topic.match.test(value));
 }
 
 /** Returns a local reply when a question must not go to the chatbot API, else null. */
@@ -64,12 +76,20 @@ export function getPrivateTopicReply(text) {
   return topic ? { text: topic.text, links: topic.links, quickReplies: [] } : null;
 }
 
+// Apply the same rule before rendering a restored tab, writing sessionStorage
+// and building a later request. This also cleans up older unmarked transcripts.
+export function publicMessages(messages) {
+  let privateTurn = false;
+  return messages.filter((message) => {
+    if (!message || typeof message.text !== "string" || message.id === "welcome") return false;
+    if (message.role === "user") privateTurn = Boolean(message.isLocal || findPrivateTopic(message.text));
+    if (privateTurn || message.isError || message.isLocal) return false;
+    return message.role === "user" || message.role === "bot";
+  });
+}
+
 function buildHistory(messages) {
-  return messages
-    .filter((message) => {
-      if (message.id === "welcome" || message.isError || message.isLocal) return false;
-      return message.role === "user" ? !findPrivateTopic(message.text) : message.role === "bot";
-    })
+  return publicMessages(messages)
     .slice(-MAX_HISTORY_TURNS)
     .map((message) => ({
       role: message.role === "user" ? "user" : "assistant",
