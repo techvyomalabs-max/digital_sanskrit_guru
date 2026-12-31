@@ -334,6 +334,7 @@ function normalizeSettings(settings) {
     businessDetails: normalizeBusinessDetails(settings?.businessDetails || {}),
     enableCurrentLocation: settings?.enableCurrentLocation !== false,
     pageToursEnabled: settings?.pageToursEnabled !== false,
+    catalogue: normalizeCatalogue(settings?.catalogue),
     gstPercent: Number(settings?.gstPercent || 0),
     deliveryCharge: Number(settings?.deliveryCharge || 0),
     warehouseLocation: normalizeWarehouseLocation(settings?.warehouseLocation || {}),
@@ -470,6 +471,48 @@ function sanitizeSettingsForResponse(normalized, adminLevel) {
   return normalized;
 }
 
+// The footer catalogue: only an https PDF link on this site's media CDN (or "" for the file that
+// ships with the site) is accepted, so the setting can't point visitors anywhere else.
+function normalizeCatalogue(value) {
+  const c = value && typeof value === "object" ? value : {};
+  return {
+    enabled: c.enabled !== false,
+    url: typeof c.url === "string" ? c.url.trim() : "",
+    fileName: typeof c.fileName === "string" ? c.fileName.trim().slice(0, 120) : "",
+    updatedAt: c.updatedAt ? new Date(c.updatedAt).toISOString() : null
+  };
+}
+
+function isAllowedCatalogueUrl(url) {
+  if (!url) return true;
+  const cdn = String(process.env.MEDIA_CDN_URL || "").trim().replace(/\/+$/, "");
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:" || !/\.pdf$/i.test(parsed.pathname)) return false;
+  return Boolean(cdn) && url.startsWith(`${cdn}/`);
+}
+
+function readCatalogueInput(input, current) {
+  const now = normalizeCatalogue(current);
+  if (!input || typeof input !== "object") return { error: "Invalid catalogue settings." };
+  const next = { ...now };
+  if (typeof input.enabled === "boolean") next.enabled = input.enabled;
+  if (input.url !== undefined) {
+    const url = String(input.url || "").trim();
+    if (!isAllowedCatalogueUrl(url)) return { error: "Upload the catalogue PDF here; other links can't be used." };
+    if (url !== now.url) {
+      next.url = url;
+      next.fileName = url ? String(input.fileName || "").trim().slice(0, 120) : "";
+      next.updatedAt = new Date().toISOString();
+    }
+  }
+  return { catalogue: next };
+}
+
 function buildPublicSettingsPayload(settings) {
   const normalized = normalizeSettings(settings);
   return {
@@ -482,6 +525,7 @@ function buildPublicSettingsPayload(settings) {
     },
     enableCurrentLocation: normalized.enableCurrentLocation,
     pageToursEnabled: normalized.pageToursEnabled,
+    catalogue: { enabled: normalized.catalogue.enabled, url: normalized.catalogue.url },
     gstPercent: normalized.gstPercent,
     deliveryCharge: normalized.deliveryCharge,
     warehouseLocation: normalized.warehouseLocation,
@@ -522,6 +566,9 @@ function summarizeSettingsChanges(previousSettings = {}, nextSettings = {}) {
   }
   if (Boolean(previousSettings?.enableCurrentLocation) !== Boolean(nextSettings?.enableCurrentLocation)) changes.push("current location visibility");
   if ((previousSettings?.pageToursEnabled !== false) !== (nextSettings?.pageToursEnabled !== false)) changes.push("screen tips");
+  if (JSON.stringify(normalizeCatalogue(previousSettings?.catalogue)) !== JSON.stringify(normalizeCatalogue(nextSettings?.catalogue))) {
+    changes.push("footer catalogue");
+  }
   if (Number(previousSettings?.gstPercent || 0) !== Number(nextSettings?.gstPercent || 0)) changes.push("GST");
   if (Number(previousSettings?.deliveryCharge || 0) !== Number(nextSettings?.deliveryCharge || 0)) changes.push("delivery charge");
   if (JSON.stringify(previousSettings?.warehouseLocation || {}) !== JSON.stringify(nextSettings?.warehouseLocation || {})) changes.push("warehouse location");
@@ -588,7 +635,8 @@ const THEME_KEYS = new Set([
   "homeSectionVisibility",
   "collectionFilterVisibility",
   "sponsors",
-  "pageToursEnabled"
+  "pageToursEnabled",
+  "catalogue"
 ]);
 
 const PRICING_KEYS = new Set([
@@ -858,6 +906,11 @@ router.put("/", protect, admin, (req, res, next) => {
   if (typeof req.body?.pageToursEnabled === "boolean") {
     settings.pageToursEnabled = req.body.pageToursEnabled;
   }
+  if (req.body?.catalogue !== undefined) {
+    const result = readCatalogueInput(req.body.catalogue, settings.catalogue);
+    if (result.error) return res.status(400).json({ message: result.error });
+    settings.catalogue = result.catalogue;
+  }
 
   settings.gstPercent = Number.isNaN(rawGst) ? settings.gstPercent : gstPercent;
   settings.deliveryCharge = Number.isNaN(rawDelivery) ? settings.deliveryCharge : deliveryCharge;
@@ -1027,3 +1080,5 @@ router.put("/", protect, admin, (req, res, next) => {
 router.normalizeSettings = normalizeSettings;
 
 module.exports = router;
+module.exports.normalizeCatalogue = normalizeCatalogue;
+module.exports.readCatalogueInput = readCatalogueInput;

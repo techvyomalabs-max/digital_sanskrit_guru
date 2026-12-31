@@ -200,3 +200,43 @@ export async function uploadImageDataUrl(dataUrl, { kind, token } = {}) {
 
   return presignData.publicUrl;
 }
+
+// Uploads a PDF (e.g. the footer catalogue) straight to S3 and returns its public link.
+// Unlike images it isn't converted; the server checks the type and size (catalogue: 30 MB).
+export async function uploadPdfFile(file, { kind, token } = {}) {
+  if (!file) throw new Error("Choose a PDF file.");
+  if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name || "")) {
+    throw new Error("Choose a PDF file.");
+  }
+  const presignRes = await fetch(`${apiBaseUrl || ""}/api/media/presign`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ kind, contentType: "application/pdf" })
+  }).catch(() => {
+    throw new Error("Could not reach the upload service.");
+  });
+  if (presignRes.status === 503) throw new Error("File storage isn't set up on this server yet.");
+  if (!presignRes.ok) {
+    let msg = "Could not prepare the upload.";
+    try {
+      const data = await presignRes.json();
+      if (typeof data?.message === "string") msg = data.message;
+    } catch {
+      // keep the general message
+    }
+    throw new Error(msg);
+  }
+  const presign = await presignRes.json();
+  if (!presign?.url || !presign?.publicUrl) throw new Error("The upload service returned an incomplete answer.");
+
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(presign.fields || {})) formData.append(key, value);
+  formData.append("file", file, "catalogue.pdf");
+  const s3Res = await fetch(presign.url, { method: "POST", body: formData }).catch(() => {
+    throw new Error("Upload failed. Please try again.");
+  });
+  if (!s3Res.ok) {
+    throw new Error(s3Res.status === 400 ? "The file is too big (up to 30 MB) or not a PDF." : "Upload failed. Please try again.");
+  }
+  return presign.publicUrl;
+}

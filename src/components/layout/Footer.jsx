@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { openCookieSettings } from "../../utils/cookieConsent";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -16,6 +16,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { WORKING_OFFICE } from "../../utils/companyInfo";
 import { getTourKeyForPath, requestPageTour } from "../../utils/pageTours";
 import { FacebookIcon, InstagramIcon, LinkedinIcon, XIcon, YoutubeIcon } from "../common/SocialIcons";
+import { catalogueFromSettings, getPublicSettings } from "../../utils/publicSettings";
 import "./Footer.css";
 
 const SOCIAL_LINKS = [
@@ -94,6 +95,21 @@ function Footer() {
   const { user } = useAuth();
   const isCompact = useCompactFooter();
   const [openSection, setOpenSection] = useState(null);
+  // Footer catalogue set in Admin > Theme & Site (hidden, or a newly uploaded PDF)
+  const [catalogue, setCatalogue] = useState(() => catalogueFromSettings(null));
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      getPublicSettings().then((settings) => {
+        if (active) setCatalogue(catalogueFromSettings(settings));
+      });
+    load();
+    window.addEventListener("siteSettingsUpdated", load);
+    return () => {
+      active = false;
+      window.removeEventListener("siteSettingsUpdated", load);
+    };
+  }, []);
 
   const toggleSection = useCallback((id) => {
     setOpenSection((current) => (current === id ? null : id));
@@ -131,7 +147,7 @@ function Footer() {
         </div>
       )}
 
-      <div className="footer-container">
+      <div className={`footer-container${catalogue.enabled ? "" : " no-downloads"}`}>
         <FooterSection {...sectionProps("office")} icon={MapPin} title={WORKING_OFFICE.title}>
           <div className="footer-office-address">
             {WORKING_OFFICE.lines.map((line) => (
@@ -228,20 +244,24 @@ function Footer() {
           </ul>
         </FooterSection>
 
-        <FooterSection {...sectionProps("downloads")} icon={Download} title="Downloads" className="footer-column-downloads">
-          <ul className="footer-nav-list">
-            <li>
-              <a
-                href="/downloads/vyoma-product-publication-catalogue.pdf"
-                download="Vyoma Product and Publication Catalogue.pdf"
-                className="footer-ext-link"
-              >
-                <FileText size={13} />
-                <span>Product & Publication Catalogue</span>
-              </a>
-            </li>
-          </ul>
-        </FooterSection>
+        {catalogue.enabled && (
+          <FooterSection {...sectionProps("downloads")} icon={Download} title="Downloads" className="footer-column-downloads">
+            <ul className="footer-nav-list">
+              <li>
+                <a
+                  href={catalogue.url}
+                  download="Vyoma Product and Publication Catalogue.pdf"
+                  target={catalogue.url.startsWith("http") ? "_blank" : undefined}
+                  rel={catalogue.url.startsWith("http") ? "noopener noreferrer" : undefined}
+                  className="footer-ext-link"
+                >
+                  <FileText size={13} />
+                  <span>Product & Publication Catalogue</span>
+                </a>
+              </li>
+            </ul>
+          </FooterSection>
+        )}
       </div>
 
       <div className="footer-bottom">

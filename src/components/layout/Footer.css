@@ -48,6 +48,14 @@
   box-sizing: border-box;
 }
 
+/* Downloads switched off in admin: four columns, still evenly spaced (wide screens only;
+   narrower screens keep their own column rules below) */
+@media (min-width: 1200px) {
+  .footer-container.no-downloads {
+    grid-template-columns: repeat(4, max-content);
+  }
+}
+
 .footer-column {
   --footer-accent: var(--footer-gold);
   display: flex;

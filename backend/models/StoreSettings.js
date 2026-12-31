@@ -428,6 +428,14 @@ const storeSettingsSchema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
+    // Footer > Downloads > Product & Publication Catalogue. url "" = the file that ships with
+    // the site (public/downloads); enabled false hides the link.
+    catalogue: {
+      enabled: { type: Boolean, default: true },
+      url: { type: String, default: "", trim: true },
+      fileName: { type: String, default: "", trim: true },
+      updatedAt: { type: Date, default: null }
+    },
     gstPercent: {
       type: Number,
       default: 18,

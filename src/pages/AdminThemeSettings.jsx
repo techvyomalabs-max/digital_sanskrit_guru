@@ -4,7 +4,8 @@ import axios from "axios";
 import { AlignLeft, AlignCenter, AlignRight, Sliders, Type, Layout, Sparkles, Flame, Palette, Snowflake, PartyPopper, Image, Film, Camera, Link2, X, Upload, Eye, Monitor, Smartphone, ExternalLink, FolderOpen, Lightbulb, Blend, AppWindow, Zap, Save, Pencil, RotateCcw, Plus, Globe } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useDialog } from "../hooks/useDialog";
-import { uploadImageDataUrl, isUploadedImageUrl } from "../utils/mediaUpload";
+import { uploadImageDataUrl, isUploadedImageUrl, uploadPdfFile } from "../utils/mediaUpload";
+import { DEFAULT_CATALOGUE_URL } from "../utils/publicSettings";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import { applySiteTheme, applySiteBackground, DEFAULT_SITE_BACKGROUND_OPACITY, DEFAULT_SITE_THEME, getSiteThemeOptions, BUILT_IN_THEME_DEFINITIONS } from "../utils/siteTheme";
 import "./AdminShared.css";
@@ -234,6 +235,10 @@ function AdminThemeSettings() {
   const [pageToursEnabled, setPageToursEnabled] = useState(true);
   const [isSavingTips, setIsSavingTips] = useState(false);
   const [tipsMessage, setTipsMessage] = useState("");
+  // Footer > Downloads > Product & Publication Catalogue
+  const [catalogue, setCatalogue] = useState({ enabled: true, url: "", fileName: "", updatedAt: null });
+  const [isSavingCatalogue, setIsSavingCatalogue] = useState(false);
+  const [catalogueMessage, setCatalogueMessage] = useState("");
   const [festiveMessage,       setFestiveMessage]       = useState("");
 
   // Festive banner state
@@ -327,6 +332,7 @@ function AdminThemeSettings() {
       }
       // Load festive animation settings
       setPageToursEnabled(res.data?.pageToursEnabled !== false);
+      if (res.data?.catalogue) setCatalogue({ enabled: true, url: "", fileName: "", updatedAt: null, ...res.data.catalogue });
       if (res.data?.festiveAnimation) {
         setFestiveEnabled(Boolean(res.data.festiveAnimation.enabled));
         setFestiveType(String(res.data.festiveAnimation.type      || "diwali"));
@@ -630,6 +636,36 @@ function AdminThemeSettings() {
       setTipsMessage(err?.response?.data?.message || "Could not save the screen tips setting.");
     } finally {
       setIsSavingTips(false);
+    }
+  };
+
+  const saveCatalogue = async (change, doneMessage) => {
+    setIsSavingCatalogue(true);
+    setCatalogueMessage("");
+    try {
+      const res = await axios.put("/api/settings", { catalogue: change }, { headers: { Authorization: `Bearer ${token}` } });
+      const saved = res.data?.settings?.catalogue || res.data?.catalogue;
+      setCatalogue((current) => (saved ? { ...current, ...saved } : { ...current, ...change }));
+      setCatalogueMessage(doneMessage);
+      window.dispatchEvent(new CustomEvent("siteSettingsUpdated"));
+    } catch (err) {
+      setCatalogueMessage(err?.response?.data?.message || err?.message || "Could not save the catalogue.");
+    } finally {
+      setIsSavingCatalogue(false);
+    }
+  };
+
+  const uploadCatalogue = async (file) => {
+    if (!file) return;
+    setIsSavingCatalogue(true);
+    setCatalogueMessage("Uploading...");
+    try {
+      const url = await uploadPdfFile(file, { kind: "catalogue", token });
+      setIsSavingCatalogue(false);
+      await saveCatalogue({ url, fileName: file.name }, `"${file.name}" is now the catalogue in the footer.`);
+    } catch (err) {
+      setCatalogueMessage(err?.message || "Upload failed.");
+      setIsSavingCatalogue(false);
     }
   };
 
@@ -2069,6 +2105,70 @@ function AdminThemeSettings() {
                 : "New custom themes are saved to store settings and become selectable immediately."}
             </span>
           </div>
+        </section>
+
+        {/* ── Footer Catalogue ── */}
+        <section className="card">
+          <div className="pricing-controls-header">
+            <div>
+              <h3>Footer Catalogue</h3>
+              <p>
+                The &quot;Product &amp; Publication Catalogue&quot; PDF under Downloads in the footer. Upload a new PDF to
+                replace it, go back to the file that came with the site, or hide the link.
+              </p>
+            </div>
+            <span className={`pricing-badge${catalogue.enabled ? " pricing-badge-active" : ""}`}>
+              {catalogue.enabled ? "Shown" : "Hidden"}
+            </span>
+          </div>
+          <p className="admin-catalogue-current">
+            Current file:{" "}
+            <a href={catalogue.url || DEFAULT_CATALOGUE_URL} target="_blank" rel="noopener noreferrer">
+              {catalogue.url ? catalogue.fileName || "Uploaded catalogue" : "The catalogue that came with the site"}
+            </a>
+            {catalogue.url && catalogue.updatedAt ? ` · uploaded ${new Date(catalogue.updatedAt).toLocaleDateString("en-IN")}` : ""}
+          </p>
+          <div className="admin-catalogue-actions">
+            <label className={`pricing-save-btn admin-catalogue-upload${isSavingCatalogue ? " is-disabled" : ""}`}>
+              <Upload size={16} aria-hidden="true" />
+              Upload new PDF
+              <input
+                type="file"
+                accept="application/pdf,.pdf"
+                disabled={isSavingCatalogue}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  uploadCatalogue(file);
+                }}
+              />
+            </label>
+            {catalogue.url ? (
+              <button
+                type="button"
+                className="pricing-link-btn"
+                disabled={isSavingCatalogue}
+                onClick={() => saveCatalogue({ url: "" }, "Back to the catalogue that came with the site.")}
+              >
+                <RotateCcw size={15} aria-hidden="true" /> Use the original file
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="pricing-link-btn"
+              disabled={isSavingCatalogue}
+              onClick={() =>
+                saveCatalogue(
+                  { enabled: !catalogue.enabled },
+                  catalogue.enabled ? "The catalogue link is hidden from the footer." : "The catalogue link is shown in the footer."
+                )
+              }
+            >
+              {catalogue.enabled ? "Hide from footer" : "Show in footer"}
+            </button>
+          </div>
+          <p className="pricing-hint">PDF only, up to 30 MB. The change shows on the site straight away.</p>
+          {catalogueMessage && <p className="pricing-hint">{catalogueMessage}</p>}
         </section>
 
         {/* ── Screen Tips ── */}
