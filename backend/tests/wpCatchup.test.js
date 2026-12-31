@@ -6,6 +6,7 @@ const {
   toDate,
   fromUnix,
   idForJoinDate,
+  calendarShift,
   orderFromPostMeta,
   orderFromHpos,
   buildWpOrderDoc,
@@ -122,6 +123,15 @@ test("wp catch-up: paid and completed dates are WordPress's own; the order date 
   const hpos = buildWpOrderDoc(orderFromHpos({ id: 2, status: "wc-completed", date_created_gmt: "2026-09-02 05:00:00" }, [], { date_completed_gmt: "2026-09-06 01:00:00" }));
   assert.equal(hpos.wpDeliveredAt.toISOString(), "2026-09-06T01:00:00.000Z");
   assert.equal(fromUnix("0"), null);
+});
+
+test("wp catch-up: calendarShift compares Indian days, months and financial years", () => {
+  // 1 April 2:00 AM in India, stored 5½ hours early as 31 March 8:30 PM
+  assert.deepEqual(calendarShift("2026-03-31T15:00:00Z", "2026-03-31T20:30:00Z"), { day: true, month: true, financialYear: true });
+  // 1 January 2:00 AM: a new month, but the same financial year
+  assert.deepEqual(calendarShift("2025-12-31T15:00:00Z", "2025-12-31T20:30:00Z"), { day: true, month: true, financialYear: false });
+  // an afternoon order stays on its day
+  assert.deepEqual(calendarShift("2026-08-10T04:30:00Z", "2026-08-10T10:00:00Z"), { day: false, month: false, financialYear: false });
 });
 
 test("wp catch-up: a customer's _id carries the day they registered on WordPress", () => {
