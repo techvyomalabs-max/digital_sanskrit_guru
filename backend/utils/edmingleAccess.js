@@ -11,7 +11,8 @@
  * Lines without a course id, or where Edmingle fails, stay "Access Pending" for the team,
  * and the reason is written to the admin activity log.
  *
- * Off unless EDMINGLE_AUTO_ACCESS=on (and the EDMINGLE_* connection settings are set).
+ * Off unless EDMINGLE_AUTO_ACCESS=on (and the EDMINGLE_* connection settings are set), and
+ * off while Razorpay uses test keys unless EDMINGLE_ALLOW_TEST_PAYMENTS=on.
  */
 const Order = require("../models/Order");
 const Product = require("../models/Product");
@@ -27,8 +28,19 @@ const ACCESS_NOTE =
   "If you have not set a password there yet, use the email OTP option or \"Forgot password\" on the sign-in page.";
 const SYSTEM_ACTOR = Object.freeze({ id: null, name: "Automatic (Sanskrit From Home)", email: "" });
 
+const isOn = (value) => ["on", "true", "1", "yes"].includes(String(value || "").trim().toLowerCase());
+
+// With Razorpay test keys anyone can "pay" with a test card, so real Sanskrit From Home
+// enrolments would be free. Stays off then, unless EDMINGLE_ALLOW_TEST_PAYMENTS=on is set
+// on purpose (staging, with a test course only).
+function usesTestPayments(env = process.env) {
+  return /^rzp_test_/i.test(String(env.RAZORPAY_KEY_ID || "").trim());
+}
+
 function isAutoAccessEnabled(env = process.env) {
-  return ["on", "true", "1", "yes"].includes(String(env.EDMINGLE_AUTO_ACCESS || "").trim().toLowerCase()) && Boolean(readConfig(env));
+  if (!isOn(env.EDMINGLE_AUTO_ACCESS) || !readConfig(env)) return false;
+  if (usesTestPayments(env) && !isOn(env.EDMINGLE_ALLOW_TEST_PAYMENTS)) return false;
+  return true;
 }
 
 const idOf = (value) => String(value?._id || value || "");
@@ -187,4 +199,4 @@ async function autoGrantEdmingleAccess(orderId, { env = process.env, fetchImpl, 
   return result;
 }
 
-module.exports = { autoGrantEdmingleAccess, isAutoAccessEnabled, coursesForLine, learnerForLine, ACCESS_NOTE };
+module.exports = { autoGrantEdmingleAccess, isAutoAccessEnabled, usesTestPayments, coursesForLine, learnerForLine, ACCESS_NOTE };

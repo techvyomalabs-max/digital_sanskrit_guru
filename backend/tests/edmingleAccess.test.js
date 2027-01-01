@@ -155,6 +155,12 @@ describe("Automatic access for a paid order", () => {
 
   const baseOrder = (items) => ({ _id: oid(), user: oid(), paymentStatus: "Paid", status: "Pending", refundStatus: "Not Requested", items });
 
+  it("stays off with Razorpay test keys unless test payments are allowed on purpose", () => {
+    assert.equal(isAutoAccessEnabled({ ...ENV, RAZORPAY_KEY_ID: "rzp_test_abc" }), false);
+    assert.equal(isAutoAccessEnabled({ ...ENV, RAZORPAY_KEY_ID: "rzp_test_abc", EDMINGLE_ALLOW_TEST_PAYMENTS: "on" }), true);
+    assert.equal(isAutoAccessEnabled({ ...ENV, RAZORPAY_KEY_ID: "rzp_live_abc" }), true);
+  });
+
   it("is off without EDMINGLE_AUTO_ACCESS=on", async () => {
     assert.equal(isAutoAccessEnabled({ ...ENV, EDMINGLE_AUTO_ACCESS: "" }), false);
     const result = await autoGrantEdmingleAccess(oid(), { env: { ...ENV, EDMINGLE_AUTO_ACCESS: "" } });
