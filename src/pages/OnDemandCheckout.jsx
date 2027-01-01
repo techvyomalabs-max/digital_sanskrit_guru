@@ -18,6 +18,8 @@ import { refreshOnDemandCart } from "../utils/onDemandCart";
 
 const EMPTY_ADDRESS = { name: "", phone: "", address: "", landmark: "", city: "", state: "", pincode: "", country: "India" };
 const INDIAN_STATES = getStatesForCountry("India");
+// A new address starts with the signed-in customer's own name and phone; both can be changed
+const newAddress = (user) => ({ ...EMPTY_ADDRESS, name: user?.name || "", phone: user?.phone || "" });
 
 // Saved states can be typed differently ("karnataka", "Karnataka "); use the list's spelling
 const matchState = (raw) => {
@@ -50,7 +52,7 @@ function OnDemandCheckout() {
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [choosing, setChoosing] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [draft, setDraft] = useState(EMPTY_ADDRESS);
+  const [draft, setDraft] = useState(() => newAddress(user));
   const [formError, setFormError] = useState("");
   const [savingAddress, setSavingAddress] = useState(false);
   const [gstInfo, setGstInfo] = useState({ enabled: false, gstin: "", businessName: "" });
@@ -135,7 +137,7 @@ function OnDemandCheckout() {
   };
 
   const openForm = (from = null) => {
-    setDraft(from ? asShipping(from) : { ...EMPTY_ADDRESS, name: user?.name || "", phone: user?.phone || "" });
+    setDraft(from ? asShipping(from) : newAddress(user));
     setFormError("");
     setShowForm(true);
   };
@@ -268,8 +270,12 @@ function OnDemandCheckout() {
   }
 
   const lines = quote?.lines || [];
+  // Delivery is part of the total only once the price for this address has arrived
+  const deliveryKnown = shippingReady && Boolean(quote) && answeredFor?.shipTo === shipTo;
+  // Not while the saved addresses are still loading
+  const needsAddress = !shippingReady && (showForm || Boolean(selected));
   const itemCount = lines.reduce((n, l) => n + (Number(l.quantity) || 1), 0);
-  const payLabel = paying ? "Processing..." : quoting && !quote ? "Calculating Total..." : quote ? `Pay ${money(quote.total)}` : "Pay";
+  const payLabel = paying ? "Processing..." : quoting && !quote ? "Calculating Total..." : deliveryKnown ? `Pay ${money(quote.total)}` : "Pay";
 
   return (
     <div className="checkout-page od-checkout">
@@ -480,6 +486,8 @@ function OnDemandCheckout() {
                   <span>
                     {!shippingReady ? (
                       <strong>Choose an address</strong>
+                    ) : !deliveryKnown ? (
+                      <strong>Working out…</strong>
                     ) : Number(quote.deliveryCharge) === 0 ? (
                       <strong className="delivery-free-badge">FREE</strong>
                     ) : (
@@ -496,10 +504,10 @@ function OnDemandCheckout() {
               </div>
               <div className="checkout-summary-grand-total">
                 <div className="grand-total-left">
-                  <span className="grand-total-label">Order total (inclusive of all taxes)</span>
-                  <span className="grand-total-tax-note">Includes GST of {money(quote.gstAmount)}</span>
+                  <span className="grand-total-label">{deliveryKnown ? "Order total (inclusive of all taxes)" : "Total before delivery"}</span>
+                  {deliveryKnown || !quote.deliveryCharge ? <span className="grand-total-tax-note">Includes GST of {money(quote.gstAmount)}</span> : null}
                 </div>
-                <span className="grand-total-val">{money(quote.total)}</span>
+                <span className="grand-total-val">{money(deliveryKnown ? quote.total : quote.subtotal)}</span>
               </div>
             </>
           ) : null}
@@ -510,11 +518,12 @@ function OnDemandCheckout() {
             <button type="button" className="od-btn od-checkout-retry" onClick={retryQuote} disabled={quoting}>{quoting ? "Trying again…" : "Try again"}</button>
           ) : null}
 
-          <button type="button" className="pay-now-btn" onClick={pay} disabled={paying || quoting || !quote || !shippingReady}>
+          <button type="button" className="pay-now-btn" onClick={pay} disabled={paying || quoting || !quote || !shippingReady} aria-describedby={needsAddress ? "od-pay-hint" : undefined}>
             <Lock size={16} />
             <span>{payLabel}</span>
             <ArrowRight size={16} />
           </button>
+          {needsAddress ? <p id="od-pay-hint" className="od-pay-hint">Save your delivery address to continue.</p> : null}
           <p className="checkout-policy-note">Your payment is processed securely via Razorpay. Order is confirmed immediately upon payment.</p>
         </aside>
       </div>

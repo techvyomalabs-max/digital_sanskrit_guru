@@ -1481,6 +1481,14 @@ body.od-modal-open {
   margin-bottom: var(--space-3, 12px);
 }
 
+.od-pay-hint {
+  margin: 0 0 var(--space-3, 12px);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--site-text, #0f172a);
+}
+
 .od-btn-secondary-full {
   width: 100%;
   margin-top: 8px;
