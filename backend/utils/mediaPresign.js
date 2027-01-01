@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
-const { S3Client, GetObjectCommand } = require("@aws-sdk/client-s3");
+const { S3Client, GetObjectCommand, PutObjectCommand } = require("@aws-sdk/client-s3");
 const { createPresignedPost } = require("@aws-sdk/s3-presigned-post");
 
 // "return-evidence": customers' photos of a damaged or defective item (see orderRoutes). These
@@ -205,7 +205,36 @@ async function getPrivateObject(key) {
   return { body: out.Body, contentType: out.ContentType || "application/octet-stream", contentLength: out.ContentLength };
 }
 
+/**
+ * Stores a file the server itself fetched (e.g. a Sanskrit From Home course picture) as a
+ * public media file and returns its CDN link. Same key rules as browser uploads.
+ */
+async function putPublicObject({ kind, contentType, body } = {}) {
+  if (PRIVATE_KINDS.has(kind)) {
+    const err = new Error("Private files can't be stored this way.");
+    err.status = 400;
+    throw err;
+  }
+  const config = getMediaConfig();
+  if (!config.configured) {
+    const err = new Error("Image storage is not configured yet.");
+    err.status = 503;
+    throw err;
+  }
+  const key = buildObjectKey({ prefix: config.prefix, kind, contentType });
+  const s3Client = new S3Client({
+    region: config.region,
+    credentials: {
+      accessKeyId: (process.env.AWS_ACCESS_KEY_ID || "").trim(),
+      secretAccessKey: (process.env.AWS_SECRET_ACCESS_KEY || "").trim()
+    }
+  });
+  await s3Client.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: body, ContentType: contentType, CacheControl: "public, max-age=31536000, immutable" }));
+  return `${config.mediaCdnUrl}/${key}`;
+}
+
 module.exports = {
+  putPublicObject,
   isReturnEvidenceKey,
   isPrintFileKey,
   KIND_RULES,

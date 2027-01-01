@@ -15,7 +15,8 @@ const { computeOnDemandFinance, onDemandFinanceCsv, parsePeriod, parseFilters, f
 const { dailySales, dailySalesCsv, reconcile, reconcileCsv, fetchRazorpay, cachedCheck, keepCheck } = require("../utils/onDemandReconcile");
 const { parseReportRange } = require("../utils/signupReport");
 const { savePrintFile, adoptUploadedPrintFile } = require("../utils/printFiles");
-const { createPresignedUpload, getMediaConfig, isPrintFileKey } = require("../utils/mediaPresign");
+const { createPresignedUpload, getMediaConfig, isPrintFileKey, putPublicObject } = require("../utils/mediaPresign");
+const { listSfhCourses, searchSfhCourses, findSfhCourse, copyCourseImage } = require("../utils/sfhCourses");
 const { logPrinterEvent } = require("../utils/printerAccess");
 const StoreSettings = require("../models/StoreSettings");
 const User = require("../models/User");
@@ -807,6 +808,51 @@ function cleanSale(body, price, errors) {
   if (start && end && end <= start) errors.push("The sale must end after it starts.");
   return { price: salePrice, start: start || null, end: end || null };
 }
+
+// ── Fill an OnDemand product from a Sanskrit From Home course ──────────────────
+// Search by course id, SFH web address or name (our organisation's courses only)
+router.get("/admin/sfh-courses", adminOnly, async (req, res) => {
+  try {
+    const courses = await listSfhCourses();
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ courses: searchSfhCourses(courses, String(req.query?.q || "").slice(0, 200), 20) });
+  } catch (err) {
+    return res.status(502).json({ message: err?.message || "Could not load Sanskrit From Home courses." });
+  }
+});
+
+// The form values for one course; its picture is copied into DSG's media storage
+router.post("/admin/sfh-courses/:courseId/fill", adminOnly, async (req, res) => {
+  try {
+    const course = findSfhCourse(await listSfhCourses(), String(req.params.courseId || "").slice(0, 300));
+    if (!course) return res.status(404).json({ message: "No Sanskrit From Home course with that ID." });
+
+    let image = "";
+    let imageNote = "";
+    if (course.imageUrl) {
+      try {
+        image = await copyCourseImage(course.imageUrl, { store: putPublicObject });
+      } catch (err) {
+        imageNote = err?.message || "The picture could not be copied";
+      }
+    }
+    return res.json({
+      bundleId: course.bundleId,
+      name: course.name,
+      description: course.description,
+      teacherName: course.teacherName,
+      level: course.level,
+      sfhLevel: course.sfhLevel,
+      genre: course.genre,
+      aboutPoints: course.aboutPoints,
+      status: course.status,
+      image,
+      imageNote
+    });
+  } catch (err) {
+    return res.status(502).json({ message: err?.message || "Could not load the Sanskrit From Home course." });
+  }
+});
 
 router.get("/admin/products", adminOnly, async (req, res) => {
   try {
