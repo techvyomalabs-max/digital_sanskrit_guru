@@ -137,6 +137,55 @@
   font-weight: 600;
 }
 
+/* The 3S circle above the list */
+.about-3s-diagram {
+  display: block;
+  width: min(260px, 100%);
+  height: auto;
+  margin: 0 auto var(--space-4);
+}
+
+.three-s-segment {
+  stroke: var(--site-surface, #fff);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.three-s-segment--a {
+  fill: var(--site-link);
+}
+
+.three-s-segment--b {
+  fill: color-mix(in srgb, var(--site-link) 80%, var(--site-text));
+}
+
+.three-s-segment--c {
+  fill: color-mix(in srgb, var(--site-link) 58%, var(--site-text));
+}
+
+.three-s-ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--site-link) 55%, var(--site-border));
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.three-s-arrowhead {
+  fill: color-mix(in srgb, var(--site-link) 55%, var(--site-border));
+}
+
+.three-s-label {
+  fill: #fff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.three-s-label-number {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
 /* The three S's under the vision */
 .about-3s {
   list-style: none;

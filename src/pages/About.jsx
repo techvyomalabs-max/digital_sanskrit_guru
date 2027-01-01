@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Card } from "primereact/card";
 import { ArrowRight, BookOpen, Boxes, Compass, Cpu, Eye, Headphones, Layers, MonitorPlay, Music, Sparkles, Target, Users } from "lucide-react";
 import CountUp from "../components/common/CountUp";
+import ThreeSCycle from "../components/about/ThreeSCycle";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { formatCount, VYOMA_FOUNDED_YEAR } from "../data/communityStats";
 import { useCommunityStats } from "../hooks/useCommunityStats";
@@ -121,6 +122,7 @@ function About() {
             }
           >
             <p className="about-vision-statement">&ldquo;To transform every individual through &lsquo;3S*&rsquo; consciousness&rdquo;</p>
+            <ThreeSCycle className="about-3s-diagram" />
             <ol className="about-3s">
               {THREE_S.map((item) => (
                 <li key={item.name}>
