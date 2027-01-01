@@ -55,7 +55,8 @@ function OnDemandCheckout() {
   const [savingAddress, setSavingAddress] = useState(false);
   const [gstInfo, setGstInfo] = useState({ enabled: false, gstin: "", businessName: "" });
   const [quote, setQuote] = useState(null);
-  const [quoting, setQuoting] = useState(false);
+  const [answeredFor, setAnsweredFor] = useState(null); // what the last price answer (or failure) was for
+  const [quoteTry, setQuoteTry] = useState(0); // "Try again" after a failed price request
   const [paying, setPaying] = useState(false);
   const [message, setMessage] = useState("");
   const [placedId, setPlacedId] = useState("");
@@ -82,24 +83,35 @@ function OnDemandCheckout() {
   const shipping = useMemo(() => (selected ? asShipping(selected) : null), [selected]);
   const abroad = Boolean(selected?.country) && !/^india$/i.test(selected.country);
   const shippingReady = Boolean(shipping) && !abroad && isComplete(shipping);
+  const shipTo = shippingReady ? shipping : undefined;
+  // From the moment the bundle or address changes until its price arrives, so an old total can't be paid
+  const quoting = !(answeredFor && answeredFor.selection === selection && answeredFor.shipTo === shipTo && answeredFor.quoteTry === quoteTry);
 
   // The price with delivery, worked out again by the server for the chosen address
   useEffect(() => {
     if (!selection || !token) return undefined;
     let active = true;
     const timer = setTimeout(() => {
-      setQuoting(true);
       axios
-        .post("/api/ondemand/quote", { selection, shipping: shippingReady ? shipping : undefined }, auth())
+        .post("/api/ondemand/quote", { selection, shipping: shipTo }, auth())
         .then(({ data }) => active && (setQuote(data), setMessage("")))
-        .catch((err) => active && setMessage(err?.response?.data?.message || "We couldn't work out the price."))
-        .finally(() => active && setQuoting(false));
+        .catch((err) => {
+          if (!active) return;
+          setQuote(null); // the last total may be wrong now: don't show it or let it be paid
+          setMessage(err?.response?.data?.message || "We couldn't work out the price.");
+        })
+        .finally(() => active && setAnsweredFor({ selection, shipTo, quoteTry }));
     }, 250);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [auth, selection, shipping, shippingReady, token]);
+  }, [auth, selection, shipTo, quoteTry, token]);
+
+  const retryQuote = () => {
+    setMessage("");
+    setQuoteTry((n) => n + 1);
+  };
 
   const setDraftField = (key) => (event) => setDraft((prev) => ({ ...prev, [key]: event.target.value }));
   const [pinNote, setPinNote] = useState("");
@@ -284,8 +296,6 @@ function OnDemandCheckout() {
           )}
         </div>
       </div>
-
-      {message ? <div className="checkout-feedback" role="alert">{message}</div> : null}
 
       <div className="checkout-container">
         <section className="checkout-main">
@@ -492,6 +502,12 @@ function OnDemandCheckout() {
                 <span className="grand-total-val">{money(quote.total)}</span>
               </div>
             </>
+          ) : null}
+
+          {/* Next to Pay, so it's on screen when Pay is pressed on a phone */}
+          {message ? <div className="checkout-feedback" role="alert">{message}</div> : null}
+          {!quote && answeredFor ? (
+            <button type="button" className="od-btn od-checkout-retry" onClick={retryQuote} disabled={quoting}>{quoting ? "Trying again…" : "Try again"}</button>
           ) : null}
 
           <button type="button" className="pay-now-btn" onClick={pay} disabled={paying || quoting || !quote || !shippingReady}>
