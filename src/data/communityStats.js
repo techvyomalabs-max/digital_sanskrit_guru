@@ -1,6 +1,6 @@
-// DSG's public figures. Learners and courses now come live from Edmingle (see
+// DSG's public figures. Learners and courses now come live from Sanskrit From Home (see
 // hooks/useCommunityStats.js and backend/utils/edmingleStats.js); the two numbers below
-// are only shown until that answer arrives, or if Edmingle isn't set up or is down.
+// are only shown until that answer arrives, or if it is down.
 export const LEARNERS_WORLDWIDE = 165000;
 export const SANSKRIT_COURSES = 500;
 // Our Mission on the About Us page
