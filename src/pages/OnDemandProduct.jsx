@@ -23,7 +23,6 @@ import {
   pickStorage,
   storageGb,
   trailerEmbed, setPendingAction, takePendingAction } from "../utils/onDemand";
-import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import { OnDemandCoursesPicker } from "./OnDemandCourses";
 import "./Product.css";
 import "./OnDemand.css";
@@ -353,7 +352,6 @@ function OnDemandProduct() {
               <span>({product.reviewsCount} {product.reviewsCount === 1 ? "review" : "reviews"})</span>
             </a>
           ) : null}
-          <OnDemandSteps current={1} />
           <hr />
           <div className="price-block">
             <p className="price">{formatRupees(product.price)}</p>
