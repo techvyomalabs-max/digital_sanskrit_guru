@@ -1,11 +1,36 @@
 import { Link } from "react-router-dom";
 import { Card } from "primereact/card";
-import { ArrowRight, BookOpen, Compass, Cpu, Eye, Sparkles, Target, Users } from "lucide-react";
+import { ArrowRight, BookOpen, Boxes, Compass, Cpu, Eye, Headphones, Layers, MonitorPlay, Music, Sparkles, Target, Users } from "lucide-react";
 import CountUp from "../components/common/CountUp";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
 import { formatCount, VYOMA_FOUNDED_YEAR } from "../data/communityStats";
 import { useCommunityStats } from "../hooks/useCommunityStats";
 import "./About.css";
+
+// "What We Bring to the World" (About Us text approved Jan 2027)
+const OFFERINGS = [
+  { title: "Books", text: "", icon: BookOpen },
+  {
+    title: "Bundled Multimedia Products",
+    text: "Available in Web Version and Pen Drive formats, offering an enhanced Sanskrit learning experience.",
+    icon: Layers
+  },
+  {
+    title: "Combo Multimedia Product Bundles",
+    text: "Available in Web Version and Pen Drive formats, curated for specific learning purposes.",
+    icon: Boxes
+  },
+  { title: "Audio Devices", text: "Studio-recorded, high-quality audio content.", icon: Headphones },
+  { title: "Individual Multimedia Products", text: "Available in Web Version and Pen Drive formats.", icon: MonitorPlay },
+  { title: "Individual Audio Products", text: "Available in Web Version.", icon: Music }
+];
+
+// Vyoma Vision: the three S's of '3S' consciousness
+const THREE_S = [
+  { number: 1, name: "Saṃskṛtam", meaning: "Knowledge Parampara", note: "not just a transactional language" },
+  { number: 2, name: "Saṃskṛtiḥ", meaning: "Wellness, Culture & Heritage", note: "not just individual art forms" },
+  { number: 3, name: "Saṃskāraḥ", meaning: "Values & Virtues", note: "not just ritualistic practices, Spiritualistic seeds" }
+];
 
 const communityStatItems = ({ learners, courses }) => [
   { value: learners, suffix: "+", label: "learners worldwide", icon: Users },
@@ -18,7 +43,7 @@ function About() {
   const communityStats = communityStatItems(useCommunityStats());
   useDocumentMetadata(
     "About Us",
-    "Digital Sanskrit Guru is an initiative of Vyoma Linguistic Labs Foundation, a non-profit dedicated to the preservation, learning and promotion of Sanskrit."
+    "Digital Sanskrit Guru (DSG) is an initiative of Vyoma Linguistic Labs Foundation, offering self-paced Sanskrit learning resources and products for every learner, from beginners to advanced, children to senior citizens."
   );
 
   return (
@@ -28,8 +53,9 @@ function About() {
           <span className="about-hero-tagline">Saṃskṛta • Saṃskṛti • Saṃskāra</span>
           <h1>Bringing Sanskrit Closer to Every Learner</h1>
           <p className="about-hero-subtitle">
-            Digital Sanskrit Guru is an initiative of <strong>Vyoma Linguistic Labs Foundation</strong>, a non-profit
-            organisation dedicated to the preservation, learning and promotion of Sanskrit.
+            Digital Sanskrit Guru (DSG) is an initiative of <strong>Vyoma Linguistic Labs Foundation</strong>, offering
+            self-paced learning resources and products. Our offerings are designed to support learners at every stage,
+            from beginners to advanced learners, and across age groups, from children to senior citizens.
           </p>
         </div>
       </section>
@@ -61,6 +87,29 @@ function About() {
           </Card>
         </section>
 
+        <section className="about-offerings" aria-labelledby="about-offerings-title">
+          <h2 id="about-offerings-title" className="about-section-title">What We Bring to the World</h2>
+          <p className="about-section-intro">
+            Digital Sanskrit Guru brings together a wide range of Sanskrit-related products and knowledge resources,
+            including:
+          </p>
+          <ul className="about-offerings-grid">
+            {OFFERINGS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.title} className="about-offering">
+                  <span className="about-offering-icon" aria-hidden="true"><Icon size={22} /></span>
+                  <span className="about-offering-text">
+                    <strong>{item.title}</strong>
+                    {item.text && <span>{item.text}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="about-section-outro">You can explore our products and learn at your own pace.</p>
+        </section>
+
         <section className="about-section vision-mission-grid">
           <Card
             className="about-card vision-card"
@@ -71,8 +120,22 @@ function About() {
               </h2>
             }
           >
-            <p>To transform every individual through &lsquo;3S*&rsquo; consciousness.</p>
-            <p className="about-vision-note">*3S: Saṃskṛta, Saṃskṛti and Saṃskāra</p>
+            <p className="about-vision-statement">&ldquo;To transform every individual through &lsquo;3S*&rsquo; consciousness&rdquo;</p>
+            <ol className="about-3s">
+              {THREE_S.map((item) => (
+                <li key={item.name}>
+                  <span className="about-3s-number" aria-hidden="true">{item.number}</span>
+                  <span className="about-3s-text">
+                    <strong>{item.name}</strong> = {item.meaning}
+                    <span className="about-3s-note">({item.note})</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <p className="about-vision-note">
+              *In line with SDG Goal No. 4: &ldquo;Ensure inclusive and equitable quality education and promote lifelong
+              learning opportunities for all&rdquo;
+            </p>
           </Card>
           <Card
             className="about-card mission-card"
