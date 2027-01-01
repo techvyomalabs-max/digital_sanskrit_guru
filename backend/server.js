@@ -249,8 +249,8 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
   app.use(createRedirectMiddleware(legacyRedirectMap));
 
   // ── robots.txt & sitemap.xml (built from SITE_URL and the live catalog) ────
-  const { injectSeoTags, buildRobotsTxt, buildSitemapXml, isKnownPagePath } = require("./utils/seo");
-  const SITEMAP_CACHE_KEY = "seo:sitemap";
+  const { injectSeoTags, buildRobotsTxt, isKnownPagePath } = require("./utils/seo");
+  const { liveSitemap } = require("./utils/liveSitemap");
 
   app.get("/robots.txt", (req, res) => {
     res.type("text/plain").setHeader("Cache-Control", "public, max-age=3600");
@@ -258,33 +258,19 @@ if (IS_PRODUCTION && cluster.isPrimary && maxWorkers > 1) {
   });
 
   app.get("/sitemap.xml", async (req, res) => {
+    // Never cache a stale product set across workers or serve a static-only
+    // success while the catalogue is offline.
+    res.setHeader("Cache-Control", "no-store");
+    if (!dbConnected) return res.status(503).type("text/plain").send("Sitemap unavailable");
     try {
-      const { appCache } = require("./utils/cache");
-      let xml = appCache.get(SITEMAP_CACHE_KEY);
-      if (!xml) {
-        let products = [];
-        let onDemandProducts = [];
-        if (dbConnected) {
-          const Product = require("./models/Product");
-          products = await Product.find({
-            isDeleted: { $ne: true },
-            hideFromListings: { $ne: true },
-            optionParent: null
-          }).select("_id slug updatedAt").lean();
-          if (isOnDemandEnabled()) {
-            const OnDemandProduct = require("./models/OnDemandProduct");
-            onDemandProducts = await OnDemandProduct.find({ isDeleted: { $ne: true }, active: true, slug: { $type: "string" } })
-              .select("slug updatedAt").limit(1000).lean();
-          }
-        }
-        xml = buildSitemapXml({ products, onDemandProducts });
-        if (dbConnected) appCache.set(SITEMAP_CACHE_KEY, xml, 3600);
-      }
-      res.type("application/xml").setHeader("Cache-Control", "public, max-age=3600");
-      res.send(xml);
-    } catch (error) {
-      console.error("Sitemap build failed:", error?.message || error);
-      res.status(500).type("text/plain").send("Sitemap unavailable");
+      const xml = await liveSitemap({
+        Product: require("./models/Product"),
+        OnDemandProduct: require("./models/OnDemandProduct"),
+        loadSettings: () => require("./utils/onDemandOrders").loadOnDemandSettings()
+      });
+      res.type("application/xml").send(xml);
+    } catch {
+      res.status(503).type("text/plain").send("Sitemap unavailable");
     }
   });
 

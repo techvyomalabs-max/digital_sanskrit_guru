@@ -56,19 +56,21 @@ const CANONICAL_PATHS = {
   "/terms": "/terms-and-conditions"
 };
 
-// Pages listed in the sitemap (main paths only, no aliases)
-const SITEMAP_STATIC_PATHS = [
-  { path: "/", changefreq: "daily", priority: "1.0" },
-  { path: "/collection", changefreq: "daily", priority: "0.9" },
-  { path: "/about", changefreq: "monthly", priority: "0.5" },
-  { path: "/faq", changefreq: "monthly", priority: "0.5" },
-  { path: "/contact", changefreq: "yearly", priority: "0.4" },
-  { path: "/support-us", changefreq: "monthly", priority: "0.4" },
-  { path: "/ondemand", changefreq: "weekly", priority: "0.6" },
-  { path: "/shipping-refund-policy", changefreq: "yearly", priority: "0.3" },
-  { path: "/privacy-policy", changefreq: "yearly", priority: "0.3" },
-  { path: "/terms-and-conditions", changefreq: "yearly", priority: "0.3" }
-];
+// Register new indexable pages once in CANONICAL_PATHS. Redirects never
+// need a second sitemap entry. These hints only affect ranking metadata.
+const SITEMAP_HINTS = {
+  "/": ["daily", "1.0"],
+  "/collection": ["daily", "0.9"],
+  "/about": ["monthly", "0.5"],
+  "/faq": ["monthly", "0.5"],
+  "/contact": ["yearly", "0.4"],
+  "/support-us": ["monthly", "0.4"],
+  "/ondemand": ["weekly", "0.6"]
+};
+const SITEMAP_STATIC_PATHS = [...new Set(Object.values(CANONICAL_PATHS))].map(path => {
+  const [changefreq, priority] = SITEMAP_HINTS[path] || ["yearly", "0.3"];
+  return { path, changefreq, priority };
+});
 
 const PRODUCT_PATH = /^\/product\/([^/]+)$/;
 
@@ -336,12 +338,10 @@ function toDateOnly(value) {
 
 /** products: [{ _id, slug, updatedAt }] — listed, non-deleted main products only.
  *  onDemandProducts: [{ slug, updatedAt }] — shown OnDemand products, at /ondemand/<slug>. */
-function buildSitemapXml({ products = [], onDemandProducts = [], siteUrl = getSeoSiteUrl(), today = new Date() } = {}) {
-  const todayStr = toDateOnly(today);
-  const onDemandOn = isOnDemandEnabled();
+function buildSitemapXml({ products = [], onDemandProducts = [], siteUrl = getSeoSiteUrl(), onDemandAvailable = true } = {}) {
+  const onDemandOn = onDemandAvailable && isOnDemandEnabled();
   const entries = SITEMAP_STATIC_PATHS.filter(({ path }) => onDemandOn || !isOnDemandPagePath(path)).map(({ path, changefreq, priority }) => ({
     loc: `${siteUrl}${path}`,
-    lastmod: todayStr,
     changefreq,
     priority
   }));
@@ -350,7 +350,7 @@ function buildSitemapXml({ products = [], onDemandProducts = [], siteUrl = getSe
     if (!key) continue;
     entries.push({
       loc: `${siteUrl}/product/${encodeURIComponent(key)}`,
-      lastmod: toDateOnly(product.updatedAt) || todayStr,
+      lastmod: toDateOnly(product.updatedAt),
       changefreq: "weekly",
       priority: "0.8"
     });
@@ -360,7 +360,7 @@ function buildSitemapXml({ products = [], onDemandProducts = [], siteUrl = getSe
     if (!key) continue;
     entries.push({
       loc: `${siteUrl}/ondemand/${encodeURIComponent(key)}`,
-      lastmod: toDateOnly(product.updatedAt) || todayStr,
+      lastmod: toDateOnly(product.updatedAt),
       changefreq: "weekly",
       priority: "0.7"
     });

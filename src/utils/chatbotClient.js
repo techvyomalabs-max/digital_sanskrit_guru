@@ -1,6 +1,7 @@
 // Client for the Vyoma chatbot API. The rules for what may be sent live in chatbotApi.js.
 
 import axios from "axios";
+import { chatbotTarget } from "./chatbotTarget.js";
 import { buildChatRequest, getChatErrorMessage, getPrivateTopicReply, parseChatReply } from "./chatbotApi.js";
 
 const CHATBOT_API_BASE = String(
@@ -10,9 +11,11 @@ const CHATBOT_API_BASE = String(
   .replace(/\/+$/, "");
 
 // Browser clients can identify a site, never put a private server key here.
-const publicToken = String(import.meta.env.VITE_CHATBOT_PUBLIC_TOKEN || "").trim();
-// Development goes through the Vite proxy because localhost is not allowlisted.
-const CHAT_ENDPOINT = import.meta.env.DEV ? "/chatbot-api/v1/chat" : `${CHATBOT_API_BASE}/v1/chat`;
+const { url: CHAT_ENDPOINT, token: publicToken } = chatbotTarget(globalThis.location?.origin, {
+  dev: import.meta.env.DEV,
+  apiBase: CHATBOT_API_BASE,
+  token: String(import.meta.env.VITE_CHATBOT_PUBLIC_TOKEN || "").trim()
+});
 
 // The widget is shown in local development, and on a deployed site only when
 // VITE_CHATBOT_ENABLED is "true".

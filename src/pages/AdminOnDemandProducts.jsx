@@ -241,6 +241,78 @@ function AdminOnDemandProducts() {
   const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
   const devices = settings?.devices || [];
 
+  // ── Fill the form from a Sanskrit From Home course (by course ID, link or name) ──
+  const [sfhQuery, setSfhQuery] = useState("");
+  const [sfhResults, setSfhResults] = useState([]);
+  const [sfhSearching, setSfhSearching] = useState(false);
+  const [sfhFilling, setSfhFilling] = useState(0);
+  const [sfhMessage, setSfhMessage] = useState("");
+
+  useEffect(() => {
+    const q = sfhQuery.trim();
+    if (q.length < 2) {
+      setSfhResults([]);
+      return undefined;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setSfhSearching(true);
+      try {
+        const { data } = await axios.get("/api/ondemand/admin/sfh-courses", { ...auth(), params: { q } });
+        if (active) {
+          setSfhResults(Array.isArray(data?.courses) ? data.courses : []);
+          setSfhMessage(data?.courses?.length ? "" : "No Sanskrit From Home course matches that.");
+        }
+      } catch (err) {
+        if (active) setSfhMessage(err?.response?.data?.message || "Could not search Sanskrit From Home.");
+      } finally {
+        if (active) setSfhSearching(false);
+      }
+    }, 400);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [sfhQuery, auth]);
+
+  const fillFromSfh = async (course) => {
+    const hasDetails = Boolean(form?.name?.trim() || form?.description?.trim());
+    if (hasDetails) {
+      const ok = await confirm({
+        title: "Replace the details?",
+        message: `The name, description, teacher, level, genre, about points and picture will be replaced with "${course.name}" from Sanskrit From Home. Prices, devices and sizes stay as they are.`,
+        confirmText: "Replace"
+      });
+      if (!ok) return;
+    }
+    setSfhFilling(course.bundleId);
+    setSfhMessage("");
+    try {
+      const { data: c } = await axios.post(`/api/ondemand/admin/sfh-courses/${course.bundleId}/fill`, {}, auth());
+      setForm((prev) => ({
+        ...prev,
+        name: c.name || prev.name,
+        description: c.description || prev.description,
+        teacherName: c.teacherName || prev.teacherName,
+        level: LEVELS.includes(c.level) && c.level ? c.level : prev.level,
+        genre: c.genre || prev.genre,
+        aboutText: Array.isArray(c.aboutPoints) && c.aboutPoints.length ? c.aboutPoints.join("\n") : prev.aboutText,
+        image: c.image || prev.image
+      }));
+      const notes = [`Filled from Sanskrit From Home course ${c.bundleId}. Check the details before saving; prices, devices and sizes are yours to set.`];
+      if (c.sfhLevel && !c.level) notes.push(`Its level "${c.sfhLevel}" has no match here, so choose one.`);
+      if (c.imageNote) notes.push(`Picture not copied: ${c.imageNote}. Upload one in step 3.`);
+      if (c.status && /upcoming/i.test(c.status)) notes.push("On Sanskrit From Home this course is marked Upcoming.");
+      setSfhMessage(notes.join(" "));
+      setSfhResults([]);
+      setSfhQuery("");
+    } catch (err) {
+      setSfhMessage(err?.response?.data?.message || "Could not fill from Sanskrit From Home.");
+    } finally {
+      setSfhFilling(0);
+    }
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -520,6 +592,43 @@ function AdminOnDemandProducts() {
               ))}
             </ol>
             <p className="aod-step-intro"><strong>Step {step + 1} of {STEPS.length}:</strong> {STEPS[step].intro}</p>
+
+            {step === 0 && (
+            <fieldset className="aod-section aod-sfh-fill">
+              <legend>Fill from Sanskrit From Home (optional)</legend>
+              <p className="aod-muted">Type the Sanskrit From Home course ID, paste the course link, or search by name. The name, description, teacher, level, genre, about points and picture are filled in for you to check.</p>
+              <label className="aod-field aod-span-all">
+                Course ID, link or name
+                <input
+                  value={sfhQuery}
+                  onChange={(e) => setSfhQuery(e.target.value)}
+                  placeholder="e.g. 27605"
+                  maxLength={300}
+                  aria-describedby="aod-sfh-status"
+                />
+              </label>
+              {sfhSearching && <p className="aod-muted" role="status">Searching...</p>}
+              {sfhResults.length > 0 && (
+                <ul className="aod-sfh-results">
+                  {sfhResults.map((c) => (
+                    <li key={c.bundleId}>
+                      {c.imageUrl ? <img src={c.imageUrl} alt="" loading="lazy" /> : <span className="aod-sfh-noimg" aria-hidden="true" />}
+                      <span className="aod-sfh-text">
+                        <strong>{c.name}</strong>
+                        <span className="aod-muted">
+                          {[`ID ${c.bundleId}`, c.teacherName, c.status].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                      <button type="button" className="aod-btn" disabled={Boolean(sfhFilling)} onClick={() => fillFromSfh(c)}>
+                        {sfhFilling === c.bundleId ? "Filling..." : "Fill the form"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {sfhMessage && <p className="aod-muted" id="aod-sfh-status" role="status">{sfhMessage}</p>}
+            </fieldset>
+            )}
 
             {step === 0 && (
             <fieldset className="aod-section">
