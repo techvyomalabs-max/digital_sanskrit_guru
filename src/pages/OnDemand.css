@@ -1698,6 +1698,11 @@ body.od-modal-open {
   white-space: nowrap;
 }
 
+/* A grid item is never narrower than its content by default: let the list shrink to fit phones */
+.od-pick-browse {
+  min-width: 0;
+}
+
 .od-pick-intro h2 {
   margin: 0 0 4px;
   font-size: 19px;
@@ -1791,6 +1796,7 @@ body.od-modal-open {
 
 .od-pick-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 10px 0 0;
   padding: 0;
@@ -1798,6 +1804,7 @@ body.od-modal-open {
 }
 
 .od-pick-item {
+  min-width: 0;
   border: 1px solid var(--site-border, #e2e8f0);
   border-radius: 12px;
   background: var(--site-surface, #ffffff);
@@ -2211,8 +2218,18 @@ body.od-modal-open {
     font-size: 17px;
   }
 
+  /* Search and sort each get the full width */
+  .od-pick-tools {
+    flex-wrap: wrap;
+  }
+
+  .od-pick-tools .od-search,
   .od-pick-sort {
-    width: 128px;
+    flex: 1 0 100%;
+  }
+
+  .od-pick-sort {
+    min-height: 44px;
     font-size: 16px;
   }
 
@@ -2234,6 +2251,17 @@ body.od-modal-open {
 
   .od-pick .od-print {
     padding: 0 10px 12px;
+  }
+
+  .od-pick .od-print-label {
+    flex-basis: 100%;
+  }
+}
+
+/* The smallest phones: keep the whole search hint readable */
+@media (max-width: 360px) {
+  .od-pick-tools .od-search input::placeholder {
+    font-size: 13.5px;
   }
 }
 
@@ -2562,6 +2590,17 @@ body.od-modal-open {
     position: sticky;
     z-index: 3;
     margin: 0 -16px;
+  }
+}
+
+/* The page's side padding is 12px here, so the full-width strips reach out by the same */
+@media (max-width: 560px) {
+  .od-courses-panel-head {
+    margin-inline: -12px;
+  }
+
+  .od-mobile-bar.od-mobile-bar-in-dialog {
+    margin-inline: -12px;
   }
 }
 
