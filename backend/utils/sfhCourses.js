@@ -181,6 +181,15 @@ function searchSfhCourses(courses, query, limit = 20) {
 }
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+// SFH's storage labels pictures "binary/octet-stream", so the type is read from the file
+function sniffImageType(buf) {
+  if (!buf || buf.length < 12) return "";
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
+  if (buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  return "";
+}
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 // Only pictures on Edmingle's own storage are copied (the link comes from the course list,
@@ -211,12 +220,12 @@ async function copyCourseImage(imageUrl, { fetchImpl = globalThis.fetch, store }
     clearTimeout(timer);
   }
   if (!res.ok) throw new Error(`Could not download the course picture (${res.status})`);
-  const contentType = String(res.headers?.get?.("content-type") || "").split(";")[0].trim().toLowerCase();
-  if (!IMAGE_TYPES.has(contentType)) throw new Error("The course picture isn't a JPG, PNG or WebP image");
   const declared = Number(res.headers?.get?.("content-length") || 0);
   if (declared > MAX_IMAGE_BYTES) throw new Error("The course picture is larger than 5 MB");
   const body = Buffer.from(await res.arrayBuffer());
   if (body.length === 0 || body.length > MAX_IMAGE_BYTES) throw new Error("The course picture is empty or larger than 5 MB");
+  const contentType = sniffImageType(body);
+  if (!IMAGE_TYPES.has(contentType)) throw new Error("The course picture isn't a JPG, PNG or WebP image");
   return store({ kind: "product", contentType, body });
 }
 

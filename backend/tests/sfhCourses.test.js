@@ -61,21 +61,27 @@ test("sfh courses: copies only Edmingle pictures, checks type and size", async (
     stored.push({ kind, contentType, size: body.length });
     return "https://cdn.example/dsg/product/x.jpg";
   };
-  const img = (type, bytes = 10, status = 200) => async () => ({
+  const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1];
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d];
+  const HTML = [...Buffer.from("<html><body>")];
+  // SFH's storage really sends "binary/octet-stream" for its pictures
+  const img = (bytes, { type = "binary/octet-stream", size, status = 200 } = {}) => async () => ({
     ok: status < 400,
     status,
-    headers: { get: (h) => (h === "content-type" ? type : h === "content-length" ? String(bytes) : null) },
+    headers: { get: (h) => (h === "content-type" ? type : h === "content-length" ? String(size ?? bytes.length) : null) },
     arrayBuffer: async () => new Uint8Array(bytes).buffer
   });
 
   const url = BUNDLES[0].img_url;
-  assert.equal(await sfh.copyCourseImage(url, { fetchImpl: img("image/jpeg"), store }), "https://cdn.example/dsg/product/x.jpg");
-  assert.deepEqual(stored[0], { kind: "product", contentType: "image/jpeg", size: 10 });
+  assert.equal(await sfh.copyCourseImage(url, { fetchImpl: img(JPEG), store }), "https://cdn.example/dsg/product/x.jpg");
+  assert.deepEqual(stored[0], { kind: "product", contentType: "image/jpeg", size: 12 });
+  await sfh.copyCourseImage(url, { fetchImpl: img(PNG), store });
+  assert.equal(stored[1].contentType, "image/png", "type read from the file, not the label");
 
-  await assert.rejects(() => sfh.copyCourseImage("https://evil.example.com/a.jpg", { fetchImpl: img("image/jpeg"), store }), /isn't on Sanskrit From Home/);
-  await assert.rejects(() => sfh.copyCourseImage(url, { fetchImpl: img("text/html"), store }), /isn't a JPG, PNG or WebP/);
-  await assert.rejects(() => sfh.copyCourseImage(url, { fetchImpl: img("image/png", 6 * 1024 * 1024), store }), /larger than 5 MB/);
-  await assert.rejects(() => sfh.copyCourseImage(url, { fetchImpl: img("image/png", 10, 403), store }), /403/);
+  await assert.rejects(() => sfh.copyCourseImage("https://evil.example.com/a.jpg", { fetchImpl: img(JPEG), store }), /isn't on Sanskrit From Home/);
+  await assert.rejects(() => sfh.copyCourseImage(url, { fetchImpl: img(HTML, { type: "image/jpeg" }), store }), /isn't a JPG, PNG or WebP/, "a wrong label doesn't let other files through");
+  await assert.rejects(() => sfh.copyCourseImage(url, { fetchImpl: img(PNG, { size: 6 * 1024 * 1024 }), store }), /larger than 5 MB/);
+  await assert.rejects(() => sfh.copyCourseImage(url, { fetchImpl: img(PNG, { status: 403 }), store }), /403/);
 });
 
 test("sfh courses: level mapping", () => {
