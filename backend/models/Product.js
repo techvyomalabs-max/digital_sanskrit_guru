@@ -122,6 +122,14 @@ const bundleItemSchema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
+    // Sanskrit From Home (Edmingle) course id for this web version / flip book. When set,
+    // buyers are enrolled there automatically after paying (if EDMINGLE_AUTO_ACCESS is on);
+    // otherwise access stays manual
+    edmingleBundleId: {
+      type: Number,
+      default: null,
+      min: 1
+    },
     weight: {
       type: Number,
       default: 0,

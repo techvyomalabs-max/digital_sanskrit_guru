@@ -449,6 +449,8 @@ function AdminAddProducts() {
   const [externalAccessLink, setExternalAccessLink] = useState("");
   const [externalAccessLabel, setExternalAccessLabel] = useState("");
   const [externalAccessManual, setExternalAccessManual] = useState(false);
+  // Sanskrit From Home (Edmingle) course id: buyers are enrolled there automatically
+  const [edmingleBundleId, setEdmingleBundleId] = useState("");
   const [externalLinkError, setExternalLinkError] = useState("");
   const [bundleItemErrors, setBundleItemErrors] = useState({});
   const [webReaderLink, setWebReaderLink] = useState("");
@@ -954,6 +956,7 @@ function AdminAddProducts() {
     setExternalAccessLink("");
     setExternalAccessLabel("");
     setExternalAccessManual(false);
+    setEdmingleBundleId("");
     setBundleItemErrors({});
     setExternalLinkError("");
     setWebReaderLink("");
@@ -2109,6 +2112,10 @@ function AdminAddProducts() {
       externalAccessLink: isEligibleForExternal && digitalDelivery === "external" ? externalAccessLink.trim() : "",
       externalAccessLabel: isEligibleForExternal && digitalDelivery === "external" ? externalAccessLabel.trim() : "",
       externalAccessManual: isEligibleForExternal && digitalDelivery === "external" ? externalAccessManual : false,
+      edmingleBundleId:
+        isEligibleForExternal && digitalDelivery === "external" && externalAccessManual && edmingleBundleId.trim()
+          ? edmingleBundleId.trim()
+          : null,
       webReaderLink: webReaderLink.trim(),
       kindleLink: kindleLink.trim(),
       kindleAsin: kindleAsin.trim(),
@@ -2395,6 +2402,7 @@ function AdminAddProducts() {
     setExternalAccessLink(product.externalAccessLink || "");
     setExternalAccessLabel(product.externalAccessLabel || "");
     setExternalAccessManual(product.externalAccessManual === true);
+    setEdmingleBundleId(product.edmingleBundleId ? String(product.edmingleBundleId) : "");
     setBundleItemErrors({});
     setExternalLinkError("");
     setWebReaderLink(product.webReaderLink || "");
@@ -3860,6 +3868,20 @@ function AdminAddProducts() {
                               </p>
                             </div>
                           </label>
+                          {externalAccessManual && (
+                            <label className="admin-field">
+                              <span>Sanskrit From Home course ID (optional)</span>
+                              <input
+                                inputMode="numeric"
+                                placeholder="e.g. 12511"
+                                value={edmingleBundleId}
+                                onChange={(e) => setEdmingleBundleId(e.target.value.replace(/[^\d]/g, "").slice(0, 12))}
+                              />
+                              <small className="pf-hint">
+                                The course on sanskritfromhome.org that this product opens. When it is set (and automatic access is switched on), buyers are enrolled there as soon as they pay and the order completes by itself. If that fails, the order waits for Grant access as usual.
+                              </small>
+                            </label>
+                          )}
                           <p style={{ margin: "2px 0 0", fontSize: "12.5px", color: "var(--admin-muted, #64748b)", lineHeight: "1.4" }}>
                             {externalAccessManual ? (
                               "Customers see this link only after an admin grants access, in My Digital Library."

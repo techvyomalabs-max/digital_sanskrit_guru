@@ -101,6 +101,42 @@ function AdminOrderDetails() {
   const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
   const [isGrantAccessModalOpen, setIsGrantAccessModalOpen] = useState(false);
   const [pageMessage, setPageMessage] = useState("");
+  // Automatic Sanskrit From Home (Edmingle) access: shown only when the server has it on
+  const [autoAccessEnabled, setAutoAccessEnabled] = useState(false);
+  const [isTryingAutoAccess, setIsTryingAutoAccess] = useState(false);
+  const [autoAccessMessage, setAutoAccessMessage] = useState("");
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    axios
+      .get("/api/orders/admin/auto-access-status", { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => active && setAutoAccessEnabled(res.data?.enabled === true))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const tryAutoAccess = async () => {
+    if (!order?._id || isTryingAutoAccess) return;
+    setIsTryingAutoAccess(true);
+    setAutoAccessMessage("");
+    try {
+      const res = await axios.post(`/api/orders/${order._id}/auto-access`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      const { granted = [], failed = [], skipped = [], order: updated } = res.data || {};
+      if (updated) setOrder(updated);
+      const parts = [];
+      if (granted.length) parts.push(`Access given on Sanskrit From Home: ${granted.join(", ")}.`);
+      if (failed.length) parts.push(`Could not give: ${failed.map((f) => `${f.item} (${f.reason})`).join("; ")}.`);
+      if (skipped.length) parts.push(`No Sanskrit From Home course ID set: ${skipped.join(", ")}.`);
+      setAutoAccessMessage(parts.join(" ") || "Nothing was waiting for access.");
+    } catch (err) {
+      setAutoAccessMessage(err?.response?.data?.message || "Could not try automatic access.");
+    } finally {
+      setIsTryingAutoAccess(false);
+    }
+  };
 
   const isManualRefund = (ord) => {
     if (ord?.paymentMeta?.refundMethod === "manual") return true;
@@ -472,6 +508,21 @@ function AdminOrderDetails() {
                 >
                   Grant access
                 </button>
+                {autoAccessEnabled && (
+                  <button
+                    type="button"
+                    className="admin-order-details-btn"
+                    style={{ whiteSpace: "nowrap" }}
+                    disabled={isTryingAutoAccess}
+                    onClick={tryAutoAccess}
+                    title="Enrol the customer on Sanskrit From Home for items that have a course ID"
+                  >
+                    {isTryingAutoAccess ? "Trying..." : "Try Sanskrit From Home"}
+                  </button>
+                )}
+                {autoAccessMessage && (
+                  <p className="admin-order-auto-access-message" role="status">{autoAccessMessage}</p>
+                )}
               </div>
             )}
 

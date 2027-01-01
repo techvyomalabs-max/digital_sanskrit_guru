@@ -34,11 +34,10 @@ const {
   sendWishlistLowStockAlert,
   sendGiftPassEmail,
   sendReturnStatusEmail,
-  sendAccessGrantedEmail,
   sendAccessPendingAdminAlert
 } = require("../utils/email");
 const { sendWelcomeSetPasswordEmail } = require("../utils/passwordReset");
-const { sendWhatsAppOrderStatus, sendWhatsAppDigitalAccess } = require("../utils/whatsapp");
+const { sendWhatsAppOrderStatus } = require("../utils/whatsapp");
 const {
   isPhysicalItem,
   isReturnOverdue,
@@ -55,7 +54,6 @@ const {
   lowStockPayload,
   wishlistLowStockPayload,
   refundRequestPayload,
-  accessGrantedPayload,
   accessPendingPayload
 } = require("../utils/webPush");
 
@@ -74,15 +72,13 @@ const {
   isDigitalLikeItem,
   isAccessPending,
   sanitizeAccessNote,
-  applyAccessGrant,
-  shouldCompleteAfterGrant,
   hasPendingManualAccess
 } = require("../utils/accessFulfilment");
 const { normalizeOrderItem } = require("../utils/orderItems");
 const { billingGstFields } = require("../utils/gstin");
 const { generateInvoicePdfBuffer, generateCreditNotePdfBuffer } = require("../utils/invoicePdfGenerator");
 const { creditNoteRefunds } = require("../utils/invoiceData");
-const { NOT_INVOICED_STATES, isInvoiceDue } = require("../utils/invoiceTiming");
+const { NOT_INVOICED_STATES } = require("../utils/invoiceTiming");
 const { buildAdvancesReport } = require("../utils/advancesReport");
 const { createPresignedUpload, isReturnEvidenceKey, getMediaConfig, getPrivateObject } = require("../utils/mediaPresign");
 const { REPORTS, buildFinanceReport, toCsv } = require("../utils/financeReports");
@@ -95,9 +91,11 @@ const { buildPricingCheck, ipCountryOf } = require("../utils/pricingRegion");
 const { reserveStockForOrder, releaseStockForOrder, incrementStock, decrementStock, expandItemsForStock } = require("../utils/stock");
 const { claimCoupon, releaseCouponForOrder } = require("../utils/coupons");
 const { issueGiftPassesForOrder, revokeGiftPassesForOrder } = require("../utils/giftPasses");
-const { holdGiftManualAccess, giftRecipientsForLines } = require("../utils/giftAccess");
+const { holdGiftManualAccess } = require("../utils/giftAccess");
 const { checkGiftRecipientEmail } = require("../utils/giftRecipientEmail");
 const { cleanAccessCredentials } = require("../utils/accessCredentials");
+const { grantOrderAccess } = require("../utils/orderAccessGrant");
+const { autoGrantEdmingleAccess, isAutoAccessEnabled } = require("../utils/edmingleAccess");
 const { processGatewayRefund, previewRefund, RefundError, cancellationRefundEligibility } = require("../utils/refunds");
 const { computeRefundQuote } = require("../utils/refundQuote");
 const refundPolicy = require("../config/refundPolicy");
@@ -250,6 +248,22 @@ function notifyAdminsOfRefundRequest(order, kind) {
       await sendPushToUser(adminUser._id, payload);
     }
   });
+}
+
+// ── Paid order with access still to give ──────────────────────────────────────
+// Tries Sanskrit From Home (Edmingle) first when that is switched on; whatever is still
+// pending afterwards is sent to the admins as before.
+async function handlePendingAccess(order) {
+  let current = order;
+  try {
+    const auto = await autoGrantEdmingleAccess(order._id);
+    if (auto.enabled && auto.order) current = auto.order;
+  } catch (err) {
+    console.error("[Edmingle] Automatic access error:", err?.message || err);
+  }
+  if (hasPendingManualAccess(current)) {
+    notifyAdminsOfPendingAccess(current);
+  }
 }
 
 // ── Manual access pending admin notification ─────────────────────────────────
@@ -786,7 +800,7 @@ async function placeOrder(req, res) {
         await sendPushToUser(req.user, orderPayload(order, "placed"));
         await sendOrderConfirmation(order, user);
         if (hasPendingManualAccess(order)) {
-          notifyAdminsOfPendingAccess(order);
+          await handlePendingAccess(order);
         }
         await fireLowStockAlerts(totals.normalizedItems);
       }
@@ -1685,6 +1699,36 @@ router.put("/:id/status", protect, admin, requireAdminPage("orders"), async (req
 });
 
 // GRANT access to pending manual items (ADMIN)
+// Whether automatic Sanskrit From Home access is on, for the admin order page
+router.get("/admin/auto-access-status", protect, admin, requireAdminPage("orders"), (req, res) => {
+  res.json({ enabled: isAutoAccessEnabled() });
+});
+
+// Try the automatic Sanskrit From Home access again (e.g. after adding a course id or
+// fixing the Edmingle settings). Lines it can't do stay pending for "Grant access".
+router.post("/:id/auto-access", protect, admin, requireAdminPage("orders"), async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid order ID" });
+    }
+    if (!isAutoAccessEnabled()) {
+      return res.status(400).json({ message: "Automatic Sanskrit From Home access is switched off on this server." });
+    }
+    const result = await autoGrantEdmingleAccess(req.params.id);
+    if (!result.order) return res.status(404).json({ message: "Order not found" });
+    const items = result.order.items || [];
+    return res.json({
+      granted: result.granted.map((i) => items[i]?.name || "Item"),
+      failed: result.failed.map((f) => ({ item: items[f.index]?.name || "Item", reason: f.reason })),
+      skipped: result.skipped.map((i) => items[i]?.name || "Item"),
+      order: result.order
+    });
+  } catch (err) {
+    console.error("[Edmingle] Retry automatic access error:", err?.message || err);
+    return res.status(500).json({ message: "Could not try automatic access." });
+  }
+});
+
 router.put("/:id/grant-access", protect, admin, requireAdminPage("orders"), async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
@@ -1740,61 +1784,19 @@ router.put("/:id/grant-access", protect, admin, requireAdminPage("orders"), asyn
 
     const actor = await getAdminActorSnapshot(req.user);
 
-    const grantResult = applyAccessGrant(order.items, {
+    const grant = await grantOrderAccess(order, {
       itemIndexes: targetIndexes,
-      adminId: actor.id || actor._id || req.user,
+      actor: { ...actor, id: actor.id || actor._id || req.user },
       note,
+      credentials,
       now: new Date()
     });
 
-    if (grantResult.error) {
-      if (grantResult.error.toLowerCase().includes("already granted")) {
-        return res.status(409).json({ message: grantResult.error });
-      }
-      return res.status(400).json({ message: grantResult.error });
+    if (grant.error) {
+      return res.status(grant.conflict ? 409 : 400).json({ message: grant.error });
     }
 
-    const updateFilter = { _id: order._id };
-    const updateSet = {
-      lastUpdatedByName: actor.name,
-      lastUpdatedByEmail: actor.email,
-      lastUpdatedAt: new Date()
-    };
-
-    grantResult.grantedIndexes.forEach((idx) => {
-      updateFilter[`items.${idx}.accessGrantedAt`] = null;
-      updateFilter[`items.${idx}.returnRequest.status`] = { $ne: "Refunded" };
-
-      const grantedItem = grantResult.items[idx];
-      updateSet[`items.${idx}.accessGrantedAt`] = grantedItem.accessGrantedAt;
-      updateSet[`items.${idx}.accessGrantedBy`] = grantedItem.accessGrantedBy;
-      updateSet[`items.${idx}.accessNote`] = grantedItem.accessNote;
-    });
-
-    if (shouldCompleteAfterGrant(grantResult.items)) {
-      updateSet.status = "Completed";
-      updateSet.orderStatus = "Completed";
-    }
-
-    const updated = await Order.findOneAndUpdate(
-      updateFilter,
-      { $set: updateSet },
-      { returnDocument: "after" }
-    );
-
-    if (!updated) {
-      return res.status(409).json({ message: "Access was already granted." });
-    }
-
-    // A digital-only order is invoiced once all its access is given; the direct update above
-    // skips the save hook that issues it, so save once more when it is now due
-    let invoiceIssuedNow = false;
-    if (!updated.invoiceNumber && isInvoiceDue(updated)) {
-      await updated.save();
-      invoiceIssuedNow = Boolean(updated.invoiceNumber);
-    }
-
-    const grantedItems = grantResult.grantedIndexes.map((idx) => updated.items[idx]);
+    const { updated, grantedIndexes, grantedItems } = grant;
     const itemNames = grantedItems.map((it) => it?.name || "Item");
     const entityLabel = String(updated.invoiceNumber || updated._id || "");
 
@@ -1804,7 +1806,7 @@ router.put("/:id/grant-access", protect, admin, requireAdminPage("orders"), asyn
       entityType: "order",
       entityId: String(updated._id || ""),
       entityLabel,
-      summary: `Granted access to ${grantResult.grantedIndexes.length} item(s)`,
+      summary: `Granted access to ${grantedIndexes.length} item(s)`,
       details: {
         itemNames,
         hasNote: Boolean(sanitizeAccessNote(note)),
@@ -1816,43 +1818,7 @@ router.put("/:id/grant-access", protect, admin, requireAdminPage("orders"), asyn
 
     res.json(updated);
 
-    fireNotifications(async () => {
-      // Redeemed gifts: the recipient is told, not the buyer
-      const giftGroups = giftRecipientsForLines(updated.items, grantResult.grantedIndexes);
-      const giftIndexes = new Set(giftGroups.flatMap((group) => group.indexes));
-      for (const { recipient, indexes } of giftGroups) {
-        if (recipient.user) await sendPushToUser(recipient.user, accessGrantedPayload(updated));
-        if (recipient.email) {
-          await sendAccessGrantedEmail(
-            updated,
-            { name: recipient.name, email: recipient.email },
-            indexes.map((idx) => updated.items[idx]),
-            sanitizeAccessNote(note),
-            credentials
-          );
-        }
-      }
-      const buyerItems = grantedItems.filter((_, i) => !giftIndexes.has(grantResult.grantedIndexes[i]));
-      if (buyerItems.length === 0) return;
-
-      const userId = updated.user?._id || updated.user;
-      let buyerUser = null;
-      if (userId) {
-        buyerUser = await User.findById(userId).select("name email").lean();
-        await sendPushToUser(userId, accessGrantedPayload(updated));
-      }
-      if (!buyerUser && (updated.billing?.email || updated.shipping?.email)) {
-        buyerUser = {
-          name: updated.billing?.name || updated.shipping?.name || "Customer",
-          email: updated.billing?.email || updated.shipping?.email
-        };
-      }
-      // Digital-only order now fully accessible: its invoice was issued with this grant
-      if (invoiceIssuedNow) await sendWhatsAppDigitalAccess(updated, buyerUser);
-      if (buyerUser) {
-        await sendAccessGrantedEmail(updated, buyerUser, buyerItems, sanitizeAccessNote(note), credentials);
-      }
-    });
+    grant.notify();
   } catch (err) {
     console.error("Error granting access:", err);
     res.status(500).json({ message: "Failed to grant access" });
@@ -2102,7 +2068,7 @@ router.put("/:id/payment-status", protect, async (req, res) => {
       await sendPushToUser(order.user, orderPayload(updated, "placed"));
       await sendOrderConfirmation(updated, user);
       if (hasPendingManualAccess(updated)) {
-        notifyAdminsOfPendingAccess(updated);
+        await handlePendingAccess(updated);
       }
       await fireLowStockAlerts(order.items || []);
     });
@@ -3522,7 +3488,7 @@ router.post("/direct-buy", orderRateLimiter, honeypotMiddleware, async (req, res
         if (targetUser?._id) await sendPushToUser(targetUser._id, orderPayload(order, "placed"));
         await sendOrderConfirmation(order, targetUser);
         if (hasPendingManualAccess(order)) {
-          notifyAdminsOfPendingAccess(order);
+          await handlePendingAccess(order);
         }
       }
 

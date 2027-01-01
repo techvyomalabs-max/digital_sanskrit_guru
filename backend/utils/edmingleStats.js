@@ -27,26 +27,7 @@ let lastGood = null; // { learners, courses, fetchedAt }
 let nextAttemptAt = 0;
 let inFlight = null;
 
-function readConfig(env = process.env) {
-  const rawUrl = String(env.EDMINGLE_API_URL || "").trim().replace(/\/+$/, "");
-  const institutionId = String(env.EDMINGLE_INSTITUTION_ID || "").trim();
-  const orgId = String(env.EDMINGLE_ORG_ID || "").trim();
-  const apiKey = String(env.EDMINGLE_API_KEY || "").trim();
-  if (!rawUrl || !institutionId || !orgId || !apiKey) return null;
-  if (!/^\d+$/.test(institutionId) || !/^\d+$/.test(orgId)) return null;
-
-  let base = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-  let parsed;
-  try {
-    parsed = new URL(base);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== "https:") return null;
-  // Accept the host on its own or with the API path already on it
-  base = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "").replace(/\/nuSource\/api\/v1$/i, "")}`;
-  return { base, institutionId, orgId, apiKey };
-}
+const { readConfig } = require("./edmingleClient");
 
 const toCount = (value) => {
   const n = Number(value);

@@ -17,6 +17,7 @@ const { normalizeMrpInput, mrpBelowPriceError } = require("../utils/productMrp")
 const { honeypotMiddleware, reviewRateLimiter, bulkEnquiryLimiter } = require("../utils/spamFilter");
 const { PUBLIC_PRODUCT_EXCLUDE, toPublicProduct } = require("../utils/productProjection");
 const { validateExternalDelivery } = require("../utils/digitalDelivery");
+const { parseBundleId } = require("../utils/edmingleClient");
 const { normalizeProductTax } = require("../utils/productTax");
 const { normalizeSku } = require("../utils/productSku");
 const { normalizeSlug } = require("../utils/productSlug");
@@ -1244,6 +1245,9 @@ router.post("/", protect, admin, (req, res, next) => {
     if (productSku.error) {
       return res.status(400).json({ message: productSku.error });
     }
+    if (parseBundleId(b.edmingleBundleId) === undefined) {
+      return res.status(400).json({ message: "Sanskrit From Home course ID must be a number, e.g. 12511." });
+    }
 
     const product = await Product.create({
       sku: productSku.sku,
@@ -1279,6 +1283,7 @@ router.post("/", protect, admin, (req, res, next) => {
       isDigital,
       skipOwnershipRules: b.skipOwnershipRules === true,
       bundlePriceManual: String(b.productType || "") === "bundle" && b.bundlePriceManual === true,
+      edmingleBundleId: parseBundleId(b.edmingleBundleId) ?? null,
       digitalDelivery: deliveryValidation.digitalDelivery,
       externalAccessLink: deliveryValidation.externalAccessLink,
       externalAccessLabel: deliveryValidation.externalAccessLabel,
@@ -1424,6 +1429,13 @@ router.put("/:id", protect, admin, requireAdminPage("products"), largeJson, asyn
         : product.relatedProducts;
     if (req.body.isDigital !== undefined) {
       product.isDigital = req.body.isDigital === true;
+    }
+    if (req.body.edmingleBundleId !== undefined) {
+      const bundleId = parseBundleId(req.body.edmingleBundleId);
+      if (bundleId === undefined) {
+        return res.status(400).json({ message: "Sanskrit From Home course ID must be a number, e.g. 12511." });
+      }
+      product.edmingleBundleId = bundleId;
     }
     if (req.body.bundlePriceManual !== undefined) {
       product.bundlePriceManual = req.body.bundlePriceManual === true && product.productType === "bundle";

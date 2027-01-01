@@ -2,6 +2,7 @@ const express = require("express");
 const crypto = require("crypto");
 const rateLimit = require("express-rate-limit");
 const { perWorker } = require("../utils/workerCount");
+const { autoGrantEdmingleAccess } = require("../utils/edmingleAccess");
 const GiftPass = require("../models/GiftPass");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
@@ -138,6 +139,13 @@ async function queueRecipientAccess(giftPass, userId) {
 
     const line = updated.items[idx];
     fireNotifications(async () => {
+      // Sanskrit From Home products with a course id: enrol the recipient straight away
+      try {
+        const auto = await autoGrantEdmingleAccess(updated._id);
+        if (auto.granted.includes(idx)) return;
+      } catch (err) {
+        console.error("[Edmingle] Gift automatic access error:", err?.message || err);
+      }
       const admins = await User.find({ isAdmin: true }).select("_id").lean();
       const payload = accessPendingPayload({
         orderId: updated._id,
