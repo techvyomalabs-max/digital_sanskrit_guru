@@ -326,9 +326,12 @@ function OnDemandProduct() {
 
         <div className="product-center">
           <h1 className="product-title product-detail-title">{product.name}</h1>
-          <p className="product-category-line">
-            Category: <Link to="/ondemand">{product.category || "OnDemand product"}</Link>
-          </p>
+          {/* Only a real category; without one the teacher, level and genre line says enough */}
+          {product.category ? (
+            <p className="product-category-line">
+              Category: <Link to="/ondemand">{product.category}</Link>
+            </p>
+          ) : null}
           {product.teacherName || product.level || product.genre ? (
             <p className="product-category-line od-course-meta">
               {product.teacherName ? <span>Teacher: <strong>{product.teacherName}</strong></span> : null}
