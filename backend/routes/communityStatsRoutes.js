@@ -9,7 +9,8 @@ const router = express.Router();
 router.get("/", async (req, res) => {
   try {
     const stats = await getCommunityStats();
-    res.setHeader("Cache-Control", "public, max-age=3600");
+    // Real numbers can be kept for an hour; "not available yet" only briefly
+    res.setHeader("Cache-Control", stats ? "public, max-age=3600" : "public, max-age=300");
     if (!stats) return res.json({ learners: null, courses: null, updatedAt: null });
     return res.json({ learners: stats.learners, courses: stats.courses, updatedAt: stats.fetchedAt });
   } catch {
