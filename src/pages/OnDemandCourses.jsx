@@ -97,7 +97,8 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     () => (saved ? { ...saved, courses: Object.entries(picked).map(([product, printable]) => ({ product, printable })) } : null),
     [saved, picked]
   );
-  const est = useMemo(() => estimateSelection(settings, products, selection), [settings, products, selection]);
+  // No bundle yet (a direct link, or Back after paying): an empty one, until the redirect below runs
+  const est = useMemo(() => estimateSelection(settings, products, selection || {}), [settings, products, selection]);
   const { device, type, size, usedGb, capacity, total } = est;
   const fitting = useMemo(() => (device ? products.filter((p) => courseFitsDevice(p, device.key)) : []), [products, device]);
   const categories = useMemo(
