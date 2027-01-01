@@ -106,7 +106,10 @@ async function adoptUploadedPrintFile(key) {
   let head;
   try {
     head = await client.send(new HeadObjectCommand({ Bucket: cfg.bucket, Key: key }));
-  } catch {
+  } catch (error) {
+    // 404 = the file never arrived; 403 = this server's AWS user can't read private/ (needs s3:GetObject)
+    const status = error?.$metadata?.httpStatusCode || "";
+    console.error(`[print-file] S3 check failed for ${key}: ${error?.name || "Error"} ${status}`.trim());
     const err = new Error("The upload didn't finish. Please upload the PDF again.");
     err.status = 400;
     throw err;
