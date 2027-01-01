@@ -115,6 +115,16 @@
   box-shadow: 0 0 0 1px var(--site-link, #0f62b3);
 }
 
+.od-device-price {
+  font-size: 14px;
+}
+
+.od-device-too-small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--site-text-soft, #64748b);
+}
+
 .od-device:focus-visible,
 .od-pill:focus-visible,
 .od-course-main:focus-visible,
@@ -646,11 +656,6 @@
     padding: 16px 12px 96px;
   }
 
-  /* All three devices on one row */
-  .od-device-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
 
   .od-device {
     padding: 12px 6px;
@@ -1056,6 +1061,55 @@ body.od-modal-open {
   color: var(--site-text-soft, #64748b);
 }
 
+/* Device pop-up: what makes up the price, then the total above the buttons, always in view */
+.od-modal-lines {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+}
+
+.od-modal-lines li,
+.od-modal-sum-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.od-modal-lines strong {
+  white-space: nowrap;
+}
+
+.od-modal-sum {
+  padding: 12px 20px 0;
+  border-top: 1px solid var(--site-border, #e2e8f0);
+}
+
+.od-modal-sum p {
+  margin: 0;
+}
+
+.od-modal-sum .od-modal-sum-total {
+  font-size: 16px;
+}
+
+.od-modal-sum-total strong {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.od-modal-sum .od-modal-sum-note {
+  font-size: 13px;
+  color: var(--site-text-soft, #64748b);
+}
+
+.od-modal-sum + .od-modal-actions {
+  border-top: 0;
+}
+
 .od-modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -1384,6 +1438,9 @@ body.od-modal-open {
   .od-modal-actions .od-btn {
     flex: 1;
     min-width: 0;
+    padding: 10px 8px;
+    font-size: 14px;
+    white-space: nowrap;
   }
 }
 
