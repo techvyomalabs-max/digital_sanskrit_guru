@@ -42,3 +42,21 @@ test("anything else is a missing page", () => {
     assert.equal(isKnownPagePath(p), false, p);
   }
 });
+
+test("every static store route has a sitemap decision and withdrawn routes leave the XML", () => {
+  const { canonicalPathFor, buildSitemapXml } = require("../utils/seo");
+  const { isOnDemandEnabled } = require("../utils/onDemandEnabled");
+  const source = fs.readFileSync(path.join(__dirname, "../../src/App.jsx"), "utf8");
+  const routes = [...source.matchAll(/path="([^"]+)"/g)].map(m => m[1])
+    .filter(p => p !== "*" && !p.includes(":") && !p.startsWith("/admin"));
+  const excluded = new Set([
+    "/account", "/cart", "/checkout", "/login", "/my-library", "/my-orders", "/ondemand/checkout",
+    "/ondemand/courses", "/ondemand/orders", "/ondemand/review", "/redeem-gift", "/register",
+    "/reset-password", "/search", "/wishlist"
+  ]);
+  const expected = routes.filter(p => !excluded.has(p) && (p !== "/ondemand" || isOnDemandEnabled()));
+  for (const path of expected) assert.ok(canonicalPathFor(path), "Classify new route " + path);
+  const urls = [...buildSitemapXml({ siteUrl: "https://example.org" }).matchAll(/<loc>([^<]+)<\/loc>/g)];
+  assert.deepEqual(urls.map(m => new URL(m[1]).pathname).sort(),
+    expected.filter(p => canonicalPathFor(p) === p).sort());
+});
