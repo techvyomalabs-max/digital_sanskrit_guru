@@ -265,7 +265,12 @@ function OnDemandProduct() {
     setMode(next);
     openPurchase();
   };
-  const devicePrice = cheapestDevice > 0 ? ` · device from ${formatRupees(cheapestDevice)}` : "";
+  // Say plainly that this is the course content only and the device is charged on top
+  const deviceNames = devices.map((d) => d.label).filter(Boolean);
+  const deviceWord = deviceNames.length > 1 ? `${deviceNames.slice(0, -1).join(", ")} or ${deviceNames[deviceNames.length - 1]}` : deviceNames[0] || "";
+  const priceNote = deviceWord
+    ? `Inclusive of all taxes. This is the price of the course content; the device (${deviceWord}) is priced separately in the next step${cheapestDevice > 0 ? `, from ${formatRupees(cheapestDevice)}` : ""}. Delivery is added at checkout.`
+    : "Inclusive of all taxes. Delivery is added at checkout.";
 
   return (
     <>
@@ -348,7 +353,7 @@ function OnDemandProduct() {
             {product.onSale && product.saleEnd ? (
               <p className="od-sale-ends">Sale price until {new Date(product.saleEnd).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}</p>
             ) : null}
-            <p className="tax-note">Inclusive of all taxes. Product price{devicePrice}; delivery is added at checkout.</p>
+            <p className="tax-note">{priceNote}</p>
           </div>
           <p className="stock">
             {canBuy ? <span className="in-stock">Available on {devices.map((d) => d.label).join(", ") || "printed book"}</span> : <span className="out-stock">Not available right now</span>}
