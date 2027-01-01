@@ -92,14 +92,45 @@ export function OnDemandCard({ product, printable }) {
   );
 }
 
+
+const FILTERS_KEY = "dsg_ondemand_filters";
+const EMPTY_FILTERS = { categories: [], levels: [], genres: [] };
+const SORTS = new Set(["featured", "priceLow", "priceHigh", "name", "newest"]);
+
+// Filters and sort saved earlier in this visit (see the OnDemand page)
+function readSavedFilters() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(FILTERS_KEY) || "null");
+    const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 50) : []);
+    return {
+      picked: {
+        categories: list(saved?.picked?.categories).slice(0, 1),
+        levels: list(saved?.picked?.levels),
+        genres: list(saved?.picked?.genres)
+      },
+      sort: SORTS.has(saved?.sort) ? saved.sort : "featured"
+    };
+  } catch {
+    return { picked: EMPTY_FILTERS, sort: "featured" };
+  }
+}
+
 function OnDemand() {
   useDocumentMetadata("OnDemand | Digital Sanskrit Guru", "Products loaded on an audio player, pendrive or e-book device, delivered to you.");
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  // One category at a time; several levels and genres can be picked. None picked = all
-  const [picked, setPicked] = useState({ categories: [], levels: [], genres: [] });
-  const [sort, setSort] = useState("featured");
+  // One category at a time; several levels and genres can be picked. None picked = all.
+  // The choices are kept for the visit, so opening a product and going back keeps them.
+  const [picked, setPicked] = useState(() => readSavedFilters().picked);
+  const [sort, setSort] = useState(() => readSavedFilters().sort);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(FILTERS_KEY, JSON.stringify({ picked, sort }));
+    } catch {
+      // storage blocked: filters just aren't remembered
+    }
+  }, [picked, sort]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // The search is the header's search box: on this page it searches OnDemand (?q=)
   const [searchParams, setSearchParams] = useSearchParams();

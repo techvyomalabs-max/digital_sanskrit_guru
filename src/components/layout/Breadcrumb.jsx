@@ -274,7 +274,8 @@ export default function Breadcrumb() {
         items.push({ label: "Review bundle", path: location.pathname });
       }
       if (primarySegment === "ondemand" && segments[1] && !["checkout", "orders", "courses", "review"].includes(segments[1])) {
-        items.push({ label: "Product", path: location.pathname });
+        const odName = typeof productMeta?.name === "string" ? productMeta.name.trim() : "";
+        items.push({ label: odName || "Product", path: location.pathname });
       }
 
       if (primarySegment === "my-library" && segments[1] === "pack") {

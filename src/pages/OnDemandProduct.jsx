@@ -71,6 +71,13 @@ function OnDemandProduct() {
     : "";
   // The link may carry the readable name or the id (older links)
   const product = useMemo(() => (catalog?.products || []).find((p) => p._id === id || (p.slug && p.slug === decodeURIComponent(id))) || null, [catalog, id]);
+
+  // Breadcrumb ends in the product's name (OnDemand / <name>), like store product pages
+  useEffect(() => {
+    if (!product?.name) return undefined;
+    window.dispatchEvent(new CustomEvent("dsg:breadcrumb", { detail: { name: product.name, category: "" } }));
+    return () => window.dispatchEvent(new CustomEvent("dsg:breadcrumb", { detail: { name: "", category: "" } }));
+  }, [product?.name]);
   useDocumentMetadata(product ? `${product.name} | OnDemand | Digital Sanskrit Guru` : "OnDemand | Digital Sanskrit Guru");
 
   const devices = useMemo(() => (settings?.devices || []).filter((d) => product && courseFitsDevice(product, d.key)), [settings, product]);
