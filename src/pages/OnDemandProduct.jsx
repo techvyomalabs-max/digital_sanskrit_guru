@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import OnDemandProductExtras from "../components/ondemand/OnDemandProductExtras";
+import { goToCheckout } from "../components/ondemand/goToCheckout";
 import axios from "axios";
 import { BookOpen, HardDrive, Headphones, Heart, Minus, Package, PlayCircle, Plus, Printer, Star, Usb, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
@@ -171,7 +172,7 @@ function OnDemandProduct() {
   const continueFlow = (next = "more") => {
     if (mode === PRINTABLE_ONLY) {
       saveSelection({ mode: PRINTABLE_ONLY, sourceProduct: product._id, courses: [{ product: product._id, printable: binding, quantity: copies }] });
-      navigate("/ondemand/checkout");
+      goToCheckout(navigate, token);
       return;
     }
     if (!device || !type) {
@@ -185,7 +186,7 @@ function OnDemandProduct() {
     const thisCourse = { product: product._id, printable: showPrintAddOn && addPrint ? binding : "" };
     if (next === "checkout") {
       saveSelection({ mode: "device", deviceKey: device.key, typeKey: type.key, sourceProduct: product._id, courses: [thisCourse] });
-      navigate("/ondemand/checkout");
+      goToCheckout(navigate, token);
       return;
     }
     // Keep other products already picked for the same device and type

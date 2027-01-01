@@ -24,6 +24,7 @@ import {
   formatWindow,
   saveSelection } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
+import { goToCheckout } from "../components/ondemand/goToCheckout";
 import "./OnDemand.css";
 
 const PAGE_SIZE = 30;
@@ -168,7 +169,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
       onCheckout(selection);
       return;
     }
-    navigate("/ondemand/checkout");
+    goToCheckout(navigate, token);
   };
 
   // Saved to the account's cart; paid later on its own checkout
