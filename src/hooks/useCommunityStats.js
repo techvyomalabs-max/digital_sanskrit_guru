@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { apiBaseUrl } from "../lib/api";
 import { LEARNERS_WORLDWIDE, SANSKRIT_COURSES } from "../data/communityStats";
 
-// Learner and course counts from Edmingle (via our backend), with the built-in numbers
-// from data/communityStats.js until they arrive, or if Edmingle isn't available.
+// Learner and course counts as Sanskrit From Home shows them (via our backend), with the built-in numbers
+// from data/communityStats.js until they arrive, or if they aren't available.
 const FALLBACK = { learners: LEARNERS_WORLDWIDE, courses: SANSKRIT_COURSES };
 let statsPromise = null;
 let loadedStats = null;
