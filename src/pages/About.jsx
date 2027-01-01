@@ -3,17 +3,19 @@ import { Card } from "primereact/card";
 import { ArrowRight, BookOpen, Compass, Cpu, Eye, Sparkles, Target, Users } from "lucide-react";
 import CountUp from "../components/common/CountUp";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
-import { formatCount, LEARNERS_WORLDWIDE, SANSKRIT_COURSES, VYOMA_FOUNDED_YEAR } from "../data/communityStats";
+import { formatCount, VYOMA_FOUNDED_YEAR } from "../data/communityStats";
+import { useCommunityStats } from "../hooks/useCommunityStats";
 import "./About.css";
 
-const COMMUNITY_STATS = [
-  { value: LEARNERS_WORLDWIDE, suffix: "+", label: "learners worldwide", icon: Users },
-  { value: SANSKRIT_COURSES, suffix: "+", label: "structured Sanskrit courses", icon: BookOpen }
+const communityStatItems = ({ learners, courses }) => [
+  { value: learners, suffix: "+", label: "learners worldwide", icon: Users },
+  { value: courses, suffix: "+", label: "structured Sanskrit courses", icon: BookOpen }
 ];
 
 // Counts up from 0 the first time the number scrolls into view. Shows the final number
 // straight away with reduced motion or without IntersectionObserver.
 function About() {
+  const communityStats = communityStatItems(useCommunityStats());
   useDocumentMetadata(
     "About Us",
     "Digital Sanskrit Guru is an initiative of Vyoma Linguistic Labs Foundation, a non-profit dedicated to the preservation, learning and promotion of Sanskrit."
@@ -90,12 +92,12 @@ function About() {
         <section className="about-community" aria-labelledby="about-community-title">
           <h2 id="about-community-title" className="about-community-title">Our Community</h2>
           <div className="about-stats">
-            {COMMUNITY_STATS.map((stat) => {
+            {communityStats.map((stat) => {
               const Icon = stat.icon;
               return (
                 <Card key={stat.label} className="about-stat-card">
                   <span className="about-stat-icon" aria-hidden="true"><Icon size={24} /></span>
-                  <CountUp value={stat.value} suffix={stat.suffix} format={formatCount} className="about-stat-value" />
+                  <CountUp key={stat.value} value={stat.value} suffix={stat.suffix} format={formatCount} className="about-stat-value" />
                   <span className="about-stat-label">{stat.label}</span>
                 </Card>
               );

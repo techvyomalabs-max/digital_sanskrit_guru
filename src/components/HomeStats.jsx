@@ -4,18 +4,12 @@ import { ProgressBar } from "primereact/progressbar";
 import { Tag } from "primereact/tag";
 import { BookOpen, History, Target, Users } from "lucide-react";
 import CountUp from "./common/CountUp";
-import {
-  formatCount,
-  LEARNERS_WORLDWIDE,
-  MISSION_LEARNERS,
-  SANSKRIT_COURSES,
-  VYOMA_FOUNDED_YEAR,
-  yearsSinceFounding
-} from "../data/communityStats";
+import { formatCount, MISSION_LEARNERS, VYOMA_FOUNDED_YEAR, yearsSinceFounding } from "../data/communityStats";
+import { useCommunityStats } from "../hooks/useCommunityStats";
 import "./HomeStats.css";
 
 // Share of the mission (1 million learners) reached so far, to one decimal place
-const MISSION_PERCENT = Math.round((LEARNERS_WORLDWIDE / MISSION_LEARNERS) * 1000) / 10;
+const missionPercent = (learners) => Math.round((learners / MISSION_LEARNERS) * 1000) / 10;
 
 // True once the element has been on screen (straight away without IntersectionObserver)
 function useSeenOnce() {
@@ -44,22 +38,24 @@ function useSeenOnce() {
 function HomeStats() {
   const [progressRef, progressSeen] = useSeenOnce();
   const years = yearsSinceFounding();
+  const { learners, courses } = useCommunityStats();
+  const percent = missionPercent(learners);
 
   return (
     <div className="home-stats-cards">
       <Card className="home-stats-card home-stats-card--learners">
         <span className="home-stats-icon" aria-hidden="true"><Users size={26} /></span>
-        <CountUp value={LEARNERS_WORLDWIDE} suffix="+" format={formatCount} className="home-stats-number" />
+        <CountUp key={learners} value={learners} suffix="+" format={formatCount} className="home-stats-number" />
         <h3 className="home-stats-title">Learners Worldwide</h3>
         <p className="home-stats-desc">Sanskrit enthusiasts and students worldwide studying courses and using digital tools.</p>
 
         <div className="home-stats-goal" ref={progressRef}>
           <span className="home-stats-goal-label" id="home-stats-goal-label">
             <Target size={14} aria-hidden="true" />
-            {MISSION_PERCENT}% of our mission: 1 million learners
+            {percent}% of our mission: 1 million learners
           </span>
           <ProgressBar
-            value={progressSeen ? MISSION_PERCENT : 0}
+            value={progressSeen ? percent : 0}
             showValue={false}
             className="home-stats-progress"
             aria-labelledby="home-stats-goal-label"
@@ -69,7 +65,7 @@ function HomeStats() {
 
       <Card className="home-stats-card home-stats-card--courses">
         <span className="home-stats-icon" aria-hidden="true"><BookOpen size={26} /></span>
-        <CountUp value={SANSKRIT_COURSES} suffix="+" format={formatCount} className="home-stats-number" />
+        <CountUp key={courses} value={courses} suffix="+" format={formatCount} className="home-stats-number" />
         <h3 className="home-stats-title">Sanskrit Courses</h3>
         <p className="home-stats-desc">Structured courses, from first lessons in the language to advanced grammar and literature.</p>
         <div className="home-stats-tags">
