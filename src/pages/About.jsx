@@ -52,7 +52,7 @@ function About() {
       <section className="about-hero">
         <div className="about-hero-content">
           <span className="about-hero-tagline">Saṃskṛta • Saṃskṛti • Saṃskāra</span>
-          <h1>Bringing Sanskrit Closer to Every Learner</h1>
+          <h1>About Us – Digital Sanskrit Guru</h1>
           <p className="about-hero-subtitle">
             Digital Sanskrit Guru (DSG) is an initiative of <strong>Vyoma Linguistic Labs Foundation</strong>, offering
             self-paced learning resources and products. Our offerings are designed to support learners at every stage,
