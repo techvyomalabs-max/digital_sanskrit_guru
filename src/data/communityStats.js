@@ -1,5 +1,6 @@
-// DSG's public figures, confirmed by the manager (Dec 2026). Used by the About Us page
-// (Our Community) and the Home page (Scale & Experience), so update them here only.
+// DSG's public figures. Learners and courses now come live from Edmingle (see
+// hooks/useCommunityStats.js and backend/utils/edmingleStats.js); the two numbers below
+// are only shown until that answer arrives, or if Edmingle isn't set up or is down.
 export const LEARNERS_WORLDWIDE = 165000;
 export const SANSKRIT_COURSES = 500;
 // Our Mission on the About Us page
