@@ -72,7 +72,7 @@
 /* Container */
 .about-container {
   max-width: var(--site-reading-width, 1240px);
-  margin: -40px auto 0 auto;
+  margin: var(--space-10, 48px) auto 0 auto;
   padding: 0 20px;
   position: relative;
   z-index: 2;
@@ -240,63 +240,6 @@
   font-size: 0.88rem;
   font-style: italic;
   color: var(--site-text-muted, #64748b);
-}
-
-/* Pillars Section */
-.about-pillars {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: var(--space-6);
-  margin-bottom: var(--space-10);
-}
-
-.pillar-card {
-  background: var(--site-surface);
-  border: 1px solid var(--site-border);
-  border-radius: var(--radius-lg, 12px);
-  padding: var(--space-6);
-  text-align: center;
-  box-shadow: var(--premium-shadow-sm);
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-}
-
-.pillar-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--premium-shadow-md);
-}
-
-.pillar-icon-wrap {
-  width: 60px;
-  height: 60px;
-  border-radius: var(--radius-full, 50%);
-  background-color: var(--site-surface-muted);
-  color: var(--site-link);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: var(--space-4);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.pillar-card h3 {
-  font-size: 1.25rem;
-  font-weight: 700;
-  margin-bottom: var(--space-2);
-  color: var(--site-text);
-}
-
-.pillar-card p {
-  font-size: 0.95rem;
-  color: var(--site-text-soft);
-}
-
-.about-pillars--two {
-  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
-}
-
-.about-pillars--two .pillar-card p {
-  font-size: 1rem;
-  line-height: 1.7;
 }
 
 /* What We Bring to the World */
@@ -532,7 +475,7 @@
   }
 
   .about-container {
-    margin-top: -20px;
+    margin-top: var(--space-8, 32px);
     padding: 0 16px;
   }
 
