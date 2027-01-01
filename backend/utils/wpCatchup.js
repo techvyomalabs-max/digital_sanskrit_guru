@@ -44,6 +44,18 @@ function fromUnix(value) {
   return Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : null;
 }
 
+// What moving an order from one time to another changes on an Indian calendar
+// (the financial year runs from April to March)
+function calendarShift(from, to) {
+  const parts = (value) => {
+    const [year, month, day] = new Date(new Date(value).getTime() + 330 * 60000).toISOString().slice(0, 10).split("-").map(Number);
+    return { day: `${year}-${month}-${day}`, month: `${year}-${month}`, financialYear: month >= 4 ? year : year - 1 };
+  };
+  const a = parts(from);
+  const b = parts(to);
+  return { day: a.day !== b.day, month: a.month !== b.month, financialYear: a.financialYear !== b.financialYear };
+}
+
 // DSG reads a customer's join date from the time inside their _id, so an old customer
 // gets an _id made from the day they registered on WordPress. The rest is random.
 function idForJoinDate(date) {
@@ -254,6 +266,7 @@ module.exports = {
   toDate,
   fromUnix,
   idForJoinDate,
+  calendarShift,
   orderFromPostMeta,
   orderFromHpos,
   buildWpOrderDoc,

@@ -1,13 +1,15 @@
 /*
- * Correct two dates on WordPress data that was added to DSG before wp-catchup.js kept them:
+ * Correct dates on WordPress data that was added to DSG before wp-catchup.js kept them:
  *   1. Archive orders (WpOrder): the paid and delivered dates were the order date. They become
  *      WordPress's own paid and completed dates. All archive orders are checked.
  *   2. Customers (User) registered on WordPress since --since: DSG reads the join date from the
  *      account's _id, so the account is saved again with an _id from its registration day.
+ *   3. With --order-dates only: the order date itself. The first migration (August 2026) read
+ *      WordPress's UTC times as Indian time, so its orders are 5½ hours early.
  *
  * SAFE BY DESIGN
  * - Dry run by default: it only counts and prints. Nothing is written without --apply.
- * - Orders: only wpPaidAt and wpDeliveredAt change. Never status, amounts or DSG orders.
+ * - Orders: only wpPaidAt, wpDeliveredAt and (with --order-dates) wpCreatedAt change. Never status, amounts or DSG orders.
  * - Customers: only accounts nobody has used (still on the imported password, never signed in,
  *   no Google login, no addresses, not an admin) and that nothing but archive orders points to.
  *   Each one is done in a transaction, so it is either fully changed or not touched.
@@ -20,6 +22,7 @@
  *   node backend/scripts/wp-fix-dates.js --since=2026-08-01 --apply     # really changes them
  *
  * OPTIONS
+ *   --order-dates      also correct the order dates
  *   --prefix=wp_       WordPress table prefix
  *   --skip-customers   only correct the orders
  */
@@ -35,16 +38,17 @@ const MODELS_DIR = path.join(__dirname, "../models");
 for (const file of fs.readdirSync(MODELS_DIR)) if (file.endsWith(".js")) require(path.join(MODELS_DIR, file));
 const User = require("../models/User");
 const WpOrder = require("../models/WpOrder");
-const { LEGACY_PASSWORD_HASH, toDate, fromUnix, idForJoinDate } = require("../utils/wpCatchup");
+const { LEGACY_PASSWORD_HASH, toDate, fromUnix, idForJoinDate, calendarShift } = require("../utils/wpCatchup");
 
 const chunked = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
 const sameTime = (a, b) => (a ? new Date(a).getTime() : 0) === (b ? new Date(b).getTime() : 0);
 
 function readArgs(argv) {
-  const args = { apply: false, skipCustomers: false, since: "", prefix: process.env.WP_TABLE_PREFIX || "wp_" };
+  const args = { apply: false, skipCustomers: false, orderDates: false, since: "", prefix: process.env.WP_TABLE_PREFIX || "wp_" };
   for (const raw of argv) {
     if (raw === "--apply") args.apply = true;
     else if (raw === "--skip-customers") args.skipCustomers = true;
+    else if (raw === "--order-dates") args.orderDates = true;
     else if (raw.startsWith("--since=")) args.since = raw.slice(8).trim();
     else if (raw.startsWith("--prefix=")) args.prefix = raw.slice(9).trim();
     else throw new Error(`Unknown option: ${raw}`);
@@ -111,11 +115,27 @@ async function fixOrders(conn, args) {
   let paid = 0;
   let noDate = 0;
   let createdDiffers = 0;
+  const gaps = new Map();
+  const moved = { day: 0, month: 0, financialYear: 0 };
   for (const o of orders) {
     const d = wp.get(Number(o.wpOrderId));
     if (!d) continue;
-    if (d.created && !sameTime(d.created, o.wpCreatedAt)) createdDiffers += 1;
     const set = {};
+    if (d.created && !sameTime(d.created, o.wpCreatedAt)) {
+      createdDiffers += 1;
+      if (o.wpCreatedAt) {
+        const minutes = Math.round((d.created.getTime() - new Date(o.wpCreatedAt).getTime()) / 60000);
+        gaps.set(minutes, (gaps.get(minutes) || 0) + 1);
+        const shift = calendarShift(o.wpCreatedAt, d.created);
+        for (const key of Object.keys(moved)) if (shift[key]) moved[key] += 1;
+      }
+      if (args.orderDates) {
+        set.wpCreatedAt = d.created;
+        // Without a date of their own on WordPress, these were filled from the order date
+        if (!d.completed && o.wpDeliveredAt && sameTime(o.wpDeliveredAt, o.wpCreatedAt)) set.wpDeliveredAt = d.created;
+        if (!d.paid && o.wpPaidAt && sameTime(o.wpPaidAt, o.wpCreatedAt)) set.wpPaidAt = d.created;
+      }
+    }
     if (o.status === "Delivered") {
       if (!d.completed) noDate += 1;
       else if (!sameTime(d.completed, o.wpDeliveredAt)) {
@@ -133,7 +153,14 @@ async function fixOrders(conn, args) {
   console.log(`  Delivered dates to correct: ${delivered}`);
   console.log(`  Paid dates to correct: ${paid}`);
   console.log(`  Delivered orders with no completed date on WordPress (left as they are): ${noDate}`);
-  console.log(`  For information, order dates that differ from WordPress (not changed): ${createdDiffers}`);
+  if (args.orderDates) console.log(`  Order dates to correct: ${createdDiffers}`);
+  else console.log(`  For information, order dates that differ from WordPress (not changed without --order-dates): ${createdDiffers}`);
+  if (createdDiffers) {
+    const top = [...gaps].sort((a, b) => b[1] - a[1]);
+    const label = (m) => `${Math.floor(Math.abs(m) / 60)}h ${Math.abs(m) % 60}m ${m > 0 ? "too early" : "too late"}`;
+    console.log(`    Now ${top.slice(0, 5).map(([m, n]) => `${label(m)}: ${n}`).join(", ")}${top.length > 5 ? `, other gaps: ${top.slice(5).reduce((s, [, n]) => s + n, 0)}` : ""}`);
+    console.log(`    Correcting them moves ${moved.day} to another day (India), of which ${moved.month} to another month and ${moved.financialYear} to another financial year`);
+  }
   if (args.apply && ops.length) {
     for (const part of chunked(ops, 1000)) await WpOrder.bulkWrite(part, { ordered: false });
     console.log(`✅ Corrected ${ops.length} orders`);
