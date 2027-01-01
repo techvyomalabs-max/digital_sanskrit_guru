@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import { Card } from "primereact/card";
-import { ArrowRight, BookOpen, Boxes, Compass, Cpu, Eye, Headphones, Layers, MonitorPlay, Music, Sparkles, Target, Users } from "lucide-react";
+import { ArrowRight, BookOpen, Boxes, Eye, Headphones, Layers, MonitorPlay, Music, Sparkles, Target, Users } from "lucide-react";
 import CountUp from "../components/common/CountUp";
 import ThreeSCycle from "../components/about/ThreeSCycle";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
-import { formatCount, VYOMA_FOUNDED_YEAR } from "../data/communityStats";
+import { formatCount } from "../data/communityStats";
 import { useCommunityStats } from "../hooks/useCommunityStats";
 import "./About.css";
 
@@ -62,32 +62,6 @@ function About() {
       </section>
 
       <div className="about-container">
-        <section className="about-pillars about-pillars--two">
-          <Card
-            className="pillar-card"
-            header={<span className="pillar-icon-wrap"><Compass size={28} className="pillar-icon" aria-hidden="true" /></span>}
-            title={<h3>Why We Exist</h3>}
-          >
-            <p>
-              Sanskrit is more than a language. It is a living tradition of knowledge, wisdom and values. Since {VYOMA_FOUNDED_YEAR},
-              Vyoma has been striving to make this rich tradition accessible to everyone who seeks to learn and
-              experience it, wherever they are.
-            </p>
-          </Card>
-
-          <Card
-            className="pillar-card"
-            header={<span className="pillar-icon-wrap"><Cpu size={28} className="pillar-icon" aria-hidden="true" /></span>}
-            title={<h3>How We Work</h3>}
-          >
-            <p>
-              Our learning resources are developed in collaboration with experienced Sanskrit scholars and made
-              accessible to learners through the thoughtful use of technology. For us, technology is a means of
-              Sevā, never the purpose itself.
-            </p>
-          </Card>
-        </section>
-
         <section className="about-offerings" aria-labelledby="about-offerings-title">
           <h2 id="about-offerings-title" className="about-section-title">What We Bring to the World</h2>
           <p className="about-section-intro">
