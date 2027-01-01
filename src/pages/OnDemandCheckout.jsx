@@ -9,13 +9,16 @@ import { getStatesForCountry } from "../utils/locationData";
 import { lookupPincode } from "../utils/pincodeLookup";
 import { gstinPayload } from "../utils/gstin";
 import GstinFields from "../components/GstinFields";
-import { PRINTABLE_ONLY, clearSelection, formatWindow, onDemandProductPath, readSelection } from "../utils/onDemand";
+import { PRINTABLE_ONLY, formatWindow, onDemandProductPath, readSelection } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
+import UnconfirmedPaymentPanel from "../components/ondemand/UnconfirmedPaymentPanel";
+import { useUnconfirmedPayment } from "../components/ondemand/useUnconfirmedPayment";
 import { OnDemandCoursesPicker } from "./OnDemandCourses";
 import "./Checkout.css";
 import "./OnDemand.css";
-import { refreshOnDemandCart } from "../utils/onDemandCart";
 
+// How long "Processing..." may last after paying before we show the "checking your payment" panel
+const CONFIRM_WAIT = 30 * 1000;
 const EMPTY_ADDRESS = { name: "", phone: "", address: "", landmark: "", city: "", state: "", pincode: "", country: "India" };
 const INDIAN_STATES = getStatesForCountry("India");
 // A new address starts with the signed-in customer's own name and phone; both can be changed
@@ -62,6 +65,7 @@ function OnDemandCheckout() {
   const [paying, setPaying] = useState(false);
   const [message, setMessage] = useState("");
   const [placedId, setPlacedId] = useState("");
+  const unconfirmed = useUnconfirmedPayment({ token, userId: String(user?._id || ""), onPlaced: setPlacedId });
 
   const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
   const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID || "";
@@ -172,6 +176,7 @@ function OnDemandCheckout() {
 
   const pay = async () => {
     setMessage("");
+    unconfirmed.clearNotice();
     if (!shippingReady) {
       setMessage(abroad ? "OnDemand orders are delivered within India. Please choose an Indian address." : "Please choose a complete delivery address with a 6-digit PIN code.");
       return;
@@ -187,6 +192,7 @@ function OnDemandCheckout() {
       return;
     }
     setPaying(true);
+    let confirming = false; // Razorpay took the payment: closing its window must not bring Pay back
     try {
       const Razorpay = await loadRazorpayCheckout();
       const { data } = await axios.post(
@@ -202,8 +208,25 @@ function OnDemandCheckout() {
         description: printOnly ? "OnDemand printed book" : "OnDemand device bundle",
         order_id: data.razorpayOrderId,
         prefill: { name: data.customer?.name, email: data.customer?.email || user?.email, contact: data.customer?.phone },
-        modal: { ondismiss: () => setPaying(false) },
+        modal: { ondismiss: () => !confirming && setPaying(false) },
         handler: async (response) => {
+          confirming = true;
+          setPaying(true); // in case the window's "closed" event came first
+          setMessage("");
+          const payment = unconfirmed.remember({
+            orderId: String(data.orderId),
+            paymentId: String(response?.razorpay_payment_id || ""),
+            savedBundleId: String(selection?.savedBundleId || "")
+          });
+          // No answer, or any error, means "not confirmed yet": no reply from here proves that no money was taken
+          let panelShown = false;
+          const showPanel = () => {
+            if (panelShown) return;
+            panelShown = true;
+            unconfirmed.show(payment);
+            setPaying(false);
+          };
+          const tooSlow = setTimeout(showPanel, CONFIRM_WAIT);
           try {
             await axios.post(
               "/api/ondemand/checkout/confirm",
@@ -215,19 +238,12 @@ function OnDemandCheckout() {
               },
               auth()
             );
-            clearSelection();
-            // Bought from the cart: take it out of the cart
-            if (selection?.savedBundleId) {
-              axios
-                .delete(`/api/ondemand/bundles/${selection.savedBundleId}`, auth())
-                .then(refreshOnDemandCart)
-                .catch(() => {});
-            }
-            setPlacedId(String(data.orderId));
-          } catch (err) {
-            setMessage(err?.response?.data?.message || "We couldn't confirm the payment. If money was taken, it will be matched to your order shortly.");
+            unconfirmed.finish(payment);
+            if (!panelShown) setPaying(false);
+          } catch {
+            showPanel();
           } finally {
-            setPaying(false);
+            clearTimeout(tooSlow);
           }
         }
       });
@@ -257,10 +273,23 @@ function OnDemandCheckout() {
     );
   }
 
+  if (unconfirmed.note) {
+    return (
+      <UnconfirmedPaymentPanel
+        note={unconfirmed.note}
+        checking={unconfirmed.checking}
+        result={unconfirmed.result}
+        onCheck={() => unconfirmed.check()}
+        onPayAgain={() => unconfirmed.check("last")}
+      />
+    );
+  }
+
   if (!selection) {
     return (
       <div className="od-page od-narrow">
         <div className="od-card">
+          {unconfirmed.notice ? <div className="checkout-feedback" role="alert">{unconfirmed.notice}</div> : null}
           <h1 className="od-title">Your bundle is empty</h1>
           <p>Choose a product and a device first.</p>
           <button type="button" className="od-btn od-btn-primary" onClick={() => navigate("/ondemand")}>Browse OnDemand products</button>
@@ -513,7 +542,14 @@ function OnDemandCheckout() {
           ) : null}
 
           {/* Next to Pay, so it's on screen when Pay is pressed on a phone */}
-          {message ? <div className="checkout-feedback" role="alert">{message}</div> : null}
+          {message || unconfirmed.notice ? (
+            <div className="checkout-feedback" role="alert">
+              <div>
+                {message ? <p>{message}</p> : null}
+                {unconfirmed.notice ? <p>{unconfirmed.notice}</p> : null}
+              </div>
+            </div>
+          ) : null}
           {!quote && answeredFor ? (
             <button type="button" className="od-btn od-checkout-retry" onClick={retryQuote} disabled={quoting}>{quoting ? "Trying again…" : "Try again"}</button>
           ) : null}
