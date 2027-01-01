@@ -1,10 +1,11 @@
 import { useState, useMemo, useRef } from "react";
-import { BookOpen, Disc3, Laptop, CreditCard, Landmark, ScrollText, Lock, Package, ArrowRight, Check, ThumbsUp, ThumbsDown, Copy, MessageCircle, Phone, Mail } from "lucide-react";
+import { BookOpen, Disc3, Laptop, CreditCard, Headphones, Landmark, ScrollText, Lock, Package, ArrowRight, Check, ThumbsUp, ThumbsDown, Copy, MessageCircle, Phone, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ORGANISATION_NAME, WORKING_OFFICE, formatAddressInline } from "../utils/companyInfo";
+import { isOnDemandEnabled } from "../utils/onDemandEnabled";
 import "./FAQ.css";
 
-const FAQ_CATEGORIES = [
+const ALL_FAQ_CATEGORIES = [
   {
     id: "learning-journey",
     name: "Learning Journey & Fluency",
@@ -224,6 +225,78 @@ const FAQ_CATEGORIES = [
     ]
   },
   {
+    // Only shown while OnDemand is switched on for this site
+    id: "ondemand",
+    onDemandOnly: true,
+    name: "OnDemand: Products on a Device",
+    shortName: "OnDemand",
+    tagline: "Products loaded on a device or printed book, delivered within India",
+    color: "var(--site-button-bg, #2563eb)",
+    icon: Headphones,
+    questions: [
+      {
+        id: "q-od1",
+        question: "What is OnDemand?",
+        answer:
+          "OnDemand lets you get Sanskrit From Home course products on a device, such as an audio device or a pendrive, or as a printed book where one is offered. You choose the products, we prepare the device with them and deliver it to you.",
+        tags: ["OnDemand", "Device", "Overview"],
+        isInternalLink: true,
+        actionUrl: "/ondemand",
+        actionLabel: "Browse OnDemand"
+      },
+      {
+        id: "q-od2",
+        question: "How do I buy on OnDemand?",
+        answer:
+          "1. Choose a product and the device to load it on, and its type.\n2. Add more products that fit on the same device.\n3. Review the full price with GST and pay securely with Razorpay.\nWe then prepare the device and deliver it to you.",
+        tags: ["Buy", "Steps", "Device"]
+      },
+      {
+        id: "q-od3",
+        question: "How is the device's storage size chosen?",
+        answer:
+          "You don't need to pick it. We choose the smallest storage size that holds all the products you added, so you only pay for the space you need.",
+        tags: ["Storage", "Size", "Device"]
+      },
+      {
+        id: "q-od4",
+        question: "Does the product price include the device?",
+        answer:
+          "No. A product's price is for its content. The device is priced separately when you choose it, and the delivery charge is added at checkout. All prices include GST, and you see the full total before you pay.",
+        tags: ["Price", "Device", "GST", "Delivery"]
+      },
+      {
+        id: "q-od5",
+        question: "Can I get a printed book?",
+        answer:
+          "Products marked \"Printed book too\" can also be ordered as a printed book. You can add it while choosing your products.",
+        tags: ["Printed book", "Books"]
+      },
+      {
+        id: "q-od6",
+        question: "Where do you deliver OnDemand orders?",
+        answer: "OnDemand orders are delivered within India only. Please use an Indian delivery address with a 6-digit PIN code.",
+        tags: ["Delivery", "India", "Shipping"]
+      },
+      {
+        id: "q-od7",
+        question: "Can I get a GST invoice for my business?",
+        answer:
+          "Yes. At checkout, tick \"I want a GST invoice for my business\" and enter your GSTIN and business name. It can't be added after payment.",
+        tags: ["GST", "Invoice", "Business"]
+      },
+      {
+        id: "q-od8",
+        question: "Where can I see my OnDemand orders?",
+        answer: "Go to Returns & Orders (My Orders) and open the OnDemand tab. OnDemand orders are kept separately from store orders.",
+        tags: ["Orders", "Track", "My Orders"],
+        isInternalLink: true,
+        actionUrl: "/my-orders?tab=ondemand",
+        actionLabel: "My OnDemand orders"
+      }
+    ]
+  },
+  {
     id: "about-vyoma",
     name: "About Vyoma & Portals",
     shortName: "About Vyoma",
@@ -288,6 +361,9 @@ const FAQ_CATEGORIES = [
     ]
   }
 ];
+
+// The OnDemand section only appears while OnDemand is switched on
+const FAQ_CATEGORIES = ALL_FAQ_CATEGORIES.filter((cat) => !cat.onDemandOnly || isOnDemandEnabled);
 
 export default function FAQ() {
   const [activeCategoryId, setActiveCategoryId] = useState("learning-journey");

@@ -62,7 +62,8 @@ export function OnDemandCard({ product, printable }) {
       </Link>
       <div className="product-info">
         <p className="product-card-meta">
-          <span className="product-category">{product.category || "Product"}</span>
+          {/* The category, else the genre; no made-up "Product" label */}
+          {product.category || product.genre ? <span className="product-category">{product.category || product.genre}</span> : null}
           {printable && product.printableAvailable ? <span className="product-format-pill">Printed book too</span> : null}
         </p>
         <Link to={path} className="product-title-link" title={product.name}>
@@ -91,14 +92,45 @@ export function OnDemandCard({ product, printable }) {
   );
 }
 
+
+const FILTERS_KEY = "dsg_ondemand_filters";
+const EMPTY_FILTERS = { categories: [], levels: [], genres: [] };
+const SORTS = new Set(["featured", "priceLow", "priceHigh", "name", "newest"]);
+
+// Filters and sort saved earlier in this visit (see the OnDemand page)
+function readSavedFilters() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(FILTERS_KEY) || "null");
+    const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 50) : []);
+    return {
+      picked: {
+        categories: list(saved?.picked?.categories).slice(0, 1),
+        levels: list(saved?.picked?.levels),
+        genres: list(saved?.picked?.genres)
+      },
+      sort: SORTS.has(saved?.sort) ? saved.sort : "featured"
+    };
+  } catch {
+    return { picked: EMPTY_FILTERS, sort: "featured" };
+  }
+}
+
 function OnDemand() {
   useDocumentMetadata("OnDemand | Digital Sanskrit Guru", "Products loaded on an audio player, pendrive or e-book device, delivered to you.");
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  // Several of each can be picked; none picked = all
-  const [picked, setPicked] = useState({ categories: [], levels: [], genres: [] });
-  const [sort, setSort] = useState("featured");
+  // One category at a time; several levels and genres can be picked. None picked = all.
+  // The choices are kept for the visit, so opening a product and going back keeps them.
+  const [picked, setPicked] = useState(() => readSavedFilters().picked);
+  const [sort, setSort] = useState(() => readSavedFilters().sort);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(FILTERS_KEY, JSON.stringify({ picked, sort }));
+    } catch {
+      // storage blocked: filters just aren't remembered
+    }
+  }, [picked, sort]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // The search is the header's search box: on this page it searches OnDemand (?q=)
   const [searchParams, setSearchParams] = useSearchParams();
@@ -120,18 +152,20 @@ function OnDemand() {
   const counts = useMemo(() => {
     const map = { All: products.length };
     products.forEach((p) => {
-      const c = p.category || "Product";
+      const c = p.category || "Other";
       map[c] = (map[c] || 0) + 1;
     });
     return map;
   }, [products]);
   const categories = ["All", ...Object.keys(counts).filter((c) => c !== "All").sort()];
+  // A category list only helps when there are at least two categories to choose between
+  const showCategories = categories.length > 2;
   const levels = useMemo(() => LEVEL_ORDER.filter((l) => products.some((p) => p.level === l)), [products]);
   const genres = useMemo(() => [...new Set(products.map((p) => p.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [products]);
   const filterCount = picked.categories.length + picked.levels.length + picked.genres.length;
   const filtered = useMemo(
     () => products.filter((p) =>
-      (!picked.categories.length || picked.categories.includes(p.category || "Product")) &&
+      (!picked.categories.length || picked.categories.includes(p.category || "Other")) &&
       (!picked.levels.length || picked.levels.includes(p.level)) &&
       (!picked.genres.length || picked.genres.includes(p.genre))
     ),
@@ -148,7 +182,11 @@ function OnDemand() {
   const printable = catalog?.settings?.printable?.enabled !== false;
 
   const toggleFilter = (kind, value) => {
-    setPicked((prev) => ({ ...prev, [kind]: toggleIn(prev[kind], value) }));
+    setPicked((prev) => ({
+      ...prev,
+      // Categories work like the store: picking one replaces the last; picking it again clears it
+      [kind]: kind === "categories" ? (prev.categories.includes(value) ? [] : [value]) : toggleIn(prev[kind], value)
+    }));
     setShown(PAGE_SIZE);
   };
   const clearFilters = () => {
@@ -191,29 +229,33 @@ function OnDemand() {
                   <X size={18} className="lucide-icon" />
                 </button>
               </div>
-              <h3 className="collection-category-title">Categories</h3>
-              <div className="collection-device-row" role="group" aria-label="Categories (pick one or more)">
-                {categories.map((c) => {
-                  const Icon = c === "All" ? LayoutGrid : getCategoryIcon(c);
-                  const isActive = c === "All" ? !picked.categories.length : picked.categories.includes(c);
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      className={isActive ? "active" : ""}
-                      aria-pressed={isActive}
-                      onClick={() => (c === "All" ? setPicked((prev) => ({ ...prev, categories: [] })) : toggleFilter("categories", c))}
-                    >
-                      <span className="collection-category-icon" aria-hidden="true"><Icon size={16} /></span>
-                      <span className="collection-category-name">{c === "All" ? "All products" : c}</span>
-                      <span className="collection-category-count">{counts[c] || 0}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {showCategories ? (
+                <>
+                <h3 className="collection-category-title">Categories</h3>
+                <div className="collection-device-row" role="group" aria-label="Categories (pick one)">
+                  {categories.map((c) => {
+                    const Icon = c === "All" ? LayoutGrid : getCategoryIcon(c);
+                    const isActive = c === "All" ? !picked.categories.length : picked.categories.includes(c);
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        className={isActive ? "active" : ""}
+                        aria-pressed={isActive}
+                        onClick={() => (c === "All" ? setPicked((prev) => ({ ...prev, categories: [] })) : toggleFilter("categories", c))}
+                      >
+                        <span className="collection-category-icon" aria-hidden="true"><Icon size={16} /></span>
+                        <span className="collection-category-name">{c === "All" ? "All products" : c}</span>
+                        <span className="collection-category-count">{counts[c] || 0}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                </>
+              ) : null}
               {levels.length ? (
                 <>
-                  <h3 className="collection-category-title od-filter-title">Level</h3>
+                  <h3 className={`collection-category-title od-filter-title${showCategories ? "" : " od-filter-title--first"}`}>Level</h3>
                   <div className="od-filter-chips" role="group" aria-label="Level">
                     {levels.map((l) => (
                       <button key={l} type="button" className={`od-filter-chip${picked.levels.includes(l) ? " is-on" : ""}`} aria-pressed={picked.levels.includes(l)} onClick={() => toggleFilter("levels", l)}>{l}</button>

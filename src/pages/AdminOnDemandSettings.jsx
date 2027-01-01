@@ -133,6 +133,31 @@ function AdminOnDemandSettings() {
         </section>
 
         <section className="aod-panel">
+          <h2>WhatsApp on OnDemand pages</h2>
+          <p className="aod-muted">The green WhatsApp button on OnDemand pages. Leave empty to use the site&apos;s own WhatsApp number and message.</p>
+          <label className="aod-field" style={{ marginTop: 12 }}>
+            WhatsApp number, with country code
+            <input
+              inputMode="tel"
+              maxLength={20}
+              placeholder="e.g. 919480865623"
+              value={settings.whatsapp?.phoneNumber || ""}
+              onChange={(e) => update((s) => { s.whatsapp = { ...(s.whatsapp || {}), phoneNumber: e.target.value.replace(/[^\d+ ]/g, "") }; })}
+            />
+          </label>
+          <label className="aod-field" style={{ marginTop: 12 }}>
+            Message the customer starts with
+            <textarea
+              rows={2}
+              maxLength={300}
+              placeholder="e.g. Hello! I have a question about OnDemand."
+              value={settings.whatsapp?.message || ""}
+              onChange={(e) => update((s) => { s.whatsapp = { ...(s.whatsapp || {}), message: e.target.value }; })}
+            />
+          </label>
+        </section>
+
+        <section className="aod-panel">
           <h2>Devices</h2>
           {settings.devices.map((d, di) => (
             <div key={di} className="aod-device">

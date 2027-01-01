@@ -466,8 +466,14 @@ body.admin-dark .sd-change--down {
 
 /* Store / OnDemand tabs and the OnDemand "Orders to fulfil" card */
 .sd-source-tabs {
+  display: flex;
   margin-top: 8px;
   width: fit-content;
+}
+
+/* The date line goes under the Store / OnDemand switch, with room between them */
+.sd-source-tabs + .sd-subtitle {
+  margin-top: 10px;
 }
 
 .sd-ops {

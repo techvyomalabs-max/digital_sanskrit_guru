@@ -66,6 +66,7 @@ function publicSettings(settings, stock = new Map()) {
   return {
     enabled: settings.enabled,
     intro: settings.intro,
+    whatsapp: { phoneNumber: settings.whatsapp?.phoneNumber || "", message: settings.whatsapp?.message || "" },
     backorderNote: settings.stock?.backorderNote || "",
     delivery: settings.delivery,
     backorderDays: settings.stock?.backorderDays || 0,

@@ -1398,6 +1398,16 @@ body.od-modal-open {
   -webkit-line-clamp: 1;
 }
 
+/* Price sits at the bottom of every card, just above the button, so a card without a
+   teacher line still lines up (the button no longer takes the spare space itself) */
+.od-card-product .price-box {
+  margin-top: auto;
+}
+
+.od-card-product .product-actions {
+  margin-top: 0;
+}
+
 /* Checkout uses the store's checkout styles; only the step bar needs room */
 .od-checkout .od-steps-bar {
   margin-bottom: 12px;
@@ -2250,6 +2260,11 @@ body.od-modal-open {
 /* OnDemand listing: level / genre filters, no-results help */
 .od-filter-title {
   margin-top: 18px;
+}
+
+/* No category list above it */
+.od-filter-title.od-filter-title--first {
+  margin-top: 0;
 }
 
 .od-filter-chips {
