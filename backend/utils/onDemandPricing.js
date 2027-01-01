@@ -183,6 +183,14 @@ function normalizeOnDemandSettings(raw = {}) {
   return {
     enabled: raw?.enabled !== false,
     intro: text(raw?.intro).slice(0, 600),
+    whatsapp: {
+      // Digits only, with the country code (e.g. 919480865623); anything else is dropped
+      phoneNumber: (() => {
+        const digits = text(raw?.whatsapp?.phoneNumber).replace(/\D/g, "");
+        return digits.length >= 10 && digits.length <= 15 ? digits : "";
+      })(),
+      message: text(raw?.whatsapp?.message).slice(0, 300)
+    },
     devices: normalizeDevices(raw?.devices),
     stock: {
       lowAt: Number.isInteger(Number(raw?.stock?.lowAt)) && Number(raw.stock.lowAt) >= 0 ? Math.min(Number(raw.stock.lowAt), 1000) : 5,

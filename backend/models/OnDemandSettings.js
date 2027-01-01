@@ -37,6 +37,11 @@ const onDemandSettingsSchema = new mongoose.Schema(
   {
     enabled: { type: Boolean, default: true },
     intro: { type: String, default: "", maxlength: 600 },
+    // WhatsApp button on OnDemand pages; empty = the site's own WhatsApp number and message
+    whatsapp: {
+      phoneNumber: { type: String, default: "", maxlength: 15 },
+      message: { type: String, default: "", maxlength: 300 }
+    },
     devices: { type: [deviceSchema], default: undefined },
     // Device stock: email super admins at this many left; what customers see when a size is out
     stock: {

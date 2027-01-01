@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import axios from "axios";
 import { isChatbotEnabled } from "../../utils/chatbotClient";
+import { loadOnDemandCatalog } from "../../utils/onDemand";
+import { isOnDemandEnabled } from "../../utils/onDemandEnabled";
 import "./WhatsAppButton.css";
 
 function WhatsAppButton() {
@@ -9,6 +11,20 @@ function WhatsAppButton() {
   const [whatsappSettings, setWhatsappSettings] = useState(null);
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith("/admin");
+  // OnDemand pages can have their own number and message (OnDemand Settings)
+  const onOnDemandPage = isOnDemandEnabled && /^\/ondemand(\/|$)/.test(location.pathname);
+  const [onDemandWhatsapp, setOnDemandWhatsapp] = useState(null);
+
+  useEffect(() => {
+    if (!onOnDemandPage) return undefined;
+    let active = true;
+    loadOnDemandCatalog(axios)
+      .then((data) => active && setOnDemandWhatsapp(data?.settings?.whatsapp || null))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [onOnDemandPage]);
 
   useEffect(() => {
     let active = true;
@@ -72,11 +88,13 @@ function WhatsAppButton() {
     return null;
   }
 
+  const od = onOnDemandPage ? onDemandWhatsapp : null;
   const rawPhone = String(
-    whatsappSettings?.phoneNumber || "919480865623"
+    od?.phoneNumber || whatsappSettings?.phoneNumber || "919480865623"
   ).replace(/\D/g, "");
   const welcomeText = encodeURIComponent(
-    whatsappSettings?.welcomeMessage ||
+    od?.message ||
+      whatsappSettings?.welcomeMessage ||
       "Hello Digital Sanskrit Guru Support, I have a question."
   );
 

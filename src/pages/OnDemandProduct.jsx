@@ -71,6 +71,13 @@ function OnDemandProduct() {
     : "";
   // The link may carry the readable name or the id (older links)
   const product = useMemo(() => (catalog?.products || []).find((p) => p._id === id || (p.slug && p.slug === decodeURIComponent(id))) || null, [catalog, id]);
+
+  // Breadcrumb ends in the product's name (OnDemand / <name>), like store product pages
+  useEffect(() => {
+    if (!product?.name) return undefined;
+    window.dispatchEvent(new CustomEvent("dsg:breadcrumb", { detail: { name: product.name, category: "" } }));
+    return () => window.dispatchEvent(new CustomEvent("dsg:breadcrumb", { detail: { name: "", category: "" } }));
+  }, [product?.name]);
   useDocumentMetadata(product ? `${product.name} | OnDemand | Digital Sanskrit Guru` : "OnDemand | Digital Sanskrit Guru");
 
   const devices = useMemo(() => (settings?.devices || []).filter((d) => product && courseFitsDevice(product, d.key)), [settings, product]);
@@ -326,9 +333,12 @@ function OnDemandProduct() {
 
         <div className="product-center">
           <h1 className="product-title product-detail-title">{product.name}</h1>
-          <p className="product-category-line">
-            Category: <Link to="/ondemand">{product.category || "OnDemand product"}</Link>
-          </p>
+          {/* Only a real category; without one the teacher, level and genre line says enough */}
+          {product.category ? (
+            <p className="product-category-line">
+              Category: <Link to="/ondemand">{product.category}</Link>
+            </p>
+          ) : null}
           {product.teacherName || product.level || product.genre ? (
             <p className="product-category-line od-course-meta">
               {product.teacherName ? <span>Teacher: <strong>{product.teacherName}</strong></span> : null}

@@ -757,7 +757,8 @@ function MyOrders() {
         <h1>Your Orders</h1>
       </div>
 
-      {onDemandOrders.length > 0 || ordersTab === "ondemand" ? (
+      {/* Both tabs always show while OnDemand is switched on, so customers can move between them */}
+      {isOnDemandEnabled ? (
         <div className="my-orders-filters od-orders-tabs" role="tablist" aria-label="Order type">
           <button type="button" role="tab" aria-selected={ordersTab === "store"} className={ordersTab === "store" ? "my-orders-filter active" : "my-orders-filter"} onClick={() => setOrdersTab("store")}>
             Store orders
