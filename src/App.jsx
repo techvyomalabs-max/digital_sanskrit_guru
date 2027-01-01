@@ -116,9 +116,16 @@ function AnalyticsTracker() {
 }
 
 function ScrollToTop() {
-  const { pathname, search, hash } = useLocation();
+  const location = useLocation();
+  const { pathname, search, hash } = location;
+  const keepScroll = location.state?.keepScroll === true;
 
   useEffect(() => {
+    // Typing in the OnDemand header search updates the address on every keystroke
+    if (keepScroll) {
+      return;
+    }
+
     // If navigating to home with a specific scrollTo query param (e.g. ?scrollTo=top-rated), don't force top scroll
     const params = new URLSearchParams(search);
     if (pathname === "/" && params.has("scrollTo")) {
@@ -132,7 +139,7 @@ function ScrollToTop() {
 
     // Reset window scroll position back to top (0, 0) on route change
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [pathname, search, hash]);
+  }, [pathname, search, hash, keepScroll]);
 
   return null;
 }
