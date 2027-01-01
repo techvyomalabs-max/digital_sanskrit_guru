@@ -19,6 +19,8 @@ import "./OnDemand.css";
 
 // How long "Processing..." may last after paying before we show the "checking your payment" panel
 const CONFIRM_WAIT = 30 * 1000;
+// Pay waits while an address is saved. With no answer by then, the address is used for this order only
+const SAVE_ADDRESS_WAIT = 20 * 1000;
 const EMPTY_ADDRESS = { name: "", phone: "", address: "", landmark: "", city: "", state: "", pincode: "", country: "India" };
 const INDIAN_STATES = getStatesForCountry("India");
 // A new address starts with the signed-in customer's own name and phone; both can be changed
@@ -62,7 +64,7 @@ function OnDemandCheckout() {
   const [quote, setQuote] = useState(null);
   const [answeredFor, setAnsweredFor] = useState(null); // what the last price answer (or failure) was for
   const [quoteTry, setQuoteTry] = useState(0); // "Try again" after a failed price request
-  const [paying, setPaying] = useState(false);
+  const [paying, setPaying] = useState(false); // also locks what can change the order (see `inert` below): what's on screen is what is paid for
   const [message, setMessage] = useState("");
   const [placedId, setPlacedId] = useState("");
   const bundlePaid = useCallback(() => setSelection(null), []);
@@ -174,7 +176,7 @@ function OnDemandCheckout() {
     const editing = source ? addresses.indexOf(source) : -1; // completing a saved address
     const list = editing >= 0 ? addresses.map((a, i) => (i === editing ? { ...a, ...next } : a)) : [...addresses, { ...next, label: "Home", isDefault: addresses.length === 0 }];
     try {
-      const { data } = await axios.put("/api/auth/addresses", { addresses: list }, auth());
+      const { data } = await axios.put("/api/auth/addresses", { addresses: list }, { ...auth(), timeout: SAVE_ADDRESS_WAIT });
       const saved = Array.isArray(data?.addresses) ? data.addresses : list;
       setAddresses(saved);
       setSelectedIndex(editing >= 0 ? editing : saved.length - 1);
@@ -234,6 +236,7 @@ function OnDemandCheckout() {
           setPaying(true); // in case the window's "closed" event came first
           setMessage("");
           const payment = unconfirmed.remember({
+            selection,
             orderId: String(data.orderId),
             paymentId: String(response?.razorpay_payment_id || ""),
             savedBundleId: String(selection?.savedBundleId || "")
@@ -338,7 +341,9 @@ function OnDemandCheckout() {
 
   return (
     <div className="checkout-page od-checkout">
-      <OnDemandSteps current={printOnly ? 2 : 3} printOnly={printOnly} stepActions={printOnly ? {} : { 2: () => setPickerOpen(true) }} />
+      <div inert={paying}>
+        <OnDemandSteps current={printOnly ? 2 : 3} printOnly={printOnly} stepActions={printOnly ? {} : { 2: () => setPickerOpen(true) }} />
+      </div>
       <div className="checkout-heading-row">
         <div className="checkout-heading-left">
           <div className="checkout-heading-title-wrap">
@@ -347,7 +352,7 @@ function OnDemandCheckout() {
           </div>
           {quote ? <span className="checkout-heading-count">{itemCount} {itemCount === 1 ? "item" : "items"}</span> : null}
         </div>
-        <div className="checkout-heading-right">
+        <div className="checkout-heading-right" inert={paying}>
           {printOnly ? (
             <Link to={backLink} className="checkout-back-link od-checkout-back">
               <ArrowLeft size={15} />
@@ -363,7 +368,7 @@ function OnDemandCheckout() {
       </div>
 
       <div className="checkout-container">
-        <section className="checkout-main">
+        <section className="checkout-main" inert={paying}>
           {/* Step 1: Delivery address */}
           <div className="checkout-step-card">
             <div className="checkout-step-header">
@@ -577,7 +582,7 @@ function OnDemandCheckout() {
             <button type="button" className="od-btn od-checkout-retry" onClick={retryQuote} disabled={quoting}>{quoting ? "Trying again…" : "Try again"}</button>
           ) : null}
 
-          <button type="button" className="pay-now-btn" onClick={pay} disabled={paying || quoting || !quote || !shippingReady} aria-describedby={needsAddress ? "od-pay-hint" : undefined}>
+          <button type="button" className="pay-now-btn" onClick={pay} disabled={paying || savingAddress || pickerOpen || quoting || !quote || !shippingReady} aria-describedby={needsAddress ? "od-pay-hint" : undefined}>
             <Lock size={16} />
             <span>{payLabel}</span>
             <ArrowRight size={16} />

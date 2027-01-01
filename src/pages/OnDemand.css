@@ -1566,6 +1566,12 @@ body.od-modal-open {
   margin-bottom: 12px;
 }
 
+/* Locked while a payment is starting or being confirmed (pointer-events is for browsers without inert) */
+.od-checkout [inert] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 /* Messages sit in the order summary, just above Pay */
 .od-checkout .order-summary .checkout-feedback {
   margin: 0 0 var(--space-3, 12px);

@@ -42,10 +42,10 @@ export function useUnconfirmedPayment({ token, userId, onPlaced, onBundlePaid })
     [userId]
   );
 
-  // Before the confirm call, so a refresh while it runs is covered too
+  // Before the confirm call, so a refresh while it runs is covered too. `selection` is the bundle paid for
   const remember = useCallback(
-    ({ orderId, paymentId, savedBundleId }) => {
-      const next = { orderId, paymentId, userId, savedBundleId, selection: JSON.stringify(readSelection()), at: Date.now(), released: 0, confirming: true };
+    ({ orderId, paymentId, savedBundleId, selection }) => {
+      const next = { orderId, paymentId, userId, savedBundleId, selection: JSON.stringify(selection), at: Date.now(), released: 0, confirming: true };
       change((list) => [...without(orderId)(list), next]);
       return next;
     },
