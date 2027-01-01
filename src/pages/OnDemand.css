@@ -1571,11 +1571,14 @@ body.od-modal-open {
   margin: 0 0 var(--space-3, 12px);
 }
 
-.od-checkout .checkout-feedback p {
+.od-checkout .checkout-feedback p,
+.od-narrow .checkout-feedback p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.od-checkout .checkout-feedback p + p {
+.od-checkout .checkout-feedback p + p,
+.od-narrow .checkout-feedback p + p {
   margin-top: 8px;
 }
 

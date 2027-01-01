@@ -65,7 +65,8 @@ function OnDemandCheckout() {
   const [paying, setPaying] = useState(false);
   const [message, setMessage] = useState("");
   const [placedId, setPlacedId] = useState("");
-  const unconfirmed = useUnconfirmedPayment({ token, userId: String(user?._id || ""), onPlaced: setPlacedId });
+  const bundlePaid = useCallback(() => setSelection(null), []);
+  const unconfirmed = useUnconfirmedPayment({ token, userId: String(user?._id || ""), onPlaced: setPlacedId, onBundlePaid: bundlePaid });
 
   const auth = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
   const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID || "";
@@ -113,6 +114,20 @@ function OnDemandCheckout() {
       clearTimeout(timer);
     };
   }, [auth, selection, shipTo, quoteTry, token]);
+
+  // Pay came back after an unconfirmed payment: bring the message beside it into view and give it
+  // the keyboard focus, once, when the page has its final height
+  const feedbackBox = useRef(null);
+  const checkoutSettled = !selection || (!quoting && (showForm || Boolean(selected)));
+  const broughtIntoView = useRef(false);
+  useEffect(() => {
+    if (!unconfirmed.payIsBack) broughtIntoView.current = false;
+    if (!unconfirmed.payIsBack || !checkoutSettled || broughtIntoView.current || !feedbackBox.current) return;
+    broughtIntoView.current = true;
+    if (document.activeElement && document.activeElement !== document.body) return; // already using the page
+    feedbackBox.current.focus({ preventScroll: true });
+    feedbackBox.current.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [unconfirmed.payIsBack, checkoutSettled]);
 
   const retryQuote = () => {
     setMessage("");
@@ -192,6 +207,11 @@ function OnDemandCheckout() {
       return;
     }
     setPaying(true);
+    // An earlier payment may have been found since: say so before taking another one
+    if (await unconfirmed.checkEarlier()) {
+      setPaying(false);
+      return;
+    }
     let confirming = false; // Razorpay took the payment: closing its window must not bring Pay back
     try {
       const Razorpay = await loadRazorpayCheckout();
@@ -277,6 +297,8 @@ function OnDemandCheckout() {
     return (
       <UnconfirmedPaymentPanel
         note={unconfirmed.note}
+        earlier={unconfirmed.earlier}
+        notice={unconfirmed.notice}
         checking={unconfirmed.checking}
         result={unconfirmed.result}
         onCheck={() => unconfirmed.check()}
@@ -285,11 +307,19 @@ function OnDemandCheckout() {
     );
   }
 
+  // One box for everything there is to say next to Pay
+  const feedback = [message, unconfirmed.notice, unconfirmed.warning].filter(Boolean);
+  const feedbackAlert = feedback.length ? (
+    <div className="checkout-feedback" role="alert" ref={feedbackBox} tabIndex={-1}>
+      <div>{feedback.map((text) => <p key={text}>{text}</p>)}</div>
+    </div>
+  ) : null;
+
   if (!selection) {
     return (
       <div className="od-page od-narrow">
         <div className="od-card">
-          {unconfirmed.notice ? <div className="checkout-feedback" role="alert">{unconfirmed.notice}</div> : null}
+          {feedbackAlert}
           <h1 className="od-title">Your bundle is empty</h1>
           <p>Choose a product and a device first.</p>
           <button type="button" className="od-btn od-btn-primary" onClick={() => navigate("/ondemand")}>Browse OnDemand products</button>
@@ -542,14 +572,7 @@ function OnDemandCheckout() {
           ) : null}
 
           {/* Next to Pay, so it's on screen when Pay is pressed on a phone */}
-          {message || unconfirmed.notice ? (
-            <div className="checkout-feedback" role="alert">
-              <div>
-                {message ? <p>{message}</p> : null}
-                {unconfirmed.notice ? <p>{unconfirmed.notice}</p> : null}
-              </div>
-            </div>
-          ) : null}
+          {feedbackAlert}
           {!quote && answeredFor ? (
             <button type="button" className="od-btn od-checkout-retry" onClick={retryQuote} disabled={quoting}>{quoting ? "Trying again…" : "Try again"}</button>
           ) : null}
