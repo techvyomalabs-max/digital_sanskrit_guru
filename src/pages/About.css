@@ -130,7 +130,62 @@
   color: var(--site-link);
 }
 
-/* The note under the vision explaining 3S */
+.about-card p.about-vision-statement {
+  font-size: 1.2rem;
+  line-height: 1.45;
+  color: var(--site-text);
+  font-weight: 600;
+}
+
+/* The three S's under the vision */
+.about-3s {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.about-3s li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--site-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--site-surface-muted);
+}
+
+.about-3s-number {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--site-link);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.about-3s-text {
+  color: var(--site-text);
+  font-size: 1.02rem;
+  line-height: 1.45;
+}
+
+.about-3s-text strong {
+  color: var(--site-link);
+}
+
+.about-3s-note {
+  display: block;
+  color: var(--site-text-soft);
+  font-size: 0.9rem;
+}
+
+/* The note under the vision (SDG 4) */
 .about-card p.about-vision-note {
   margin-top: 8px;
   font-size: 0.88rem;
@@ -193,6 +248,71 @@
 .about-pillars--two .pillar-card p {
   font-size: 1rem;
   line-height: 1.7;
+}
+
+/* What We Bring to the World */
+.about-offerings {
+  margin-bottom: var(--space-10);
+}
+
+.about-section-intro,
+.about-section-outro {
+  color: var(--site-text-soft);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin: 0 0 var(--space-5);
+}
+
+.about-section-outro {
+  margin: var(--space-5) 0 0;
+  color: var(--site-text);
+  font-weight: 600;
+  text-align: center;
+}
+
+.about-offerings-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.about-offering {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: var(--space-5);
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--premium-shadow-sm);
+}
+
+.about-offering-icon {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--site-surface-muted);
+  color: var(--site-link);
+}
+
+.about-offering-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--site-text-soft);
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+.about-offering-text strong {
+  color: var(--site-text);
+  font-size: 1.05rem;
 }
 
 /* Vision / Mission Grid */
@@ -280,7 +400,8 @@
   margin-bottom: var(--space-10);
 }
 
-.about-community-title {
+.about-community-title,
+.about-section-title {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -292,7 +413,9 @@
 
 /* Hairlines either side of the heading */
 .about-community-title::before,
-.about-community-title::after {
+.about-community-title::after,
+.about-section-title::before,
+.about-section-title::after {
   content: "";
   flex: 1;
   height: 1px;
