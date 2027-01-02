@@ -40,7 +40,7 @@ const BINDINGS = ["softbind", "hardbind"];
 // The words beside the price, and the price note when every device is free for this product
 const PRICE_LABEL = "course content";
 const PRICE_LABEL_DEVICE_FREE = "device included";
-const PRICE_LABEL_BOOK_ONLY = "course content, not available on a device";
+const PRICE_LABEL_BOOK_ONLY = "printed book"; // sold only as a book: the price is the book's
 const deviceFreeNote = (names) =>
   `Inclusive of all taxes. The device (${names}) is included with this product on its own; a bigger size for more products may cost extra. Delivery is added at checkout.`;
 
@@ -372,6 +372,8 @@ function OnDemandProduct() {
   // Every device that fits is free for this product: the usual note would say it's priced separately
   const allFree = buyable.length > 0 && buyable.every((o) => !o.varies && o.est.devicePrice === 0);
   const noteText = allFree ? deviceFreeNote(deviceWord) : priceNote;
+  // "From" only when the two bindings cost different amounts; the tile and a book-only page's top price share it
+  const bookPriceText = cheapestBook ? `${bookPrices.some((x) => x.price !== cheapestBook.price) ? "From " : ""}${formatRupees(cheapestBook.price)}` : "";
   const bookTouched = binding !== startBinding || copies > 1;
   const bookOnly = printEnabled && !buyable.length;
 
@@ -393,7 +395,7 @@ function OnDemandProduct() {
       key: PRINTABLE_ONLY,
       label: "Printed book",
       Icon: BookOpen,
-      price: bookTouched ? formatRupees(printedPrice(settings, product, binding) * copies) : `${bookPrices.length > 1 ? "From " : ""}${formatRupees(cheapestBook.price)}`,
+      price: bookTouched ? formatRupees(printedPrice(settings, product, binding) * copies) : bookPriceText,
       line: bookTouched ? `${BINDING_LABELS[binding]}${copies > 1 ? `, ${copies} copies` : ""}` : "Book only, no device",
       buy: "Buy printed book"
     }] : [])
@@ -482,11 +484,11 @@ function OnDemandProduct() {
 
             <div className="od-pd-price">
               <p className="od-pd-amount">
-                <strong>{formatRupees(product.price)}</strong>
+                <strong>{bookOnly ? bookPriceText : formatRupees(product.price)}</strong>
                 <span>{allFree ? PRICE_LABEL_DEVICE_FREE : bookOnly ? PRICE_LABEL_BOOK_ONLY : PRICE_LABEL}</span>
-                {mrp ? <em>{product.onSale && Number(product.regularPrice) === mrp ? "Regular price" : "M.R.P."}: <s>{formatRupees(mrp)}</s> ({offPercent}% off)</em> : null}
+                {mrp && !bookOnly ? <em>{product.onSale && Number(product.regularPrice) === mrp ? "Regular price" : "M.R.P."}: <s>{formatRupees(mrp)}</s> ({offPercent}% off)</em> : null}
               </p>
-              {product.onSale && product.saleEnd ? <p className="od-sale-ends">Sale price until {new Date(product.saleEnd).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}</p> : null}
+              {product.onSale && product.saleEnd && !bookOnly ? <p className="od-sale-ends">Sale price until {new Date(product.saleEnd).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}</p> : null}
             </div>
 
             <div className="od-pd-buy">
