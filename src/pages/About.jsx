@@ -34,8 +34,8 @@ const THREE_S = [
 ];
 
 const communityStatItems = ({ learners, courses }) => [
-  { value: learners, suffix: "+", label: "learners worldwide", icon: Users },
-  { value: courses, suffix: "+", label: "structured Sanskrit courses", icon: BookOpen }
+  { value: learners, suffix: "", label: "learners worldwide", icon: Users },
+  { value: courses, suffix: "", label: "structured Sanskrit courses", icon: BookOpen }
 ];
 
 // Counts up from 0 the first time the number scrolls into view. Shows the final number
