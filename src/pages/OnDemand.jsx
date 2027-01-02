@@ -116,7 +116,7 @@ function readSavedFilters() {
 }
 
 function OnDemand() {
-  useDocumentMetadata("OnDemand | Digital Sanskrit Guru", "Products loaded on an audio player, pendrive or e-book device, delivered to you.");
+  useDocumentMetadata("OnDemand", "Products loaded on an audio player, pendrive or e-book device, delivered to you.");
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);

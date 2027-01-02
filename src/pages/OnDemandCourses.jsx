@@ -423,7 +423,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
 }
 
 function OnDemandCourses() {
-  useDocumentMetadata("Choose products | OnDemand | Digital Sanskrit Guru");
+  useDocumentMetadata("Choose products | OnDemand");
   return <OnDemandCoursesPicker />;
 }
 
