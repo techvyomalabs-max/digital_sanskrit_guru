@@ -2479,6 +2479,12 @@ span.od-pick-thumb {
   grid-area: book;
 }
 
+.od-pick-book-why {
+  grid-column: 1 / 3;
+  font-size: 13px;
+  color: #9a3412;
+}
+
 .od-pick-none {
   padding: 36px 12px;
   text-align: center;

@@ -27,6 +27,7 @@ import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import { goToCheckout } from "../components/ondemand/goToCheckout";
 import "./OnDemand.css";
 
+const NO_IMAGE = "/no-image.webp";
 const PAGE_SIZE = 30;
 const SHEET_WIDTH = "(max-width: 900px)"; // same as in OnDemand.css: here the bundle is a sheet, not a side panel
 const SORTS = [
@@ -167,7 +168,6 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     [fitting]
   );
   const isPickedId = (id) => Object.prototype.hasOwnProperty.call(picked, id);
-  const chosenProducts = fitting.filter((p) => isPickedId(p._id));
   const q = query.trim();
   const browse = useMemo(() => {
     let list = fitting;
@@ -323,11 +323,16 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     const books = value && !offered.some(([binding]) => binding === value) ? [...offered, [value, printedPrice(settings, p, value)]] : offered;
     if (!books.length) return null;
     const from = offered.length ? ` (${offered.length > 1 ? "from " : ""}${formatRupees(Math.min(...offered.map(([, price]) => price)))})` : "";
+    // Dropdown to hide after choosing "none": keep the keyboard focus on this product
+    const onChange = (e) => {
+      if (!e.target.value && !offered.length) e.target.closest("li")?.querySelector("button")?.focus();
+      setPicked((prev) => ({ ...prev, [p._id]: e.target.value }));
+    };
     return (
       <select
         className={`od-pick-book${value ? " is-on" : ""}`}
         value={value}
-        onChange={(e) => setPicked((prev) => ({ ...prev, [p._id]: e.target.value }))}
+        onChange={onChange}
         aria-label={`Printed book for ${p.name}`}
       >
         <option value="">Printed book: none{from}</option>
@@ -336,6 +341,13 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
         ))}
       </select>
     );
+  };
+
+  const bookGone = (p) => Boolean(picked[p._id]) && (settings?.printable?.enabled === false || !p.printableAvailable);
+  // A broken picture link: show the "no image" picture, once
+  const onImageError = (e) => {
+    const img = e.currentTarget;
+    if (img.getAttribute("src") !== NO_IMAGE) img.src = NO_IMAGE;
   };
 
   const renderCourse = (p) => {
@@ -349,7 +361,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     const extra = bumps ? Number(nextSize.price || 0) - Number(size.price || 0) : 0;
     return (
       <li key={p._id} className={`od-pick-item${isPicked ? " is-picked" : ""}${fits ? "" : " is-too-big"}`}>
-        {p.image ? <img className="od-pick-thumb" src={p.image} alt="" loading="lazy" /> : <span className="od-pick-thumb" aria-hidden="true"><BookOpen size={28} /></span>}
+        {p.image ? <img className="od-pick-thumb" src={p.image} alt="" loading="lazy" onError={onImageError} /> : <span className="od-pick-thumb" aria-hidden="true"><BookOpen size={28} /></span>}
         <div className="od-pick-text">
           <span className="od-pick-kicker">{isPicked ? <><Check size={15} strokeWidth={3} aria-hidden="true" />Added</> : kicker}</span>
           <strong className="od-pick-name" title={p.name}>{p.name}</strong>
@@ -483,16 +495,18 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
                   {change}
                 </div>
               </div>
-              {chosenProducts.length ? (
+              {chosenCount ? (
                 <ul className="od-pick-chosen">
-                  {chosenProducts.map((p, i) => (
+                  {est.courses.map(({ product: p }, i) => (
                     <li key={p._id}>
                       <span className="od-pick-chosen-name" title={p.name}>{p.name}</span>
                       <strong>{formatRupees(p.price)}</strong>
                       <button type="button" className="od-pick-remove" onClick={() => { removedAt.current = i; toggle(p); }} aria-label={`Remove ${p.name}`} title="Remove">
                         <X size={16} aria-hidden="true" />
                       </button>
+                      {courseFitsDevice(p, device.key) ? null : <span className="od-pick-book-why">This can't go on your device. Please remove it.</span>}
                       {renderBook(p)}
+                      {bookGone(p) ? <span className="od-pick-book-why">The printed book isn't available now. Choose "none" to continue.</span> : null}
                     </li>
                   ))}
                 </ul>
