@@ -1561,6 +1561,35 @@ body.od-modal-open {
   margin-top: 0;
 }
 
+/* Phones: the store's home cards hide their button and the collection heading,
+   but OnDemand keeps both (heading, intro, "My OnDemand orders", "View details") */
+@media (max-width: 768px) {
+  .od-card-product .product-actions {
+    display: flex;
+  }
+
+  .od-collection .collection-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 14px 12px 4px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .od-collection .collection-head h1 {
+    font-size: 24px;
+    line-height: 1.25;
+  }
+
+  .od-collection .collection-head p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}
+
 /* Checkout uses the store's checkout styles; only the step bar needs room */
 .od-checkout .od-steps-bar {
   margin-bottom: 12px;

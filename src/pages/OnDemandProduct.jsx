@@ -91,7 +91,7 @@ function OnDemandProduct() {
     window.dispatchEvent(new CustomEvent("dsg:breadcrumb", { detail: { name: product.name, category: "" } }));
     return () => window.dispatchEvent(new CustomEvent("dsg:breadcrumb", { detail: { name: "", category: "" } }));
   }, [product?.name]);
-  useDocumentMetadata(product ? `${product.name} | OnDemand | Digital Sanskrit Guru` : "OnDemand | Digital Sanskrit Guru");
+  useDocumentMetadata(product ? `${product.name} | OnDemand` : "OnDemand");
 
   const devices = useMemo(() => (settings?.devices || []).filter((d) => product && courseFitsDevice(product, d.key)), [settings, product]);
   const printEnabled = settings?.printable?.enabled !== false && product?.printableAvailable === true;
@@ -263,7 +263,7 @@ function OnDemandProduct() {
   const toggleWishlist = async () => {
     try {
       const result = await wishlist.toggle(product);
-      if (result === "login") navigate(`/login?redirect=${encodeURIComponent(`/ondemand/${product._id}`)}`);
+      if (result === "login") showToast("Please sign in to save items to your wishlist.", "info", 3500);
       else showToast(result === "added" ? "Added to wishlist" : "Removed from wishlist");
     } catch {
       showToast("Couldn't update your wishlist. Please try again.", "error");

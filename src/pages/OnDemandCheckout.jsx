@@ -42,7 +42,7 @@ const money = (v) => `₹${(Number(v) || 0).toLocaleString("en-IN", { minimumFra
 const locationText = (a) => [a?.city, a?.state, a?.pincode].filter(Boolean).join(", ");
 
 function OnDemandCheckout() {
-  useDocumentMetadata("OnDemand checkout | Digital Sanskrit Guru");
+  useDocumentMetadata("OnDemand checkout");
   const { token, user } = useAuth();
   const navigate = useNavigate();
   const [selection, setSelection] = useState(readSelection);
