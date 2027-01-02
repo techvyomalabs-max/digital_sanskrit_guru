@@ -7,6 +7,13 @@ import { resolveInitialWishlist } from "../utils/wishlistOwnership";
 import { isKindleProduct } from "../utils/kindle";
 import { isOptionsParent } from "../utils/productOptions";
 import { clampCartQuantity } from "../utils/orderQuantity";
+import {
+  GUEST_CART_SYNC_KEY,
+  claimGuestItems,
+  newlyClaimedIds,
+  runExclusive,
+  syncClaimedItems
+} from "../utils/guestCartSync";
 
 const CartContext = createContext();
 const GUEST_CART_STORAGE_KEY = "guestCartItems";
@@ -129,6 +136,7 @@ const upsertSavedItem = (items, nextItem) => {
 export function CartProvider({ children }) {
   const { showToast } = useToast();
   const { token, user } = useAuth();
+  const userId = String(user?._id || "");
   const [cartItems, setCartItems] = useState(() => readGuestCart());
   const [savedForLaterItems, setSavedForLaterItems] = useState(() => {
     const storedList = readSavedForLater();
@@ -200,6 +208,27 @@ export function CartProvider({ children }) {
     loadCart();
   }, [loadCart]);
 
+  // Before the sign-out effect below: on sign-out cartItems is still the account's cart, and
+  // that effect must have the last word, or the next login would add the account cart again
+  useEffect(() => {
+    if (token) return;
+    writeGuestCart(cartItems);
+  }, [cartItems, token]);
+
+  // Another tab signed in and took items out of the guest cart: drop them here too, so this
+  // tab doesn't write them back
+  useEffect(() => {
+    if (token) return undefined;
+    const onStorage = (event) => {
+      if (event.key !== GUEST_CART_SYNC_KEY) return;
+      const claimedIds = newlyClaimedIds(event.oldValue, event.newValue);
+      if (claimedIds.size === 0) return;
+      setCartItems((current) => current.filter((item) => !claimedIds.has(String(item?.id || item?._id || ""))));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [token]);
+
   const prevTokenRef = useRef(token);
 
   useEffect(() => {
@@ -209,6 +238,7 @@ export function CartProvider({ children }) {
       writeGuestCart([]);
       writeSavedForLater([]);
       try {
+        window.localStorage.removeItem(GUEST_CART_SYNC_KEY);
         window.localStorage.setItem("savedForLaterOwner", "guest");
       } catch {
         /* ignore storage error */
@@ -236,11 +266,6 @@ export function CartProvider({ children }) {
   }, [token, user]);
 
   useEffect(() => {
-    if (token) return;
-    writeGuestCart(cartItems);
-  }, [cartItems, token]);
-
-  useEffect(() => {
     writeSavedForLater(savedForLaterItems);
   }, [savedForLaterItems]);
 
@@ -250,39 +275,60 @@ export function CartProvider({ children }) {
     let active = true;
 
     const syncGuestCartToServer = async () => {
-      const guestItems = readGuestCart();
-      if (guestItems.length === 0) {
-        await loadCart();
-        return;
+      // A newer run (or a sign-out) replaced this one while it waited for its turn
+      if (!active) return;
+
+      let result = { added: 0, waiting: [] };
+      try {
+        const claimed = claimGuestItems({
+          storage: window.localStorage,
+          guestItems: readGuestCart(),
+          clearGuestCart: () => writeGuestCart([]),
+          owner: userId
+        });
+        if (claimed.length > 0) {
+          const request = (method, url, data) =>
+            axios({ method, url, data, ...getCartHeaders() }).then((res) =>
+              Array.isArray(res.data?.items) ? res.data.items : []
+            );
+          result = await syncClaimedItems({
+            storage: window.localStorage,
+            api: {
+              getCart: () => request("get", "/api/cart"),
+              add: (productId, qty) => request("post", "/api/cart", { productId, qty }),
+              setQuantity: (productId, qty) => request("put", `/api/cart/${productId}`, { qty })
+            },
+            limitQuantity: limitCartQuantity,
+            isActive: () => active,
+            onRejected: (item, message) =>
+              showToast(
+                `${item.name || "An item"} could not be added to your cart${message ? `: ${message}` : "."}`,
+                "error",
+                6000
+              )
+          });
+        }
+      } catch (err) {
+        // Browser storage is full or blocked: nothing was sent, the guest cart is as it was
+        console.error("Could not restore the guest cart:", err);
       }
 
-      try {
-        for (const item of guestItems) {
-          if (!item?.id) continue;
-          await axios.post(
-            "/api/cart",
-            { productId: item.id, qty: Math.max(1, Number(item.quantity || 1)) },
-            getCartHeaders()
-          );
-        }
-
-        if (!active) return;
-        writeGuestCart([]);
-        await loadCart();
-        showToast("Your saved cart items were restored after login.");
-      } catch (err) {
-        if (!active) return;
-        const message = err?.response?.data?.message || "Could not sync saved cart items after login.";
-        showToast(message, "error");
+      if (!active) return;
+      await loadCart();
+      if (!active) return;
+      if (result.added > 0) showToast("Your saved cart items were restored after login.");
+      if (result.waiting.length > 0) {
+        const names = result.waiting.map((item) => item.name || "An item").join(", ");
+        showToast(`Not added to your cart yet: ${names}. We will try again when you reload the page.`, "error", 6000);
       }
     };
 
-    syncGuestCartToServer();
+    runExclusive(syncGuestCartToServer);
 
     return () => {
       active = false;
     };
-  }, [token, loadCart, showToast]);
+  }, [token, userId, loadCart, showToast]);
 
   // Shows the pop-up for what was just added. formatLabel: the format's name to show with it.
   const openAddedPopup = (entries, suggestions) => {
