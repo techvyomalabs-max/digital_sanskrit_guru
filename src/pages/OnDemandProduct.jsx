@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import OnDemandProductExtras from "../components/ondemand/OnDemandProductExtras";
 import { goToCheckout } from "../components/ondemand/goToCheckout";
@@ -78,6 +78,9 @@ function OnDemandProduct() {
   const [deviceKey, setDeviceKey] = useState("");
   const [typeKey, setTypeKey] = useState("");
   const [typeTouched, setTypeTouched] = useState(false); // the customer chose this type themselves
+  const [descOpen, setDescOpen] = useState(false);
+  const [descCut, setDescCut] = useState(false);
+  const descRef = useRef(null);
   const [addPrint, setAddPrint] = useState(false);
   const [binding, setBinding] = useState("softbind");
   const [copies, setCopies] = useState(1);
@@ -162,6 +165,7 @@ function OnDemandProduct() {
     setCopies(Math.min(Math.max(Number(own?.quantity) || 1, 1), MAX_PRINT_COPIES));
     setAddPrint(false);
     setMediaIndex(0);
+    setDescOpen(false);
   }
 
   const chooseDevice = (key) => {
@@ -215,6 +219,18 @@ function OnDemandProduct() {
       document.body.classList.remove("od-modal-open");
     };
   }, [open]);
+
+  // "Read more" only when a paragraph is really cut
+  useEffect(() => {
+    const el = descRef.current;
+    if (!el || descOpen) return undefined;
+    const measure = () => setDescCut([...el.children].some((p) => p.scrollHeight > p.clientHeight + 2));
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [product, descOpen]);
 
   // Lets OnDemand.css move the WhatsApp and chat buttons into the bar on this page only
   useEffect(() => {
@@ -396,6 +412,13 @@ function OnDemandProduct() {
   };
   const buy = () => { choose(picked.key); openPurchase(); };
   const paragraphs = String(product.description || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const filterByCategory = () => {
+    try {
+      sessionStorage.setItem("dsg_ondemand_filters", JSON.stringify({ picked: { categories: [product.category], levels: [], genres: [] }, sort: "featured" }));
+    } catch {
+      // Storage blocked: the full list opens
+    }
+  };
   const arrives = deliveryText ? `Usually arrives in ${deliveryText} days, anywhere in India.` : "Delivered anywhere in India.";
 
   return (
@@ -437,7 +460,7 @@ function OnDemandProduct() {
             </div>
             {product.category || product.teacherName || product.level || product.genre ? (
               <p className="od-pd-meta">
-                {product.category ? <Link to="/ondemand">{product.category}</Link> : null}
+                {product.category ? <Link to="/ondemand" onClick={filterByCategory}>{product.category}</Link> : null}
                 {product.teacherName ? <span>Teacher: <strong>{product.teacherName}</strong></span> : null}
                 {product.level ? <span>Level: <strong>{product.level}</strong></span> : null}
                 {product.genre ? <span>Genre: <strong>{product.genre}</strong></span> : null}
@@ -519,7 +542,8 @@ function OnDemandProduct() {
           {paragraphs.length ? (
             <section className={"od-pd-sec od-pd-wide od-pd-desc" + (paragraphs.length === 2 ? " is-two" : "")} aria-labelledby="od-pd-about-title">
               <h2 id="od-pd-about-title">About this product</h2>
-              <div className="od-pd-paras">{paragraphs.map((x, n) => <p key={n}>{x}</p>)}</div>
+              <div ref={descRef} id="od-pd-about" className={"od-pd-paras" + (descOpen ? "" : " is-cut")}>{paragraphs.map((x, n) => <p key={n}>{x}</p>)}</div>
+              {descCut || descOpen ? <button type="button" className="od-pd-more" aria-expanded={descOpen} aria-controls="od-pd-about" onClick={() => setDescOpen((v) => !v)}>{descOpen ? "Show less" : "Read more"}</button> : null}
             </section>
           ) : null}
           {about.length ? (

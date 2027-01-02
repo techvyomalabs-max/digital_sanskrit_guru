@@ -3221,6 +3221,8 @@ button.od-pd-tile:hover { border-color: var(--site-link); }
 .od-pd-paras { display: grid; gap: 14px 48px; max-width: 78ch; }
 .od-pd-paras p { line-height: 1.7; overflow-wrap: anywhere; }
 .od-pd-desc.is-two .od-pd-paras { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
+.od-pd-paras.is-cut p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.od-pd-more { min-height: 44px; padding: 0; border: 0; background: none; color: var(--site-link); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .od-pd-points { display: grid; gap: 8px; max-width: 78ch; }
 .od-pd-points li { position: relative; padding-left: 18px; }
 .od-pd-points li::before { content: ""; position: absolute; left: 2px; top: 0.62em; width: 6px; height: 6px; border-radius: 50%; background: var(--site-link); }
