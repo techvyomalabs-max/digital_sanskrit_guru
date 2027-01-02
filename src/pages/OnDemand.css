@@ -115,6 +115,16 @@
   box-shadow: 0 0 0 1px var(--site-link, #0f62b3);
 }
 
+.od-device-price {
+  font-size: 14px;
+}
+
+.od-device-too-small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--site-text-soft, #64748b);
+}
+
 .od-device:focus-visible,
 .od-pill:focus-visible,
 .od-course-main:focus-visible,
@@ -529,6 +539,102 @@
   width: auto;
 }
 
+/* Payment not confirmed yet: shown instead of checkout */
+.od-unconfirmed {
+  text-align: center;
+}
+
+.od-unconfirmed > svg {
+  color: var(--site-link, #0f62b3);
+}
+
+.od-unconfirmed h1 {
+  margin: 10px 0 8px;
+  font-size: 24px;
+  scroll-margin-top: 220px; /* clear of the site's sticky header */
+}
+
+.od-unconfirmed h1:focus {
+  outline: none;
+}
+
+.od-unconfirmed p {
+  margin: 0 auto;
+  max-width: 60ch;
+  line-height: 1.6;
+}
+
+.od-unconfirmed .od-unconfirmed-ref {
+  margin-top: var(--space-3, 12px);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.od-unconfirmed-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.od-unconfirmed-actions .od-btn {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.od-unconfirmed .od-unconfirmed-result {
+  min-height: 1.6em;
+  margin-top: var(--space-3, 12px);
+  font-weight: 600;
+}
+
+.od-unconfirmed-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 24px;
+  margin-top: 4px;
+}
+
+.od-unconfirmed-links a,
+.od-unconfirmed-links button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--site-link, #0f62b3);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.od-unconfirmed-links button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.od-unconfirmed-links :focus-visible {
+  outline: 2px solid var(--site-link, #0f62b3);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  /* Short enough that "Try paying again" shows without scrolling */
+  .od-unconfirmed > svg {
+    display: none;
+  }
+
+  .od-unconfirmed p {
+    line-height: 1.5;
+  }
+
+  .od-unconfirmed-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .od-orders-head {
   display: flex;
   align-items: center;
@@ -646,11 +752,6 @@
     padding: 16px 12px 96px;
   }
 
-  /* All three devices on one row */
-  .od-device-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
 
   .od-device {
     padding: 12px 6px;
@@ -1056,6 +1157,55 @@ body.od-modal-open {
   color: var(--site-text-soft, #64748b);
 }
 
+/* Device pop-up: what makes up the price, then the total above the buttons, always in view */
+.od-modal-lines {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+}
+
+.od-modal-lines li,
+.od-modal-sum-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.od-modal-lines strong {
+  white-space: nowrap;
+}
+
+.od-modal-sum {
+  padding: 12px 20px 0;
+  border-top: 1px solid var(--site-border, #e2e8f0);
+}
+
+.od-modal-sum p {
+  margin: 0;
+}
+
+.od-modal-sum .od-modal-sum-total {
+  font-size: 16px;
+}
+
+.od-modal-sum-total strong {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.od-modal-sum .od-modal-sum-note {
+  font-size: 13px;
+  color: var(--site-text-soft, #64748b);
+}
+
+.od-modal-sum + .od-modal-actions {
+  border-top: 0;
+}
+
 .od-modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -1384,6 +1534,9 @@ body.od-modal-open {
   .od-modal-actions .od-btn {
     flex: 1;
     min-width: 0;
+    padding: 10px 8px;
+    font-size: 14px;
+    white-space: nowrap;
   }
 }
 
@@ -1411,6 +1564,48 @@ body.od-modal-open {
 /* Checkout uses the store's checkout styles; only the step bar needs room */
 .od-checkout .od-steps-bar {
   margin-bottom: 12px;
+}
+
+/* Locked while a payment is starting or being confirmed (pointer-events is for browsers without inert) */
+.od-checkout [inert] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Messages sit in the order summary, just above Pay */
+.od-checkout .order-summary .checkout-feedback {
+  margin: 0 0 var(--space-3, 12px);
+}
+
+.od-checkout .checkout-feedback p,
+.od-narrow .checkout-feedback p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.od-checkout .checkout-feedback p + p,
+.od-narrow .checkout-feedback p + p {
+  margin-top: 8px;
+}
+
+.od-checkout .checkout-feedback a,
+.od-narrow .checkout-feedback a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.od-checkout-retry {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: var(--space-3, 12px);
+}
+
+.od-pay-hint {
+  margin: 0 0 var(--space-3, 12px);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--site-text, #0f172a);
 }
 
 .od-btn-secondary-full {
@@ -1627,7 +1822,7 @@ body.od-modal-open {
 /* ── Add products (step 2) ─────────────────────────────────────────────── */
 .od-pick-device {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(220px, 320px) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
   margin-bottom: 16px;
@@ -1698,6 +1893,11 @@ body.od-modal-open {
   white-space: nowrap;
 }
 
+/* A grid item is never narrower than its content by default: let the list shrink to fit phones */
+.od-pick-browse {
+  min-width: 0;
+}
+
 .od-pick-intro h2 {
   margin: 0 0 4px;
   font-size: 19px;
@@ -1732,11 +1932,9 @@ body.od-modal-open {
 
 .od-pick-cats {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
-  padding-bottom: 4px;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 .od-pick-cat {
@@ -1744,6 +1942,7 @@ body.od-modal-open {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  max-width: 100%;
   padding: 6px 12px;
   border: 1px solid var(--site-border, #e2e8f0);
   border-radius: 999px;
@@ -1791,6 +1990,7 @@ body.od-modal-open {
 
 .od-pick-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 10px 0 0;
   padding: 0;
@@ -1798,6 +1998,7 @@ body.od-modal-open {
 }
 
 .od-pick-item {
+  min-width: 0;
   border: 1px solid var(--site-border, #e2e8f0);
   border-radius: 12px;
   background: var(--site-surface, #ffffff);
@@ -2172,10 +2373,6 @@ body.od-modal-open {
 }
 
 @media (max-width: 900px) {
-  .od-pick-device {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
   .od-pick-space {
     grid-column: 1 / -1;
     grid-row: 2;
@@ -2211,9 +2408,31 @@ body.od-modal-open {
     font-size: 17px;
   }
 
+  /* Search and sort each get the full width */
+  .od-pick-tools {
+    flex-wrap: wrap;
+  }
+
+  .od-pick-tools .od-search,
   .od-pick-sort {
-    width: 128px;
+    flex: 1 0 100%;
+  }
+
+  .od-pick-sort {
+    min-height: 44px;
     font-size: 16px;
+  }
+
+  /* One line that scrolls sideways; a cut-off chip shows there is more */
+  .od-pick-cats {
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .od-pick-cat {
+    max-width: none;
   }
 
   .od-pick-row {
@@ -2234,6 +2453,17 @@ body.od-modal-open {
 
   .od-pick .od-print {
     padding: 0 10px 12px;
+  }
+
+  .od-pick .od-print-label {
+    flex-basis: 100%;
+  }
+}
+
+/* The smallest phones: keep the whole search hint readable */
+@media (max-width: 360px) {
+  .od-pick-tools .od-search input::placeholder {
+    font-size: 13.5px;
   }
 }
 
@@ -2562,6 +2792,17 @@ body.od-modal-open {
     position: sticky;
     z-index: 3;
     margin: 0 -16px;
+  }
+}
+
+/* The page's side padding is 12px here, so the full-width strips reach out by the same */
+@media (max-width: 560px) {
+  .od-courses-panel-head {
+    margin-inline: -12px;
+  }
+
+  .od-mobile-bar.od-mobile-bar-in-dialog {
+    margin-inline: -12px;
   }
 }
 

@@ -24,6 +24,7 @@ import {
   formatWindow,
   saveSelection } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
+import { goToCheckout } from "../components/ondemand/goToCheckout";
 import "./OnDemand.css";
 
 const PAGE_SIZE = 30;
@@ -97,7 +98,8 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     () => (saved ? { ...saved, courses: Object.entries(picked).map(([product, printable]) => ({ product, printable })) } : null),
     [saved, picked]
   );
-  const est = useMemo(() => estimateSelection(settings, products, selection), [settings, products, selection]);
+  // No bundle yet (a direct link, or Back after paying): an empty one, until the redirect below runs
+  const est = useMemo(() => estimateSelection(settings, products, selection || {}), [settings, products, selection]);
   const { device, type, size, usedGb, capacity, total } = est;
   const fitting = useMemo(() => (device ? products.filter((p) => courseFitsDevice(p, device.key)) : []), [products, device]);
   const categories = useMemo(
@@ -167,7 +169,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
       onCheckout(selection);
       return;
     }
-    navigate("/ondemand/checkout");
+    goToCheckout(navigate, token);
   };
 
   // Saved to the account's cart; paid later on its own checkout
@@ -294,7 +296,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
         <section className="od-card od-pick-browse" aria-labelledby="od-pick-title">
           <div className="od-pick-intro">
             <h2 id="od-pick-title">Add products to your device</h2>
-            <p>Add as many as you like. They all go on the same device.</p>
+            <p>Add as many as you like.</p>
           </div>
 
           <div className="od-pick-tools">

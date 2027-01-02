@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import OnDemandProductExtras from "../components/ondemand/OnDemandProductExtras";
+import { goToCheckout } from "../components/ondemand/goToCheckout";
 import axios from "axios";
 import { BookOpen, HardDrive, Headphones, Heart, Minus, Package, PlayCircle, Plus, Printer, Star, Usb, X } from "lucide-react";
 import { useDocumentMetadata } from "../hooks/useDocumentMetadata";
@@ -13,6 +14,7 @@ import {
   PRINTABLE_ONLY,
   courseFitsDevice,
   courseSize,
+  estimateSelection,
   formatRupees,
   loadOnDemandCatalog,
   printedPrice,
@@ -33,6 +35,18 @@ const HELP_PATH = "/faq";
 
 /** A type can take this product when its biggest storage size holds it. */
 const typeHolds = (type, needGb) => storageGb(largestStorage(type)?.label) >= needGb;
+
+/** What a device costs with only this product on it: "₹500", "From ₹500" or "Included"; "" when no type holds it. */
+const devicePriceText = (device, product) => {
+  const prices = device.types
+    .map((t) => pickStorage(t, courseSize(product, device)))
+    .filter(Boolean)
+    .map((s) => Number(s.price || 0));
+  if (!prices.length) return "";
+  const lowest = Math.min(...prices);
+  if (Math.max(...prices) !== lowest) return `From ${formatRupees(lowest)}`;
+  return lowest > 0 ? formatRupees(lowest) : "Included";
+};
 
 function OnDemandProduct() {
   const { id } = useParams();
@@ -88,6 +102,9 @@ function OnDemandProduct() {
   const size = pickStorage(type, thisSize);
   const fits = Boolean(size);
   const showPrintAddOn = printEnabled && device?.key === "audio-device";
+  const thisCourse = { product: product?._id, printable: showPrintAddOn && addPrint ? binding : "" };
+  // The pop-up's lines and total, from the same estimate as Add products and the cart
+  const estimate = fits ? estimateSelection(settings, [product], { mode: "device", deviceKey: device.key, typeKey: type.key, courses: [thisCourse] }) : null;
   const cheapestDevice = useMemo(() => {
     const prices = devices.flatMap((d) => d.types.flatMap((t) => t.storages.map((s) => Number(s.price || 0))));
     return prices.length ? Math.min(...prices) : 0;
@@ -171,7 +188,7 @@ function OnDemandProduct() {
   const continueFlow = (next = "more") => {
     if (mode === PRINTABLE_ONLY) {
       saveSelection({ mode: PRINTABLE_ONLY, sourceProduct: product._id, courses: [{ product: product._id, printable: binding, quantity: copies }] });
-      navigate("/ondemand/checkout");
+      goToCheckout(navigate, token);
       return;
     }
     if (!device || !type) {
@@ -182,10 +199,9 @@ function OnDemandProduct() {
       setNote(`This product doesn't fit on a ${type.label}. Choose another type.`);
       return;
     }
-    const thisCourse = { product: product._id, printable: showPrintAddOn && addPrint ? binding : "" };
     if (next === "checkout") {
       saveSelection({ mode: "device", deviceKey: device.key, typeKey: type.key, sourceProduct: product._id, courses: [thisCourse] });
-      navigate("/ondemand/checkout");
+      goToCheckout(navigate, token);
       return;
     }
     // Keep other products already picked for the same device and type
@@ -498,10 +514,12 @@ function OnDemandProduct() {
                     {devices.map((d) => {
                       const Icon = DEVICE_ICONS[d.key] || HardDrive;
                       const active = d.key === deviceKey;
+                      const priceText = devicePriceText(d, product);
                       return (
                         <button key={d.key} type="button" role="radio" aria-checked={active} className={`od-device${active ? " is-active" : ""}`} onClick={() => chooseDevice(d.key)}>
                           <Icon size={24} aria-hidden="true" />
                           <span>{d.label}</span>
+                          <span className={priceText ? "od-device-price" : "od-device-too-small"}>{priceText || "Too small for this product"}</span>
                         </button>
                       );
                     })}
@@ -532,6 +550,17 @@ function OnDemandProduct() {
                           {addPrint ? bindingCards : null}
                         </div>
                       ) : null}
+
+                      {estimate ? (
+                        <ul className="od-modal-lines" aria-label="What you pay for">
+                          <li><span>This product</span><strong>{formatRupees(estimate.coursesTotal)}</strong></li>
+                          <li>
+                            <span>{device.label} · {type.label} ({size.label})</span>
+                            <strong>{estimate.devicePrice > 0 ? formatRupees(estimate.devicePrice) : "Included"}</strong>
+                          </li>
+                          {thisCourse.printable ? <li><span>Printed book ({BINDING_LABELS[binding]})</span><strong>{formatRupees(estimate.printTotal)}</strong></li> : null}
+                        </ul>
+                      ) : null}
                     </>
                   ) : null}
                 </>
@@ -539,6 +568,19 @@ function OnDemandProduct() {
 
               {note ? <p className="od-note" role="alert">{note}</p> : null}
             </div>
+
+            {mode !== PRINTABLE_ONLY ? (
+              <div className="od-modal-sum" aria-live="polite">
+                {estimate ? (
+                  <>
+                    <p className="od-modal-sum-total"><span>Total (incl. GST)</span><strong>{formatRupees(estimate.total)}</strong></p>
+                    <p className="od-modal-sum-note">Delivery is added at checkout.</p>
+                  </>
+                ) : device ? (
+                  <p>This product doesn't fit on this device. Please choose another.</p>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="od-modal-actions">
               {mode === PRINTABLE_ONLY ? (
