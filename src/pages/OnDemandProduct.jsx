@@ -24,7 +24,10 @@ import {
   largestStorage,
   pickStorage,
   storageGb,
-  trailerEmbed, setPendingAction, takePendingAction } from "../utils/onDemand";
+  trailerEmbed,
+  setPendingAction,
+  takePendingAction
+} from "../utils/onDemand";
 import { OnDemandCoursesPicker } from "./OnDemandCourses";
 import "./Product.css";
 import "./OnDemand.css";
@@ -32,9 +35,25 @@ import "./OnDemand.css";
 const DEVICE_ICONS = { "audio-device": Headphones, pendrive: Usb, ebook: BookOpen };
 const NO_IMAGE = "/no-image.webp";
 const HELP_PATH = "/faq";
+const BINDINGS = ["softbind", "hardbind"];
+
+// The words beside the price, and the price note when every device is free for this product
+const PRICE_LABEL = "course content";
+const PRICE_LABEL_DEVICE_FREE = "device included";
+const PRICE_LABEL_BOOK_ONLY = "course content, not available on a device";
+const deviceFreeNote = (names) =>
+  `Inclusive of all taxes. The device (${names}) is included with this product on its own; a bigger size for more products may cost extra. Delivery is added at checkout.`;
 
 /** A type can take this product when its biggest storage size holds it. */
 const typeHolds = (type, needGb) => storageGb(largestStorage(type)?.label) >= needGb;
+
+/** The type a device opens with: the one already chosen, else the cheapest one that holds this product. */
+const startType = (device, product, preferredKey) => {
+  const need = courseSize(product, device);
+  const fitting = device.types.filter((t) => typeHolds(t, need));
+  const priceOf = (t) => Number(pickStorage(t, need)?.price || 0);
+  return fitting.find((t) => t.key === preferredKey) || fitting.reduce((low, t) => (!low || priceOf(t) < priceOf(low) ? t : low), null);
+};
 
 /** What a device costs with only this product on it: "₹500", "From ₹500" or "Included"; "" when no type holds it. */
 const devicePriceText = (device, product) => {
@@ -58,6 +77,7 @@ function OnDemandProduct() {
   const [mode, setMode] = useState("device");
   const [deviceKey, setDeviceKey] = useState("");
   const [typeKey, setTypeKey] = useState("");
+  const [typeTouched, setTypeTouched] = useState(false); // the customer chose this type themselves
   const [addPrint, setAddPrint] = useState(false);
   const [binding, setBinding] = useState("softbind");
   const [copies, setCopies] = useState(1);
@@ -94,7 +114,11 @@ function OnDemandProduct() {
   useDocumentMetadata(product ? `${product.name} | OnDemand` : "OnDemand");
 
   const devices = useMemo(() => (settings?.devices || []).filter((d) => product && courseFitsDevice(product, d.key)), [settings, product]);
-  const printEnabled = settings?.printable?.enabled !== false && product?.printableAvailable === true;
+  // Bindings with a price (0 means not set), and the one the printed book starts with: the cheapest
+  const bookPrices = BINDINGS.map((b) => ({ b, price: printedPrice(settings, product, b) })).filter((x) => x.price > 0);
+  const cheapestBook = bookPrices.reduce((low, x) => (!low || x.price < low.price ? x : low), null);
+  const startBinding = cheapestBook?.b || "softbind";
+  const printEnabled = settings?.printable?.enabled !== false && product?.printableAvailable === true && bookPrices.length > 0;
   const device = devices.find((d) => d.key === deviceKey);
   const type = device?.types.find((t) => t.key === typeKey);
   // The storage size isn't chosen here: it's the smallest that holds the products picked
@@ -105,16 +129,49 @@ function OnDemandProduct() {
   const thisCourse = { product: product?._id, printable: showPrintAddOn && addPrint ? binding : "" };
   // The pop-up's lines and total, from the same estimate as Add products and the cart
   const estimate = fits ? estimateSelection(settings, [product], { mode: "device", deviceKey: device.key, typeKey: type.key, courses: [thisCourse] }) : null;
-  const cheapestDevice = useMemo(() => {
-    const prices = devices.flatMap((d) => d.types.flatMap((t) => t.storages.map((s) => Number(s.price || 0))));
-    return prices.length ? Math.min(...prices) : 0;
-  }, [devices]);
+  // One tile per device: the same estimate the pop-up, Add products and the cart use
+  const options = devices.map((d) => {
+    const fitting = d.types.filter((t) => typeHolds(t, courseSize(product, d)));
+    const chosenHere = d.key === deviceKey;
+    const shown = startType(d, product, chosenHere ? typeKey : "");
+    if (!shown) return { device: d, fits: false };
+    const book = chosenHere && d.key === "audio-device" && printEnabled && addPrint ? binding : "";
+    const of = (t) => estimateSelection(settings, [product], { mode: "device", deviceKey: d.key, typeKey: t.key, courses: [{ product: product._id, printable: book }] });
+    const est = of(shown);
+    const lowest = fitting.every((t) => of(t).total >= est.total);
+    const varies = fitting.some((t) => of(t).total !== est.total);
+    return { device: d, fits: true, type: shown, est, from: varies && lowest && !(chosenHere && typeTouched), severalTypes: d.types.length > 1, varies };
+  });
+  const buyable = options.filter((o) => o.fits);
+  const cheapestDevice = buyable.length ? Math.min(...buyable.map((o) => o.est.devicePrice)) : 0;
+
+  // Start from the last choice made in this tab (also after Back or logging in), once the catalogue is here
+  // (set while rendering, as React advises for "reset state when something changes", so nothing flashes)
+  const [startedFor, setStartedFor] = useState("");
+  if (product && startedFor !== product._id) {
+    setStartedFor(product._id);
+    const saved = readSelection();
+    const own = saved?.mode === PRINTABLE_ONLY && printEnabled ? saved.courses.find((c) => c.product === product._id) : null;
+    const fitting = devices.filter((d) => startType(d, product));
+    const d = fitting.find((x) => x.key === saved?.deviceKey) || fitting[0];
+    setDeviceKey(d?.key || "");
+    setTypeKey(d ? startType(d, product, d.key === saved?.deviceKey ? saved.typeKey : "").key : "");
+    setTypeTouched(Boolean(d && d.key === saved?.deviceKey && typeHolds(d.types.find((t) => t.key === saved.typeKey), courseSize(product, d))));
+    setMode(own || !d ? PRINTABLE_ONLY : "device");
+    setBinding(bookPrices.some((x) => x.b === own?.printable) ? own.printable : startBinding);
+    setCopies(Math.min(Math.max(Number(own?.quantity) || 1, 1), MAX_PRINT_COPIES));
+    setAddPrint(false);
+    setMediaIndex(0);
+  }
 
   const chooseDevice = (key) => {
     const d = devices.find((x) => x.key === key);
     if (!d) return;
     setDeviceKey(d.key);
-    setTypeKey((d.types.find((t) => typeHolds(t, courseSize(product, d))) || d.types[0])?.key || "");
+    if (d.key !== deviceKey) {
+      setTypeKey((startType(d, product) || d.types[0])?.key || "");
+      setTypeTouched(false);
+    }
     if (d.key !== "audio-device") setAddPrint(false);
     setNote("");
   };
@@ -123,25 +180,17 @@ function OnDemandProduct() {
     const t = device?.types.find((x) => x.key === key);
     if (!t) return;
     setTypeKey(t.key);
+    setTypeTouched(true);
     setNote("");
   };
 
   const openPurchase = () => {
-    // Start from the last choice made for this course, if any
-    const saved = readSelection();
-    const start = devices.find((d) => d.key === saved?.deviceKey) || devices[0];
-    if (start && !deviceKey) {
-      const need = courseSize(product, start);
-      const t = start.types.find((x) => x.key === saved?.typeKey && typeHolds(x, need)) || start.types.find((x) => typeHolds(x, need)) || start.types[0];
-      setDeviceKey(start.key);
-      setTypeKey(t?.key || "");
-    }
-    if (!devices.length && printEnabled) setMode(PRINTABLE_ONLY);
     setNote("");
     setOpen(true);
   };
 
-  // The slim buy bar shows while the buy box is off screen, as on the store's product page
+  // The buy bar shows while the main buy button is off screen. At 900px and below CSS hides that
+  // button, so the bar is always on there
   const [buyBoxEl, setBuyBoxEl] = useState(null);
   const [showBuyBar, setShowBuyBar] = useState(false);
   useEffect(() => {
@@ -150,10 +199,11 @@ function OnDemandProduct() {
     observer.observe(buyBoxEl);
     return () => observer.disconnect();
   }, [buyBoxEl]);
+  const barOn = showBuyBar && Boolean(buyBoxEl); // no button (not available) means no bar
   useEffect(() => {
-    document.body.classList.toggle("product-buybar-open", showBuyBar);
+    document.body.classList.toggle("product-buybar-open", barOn);
     return () => document.body.classList.remove("product-buybar-open");
-  }, [showBuyBar]);
+  }, [barOn]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -165,6 +215,13 @@ function OnDemandProduct() {
       document.body.classList.remove("od-modal-open");
     };
   }, [open]);
+
+  // Lets OnDemand.css move the WhatsApp and chat buttons into the bar on this page only
+  useEffect(() => {
+    if (!product) return undefined;
+    document.body.classList.add("od-pd-on");
+    return () => document.body.classList.remove("od-pd-on");
+  }, [product]);
 
   // Printed books can go to the cart (paid later, on their own checkout)
   const addPrintedToCart = async () => {
@@ -249,7 +306,7 @@ function OnDemandProduct() {
     );
   }
 
-  const canBuy = devices.length > 0 || printEnabled;
+  const canBuy = buyable.length > 0 || printEnabled;
   const trailer = trailerEmbed(product.trailerUrl);
   const media = [
     ...[product.image, ...(product.images || [])].filter(Boolean).map((src) => ({ kind: "image", src })),
@@ -272,7 +329,7 @@ function OnDemandProduct() {
   const about = Array.isArray(product.aboutPoints) ? product.aboutPoints.filter(Boolean) : [];
   const bindingCards = (
     <div className="od-binding-cards" role="radiogroup" aria-label="Binding">
-      {["softbind", "hardbind"].map((b) => (
+      {BINDINGS.map((b) => (
         <button key={b} type="button" role="radio" aria-checked={binding === b} className={`od-binding${binding === b ? " is-active" : ""}`} onClick={() => setBinding(b)}>
           <Printer size={18} aria-hidden="true" />
           <strong>{BINDING_LABELS[b]}</strong>
@@ -283,194 +340,222 @@ function OnDemandProduct() {
     </div>
   );
 
-  const openMode = (next) => {
-    setMode(next);
-    openPurchase();
-  };
   // Say plainly that this is the course content only and the device is charged on top
-  const deviceNames = devices.map((d) => d.label).filter(Boolean);
+  const deviceNames = buyable.map((o) => o.device.label).filter(Boolean);
   const deviceWord = deviceNames.length > 1 ? `${deviceNames.slice(0, -1).join(", ")} or ${deviceNames[deviceNames.length - 1]}` : deviceNames[0] || "";
   const priceNote = deviceWord
     ? `Inclusive of all taxes. This is the price of the course content; the device (${deviceWord}) is priced separately in the next step${cheapestDevice > 0 ? `, from ${formatRupees(cheapestDevice)}` : ""}. Delivery is added at checkout.`
     : "Inclusive of all taxes. Delivery is added at checkout.";
 
+  // Every device that fits is free for this product: the usual note would say it's priced separately
+  const allFree = buyable.length > 0 && buyable.every((o) => !o.varies && o.est.devicePrice === 0);
+  const noteText = allFree ? deviceFreeNote(deviceWord) : priceNote;
+  const bookTouched = binding !== startBinding || copies > 1;
+  const bookOnly = printEnabled && !buyable.length;
+
+  // The choices: one per device, then the printed book
+  const tiles = [
+    ...options.map((o) => ({
+      key: o.device.key,
+      label: o.device.label,
+      Icon: DEVICE_ICONS[o.device.key] || HardDrive,
+      off: !o.fits,
+      price: o.fits ? `${o.from ? "From " : ""}${formatRupees(o.est.total)}` : "",
+      line: !o.fits ? "Too small for this product" : o.est.devicePrice > 0 ? `Course + device ${formatRupees(o.est.devicePrice)}` : "Course, device included",
+      extra: o.fits && o.est.printTotal > 0 ? `+ ${BINDING_LABELS[binding].toLowerCase()} book ${formatRupees(o.est.printTotal)}` : "",
+      type: o.fits && o.severalTypes && typeTouched && o.device.key === deviceKey ? o.type.label : "",
+      warn: o.fits && o.est.size.inStock === false ? settings?.backorderNote || "" : "",
+      buy: `Buy with ${o.device.label}`
+    })),
+    ...(printEnabled ? [{
+      key: PRINTABLE_ONLY,
+      label: "Printed book",
+      Icon: BookOpen,
+      price: bookTouched ? formatRupees(printedPrice(settings, product, binding) * copies) : `${bookPrices.length > 1 ? "From " : ""}${formatRupees(cheapestBook.price)}`,
+      line: bookTouched ? `${BINDING_LABELS[binding]}${copies > 1 ? `, ${copies} copies` : ""}` : "Book only, no device",
+      buy: "Buy printed book"
+    }] : [])
+  ];
+  const enabledTiles = tiles.filter((t) => !t.off);
+  const picked = enabledTiles.find((t) => t.key === (mode === PRINTABLE_ONLY ? PRINTABLE_ONLY : deviceKey)) || enabledTiles[0];
+  const choose = (key) => {
+    if (key === PRINTABLE_ONLY) { setMode(PRINTABLE_ONLY); setNote(""); return; }
+    setMode("device");
+    chooseDevice(key);
+  };
+  // Arrows, Home and End move the choice, as in any radio group
+  const onTileKey = (event) => {
+    const at = enabledTiles.findIndex((t) => t.key === picked.key);
+    const last = enabledTiles.length - 1;
+    const next = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: last }[event.key];
+    if (next === undefined || last < 1) return;
+    event.preventDefault();
+    const tile = enabledTiles[next < 0 ? last : next > last ? 0 : next];
+    choose(tile.key);
+    event.currentTarget.querySelector(`[data-key="${tile.key}"]`)?.focus();
+  };
+  const buy = () => { choose(picked.key); openPurchase(); };
+  const paragraphs = String(product.description || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const arrives = deliveryText ? `Usually arrives in ${deliveryText} days, anywhere in India.` : "Delivered anywhere in India.";
+
   return (
     <>
-      <div className="product-container od-product-page">
-        <div className="product-left">
-          <div className={`image-gallery${media.length <= 1 ? " single-media" : ""}`}>
-            {media.length > 1 ? (
-              <div className="thumbnail-column-wrapper">
-                <div className="thumbnail-column">
-                  {media.map((m, i) =>
-                    m.kind === "image" ? (
-                      <img key={`${m.src}-${i}`} src={m.src} className={`thumbnail ${i === mediaIndex ? "active" : ""}`} onClick={() => setMediaIndex(i)} alt={`${product.name} picture ${i + 1}`} width="120" height="120" loading="lazy" decoding="async" />
-                    ) : (
-                      <button key="trailer" type="button" className={`thumbnail thumbnail-video ${i === mediaIndex ? "active" : ""}`} onClick={() => setMediaIndex(i)} aria-label="Play the product trailer">
-                        {m.thumb ? <img src={m.thumb} alt="" width="120" height="120" loading="lazy" decoding="async" /> : <PlayCircle size={28} aria-hidden="true" />}
-                        <span>Trailer</span>
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            ) : null}
-            <div className="main-image-container">
-              <div className="product-image-actions">
-                <button
-                  type="button"
-                  className={`product-image-action-btn fav-btn ${isWishlisted ? "active" : ""}`}
-                  onClick={toggleWishlist}
-                  aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
-                >
-                  <Heart size={20} strokeWidth={2} fill={isWishlisted ? "currentColor" : "none"} aria-hidden="true" />
-                </button>
-              </div>
+      <div className={"od-product-page od-pd" + (canBuy ? " has-bar" : "")}>
+        <div className="od-pd-hero">
+          <div className="od-pd-gallery">
+            <div className="od-pd-frame">
               {active.kind === "trailer" ? (
                 active.type === "iframe" ? (
-                  <iframe src={active.src} title={`${product.name} trailer`} className="product-main-video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+                  <iframe src={active.src} title={`${product.name} trailer`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
                 ) : active.type === "video" ? (
-                  <video className="product-main-video" controls preload="metadata"><source src={active.src} /></video>
+                  <video controls preload="metadata"><source src={active.src} /></video>
                 ) : (
-                  <a className="product-main-video-link" href={active.src} target="_blank" rel="noreferrer">Open the trailer</a>
+                  <a className="od-pd-trailer-link" href={active.src} target="_blank" rel="noreferrer"><PlayCircle size={22} aria-hidden="true" /> Open the trailer</a>
                 )
               ) : (
-                <>
-                  {active.src !== NO_IMAGE ? (
-                    <div className="product-main-ambient-bg" style={{ backgroundImage: `url("${String(active.src).replace(/"/g, "%22")}")` }} aria-hidden="true" />
-                  ) : null}
-                  <img src={active.src} alt={product.name} className="product-main-image" width="800" height="800" loading="eager" decoding="async" />
-                </>
+                <img src={active.src} alt={product.name} width="800" height="450" loading="eager" decoding="async" onError={(e) => { if (!e.currentTarget.src.endsWith(NO_IMAGE)) e.currentTarget.src = NO_IMAGE; }} />
               )}
             </div>
-          </div>
-        </div>
-
-        <div className="product-center">
-          <h1 className="product-title product-detail-title">{product.name}</h1>
-          {/* Only a real category; without one the teacher, level and genre line says enough */}
-          {product.category ? (
-            <p className="product-category-line">
-              Category: <Link to="/ondemand">{product.category}</Link>
-            </p>
-          ) : null}
-          {product.teacherName || product.level || product.genre ? (
-            <p className="product-category-line od-course-meta">
-              {product.teacherName ? <span>Teacher: <strong>{product.teacherName}</strong></span> : null}
-              {product.level ? <span>Level: <strong>{product.level}</strong></span> : null}
-              {product.genre ? <span>Genre: <strong>{product.genre}</strong></span> : null}
-            </p>
-          ) : null}
-          {Number(product.reviewsCount) > 0 ? (
-            <a href="#reviews" className="od-title-rating">
-              <Star size={15} fill="currentColor" aria-hidden="true" />
-              <strong>{Number(product.rating).toFixed(1)}</strong>
-              <span>({product.reviewsCount} {product.reviewsCount === 1 ? "review" : "reviews"})</span>
-            </a>
-          ) : null}
-          <hr />
-          <div className="price-block">
-            <p className="price">{formatRupees(product.price)}</p>
-            {mrp ? (
-              <p className="price-meta">{product.onSale && Number(product.regularPrice) === mrp ? "Regular price" : "M.R.P."}: <span>{formatRupees(mrp)}</span> ({offPercent}% off)</p>
+            {media.length > 1 ? (
+              <div className="od-pd-thumbs">
+                {media.map((m, i) => (
+                  <button key={`${m.src}-${i}`} type="button" className={`od-pd-thumb${m.kind === "trailer" ? " is-trailer" : ""}${i === mediaIndex ? " is-on" : ""}`} aria-pressed={i === mediaIndex} aria-label={m.kind === "trailer" ? "Play the product trailer" : `Show picture ${i + 1}`} onClick={() => setMediaIndex(i)}>
+                    {m.kind === "image" || m.thumb ? <img src={m.kind === "image" ? m.src : m.thumb} alt="" loading="lazy" decoding="async" /> : <PlayCircle size={24} aria-hidden="true" />}
+                    {m.kind === "trailer" ? <span>Trailer</span> : null}
+                  </button>
+                ))}
+              </div>
             ) : null}
-            {product.onSale && product.saleEnd ? (
-              <p className="od-sale-ends">Sale price until {new Date(product.saleEnd).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}</p>
-            ) : null}
-            <p className="tax-note">{priceNote}</p>
           </div>
-          <p className="stock">
-            {canBuy ? <span className="in-stock">Available on {devices.map((d) => d.label).join(", ") || "printed book"}</span> : <span className="out-stock">Not available right now</span>}
-          </p>
-        </div>
 
-        <div className="product-right">
-          <div className="buy-box" ref={setBuyBoxEl}>
-            <p className="buy-price">{formatRupees(product.price)}</p>
-            <p className="buy-box-note">Choose the device next, then add more products. We pick the right device size for you.</p>
-            {devices.length ? (
-              <button type="button" className="add-cart-btn" onClick={() => openMode("device")}>
-                Buy on a device
+          <div className="od-pd-info">
+            <div className={"od-pd-titlerow" + (media.length > 1 || active.kind === "trailer" ? " has-media" : "")}>
+              <h1>{product.name}</h1>
+              <button type="button" className={"od-pd-heart" + (isWishlisted ? " is-on" : "")} onClick={toggleWishlist} aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}>
+                <Heart size={20} fill={isWishlisted ? "currentColor" : "none"} aria-hidden="true" />
               </button>
-            ) : null}
-            {printEnabled ? (
-              <button type="button" className="buy-now-btn" onClick={() => openMode(PRINTABLE_ONLY)}>
-                Printed book only
-              </button>
-            ) : null}
-            {!canBuy ? <button type="button" className="add-cart-btn" disabled>Not available</button> : null}
-          </div>
-          {product.description ? <div className="description product-right-description">{product.description}</div> : null}
-        </div>
-      </div>
-
-      <div className="product-details-section" id="product-details">
-        <div className="product-details-head">
-          <h3>Product Details</h3>
-          <p>Key information about this product before you place your order.</p>
-        </div>
-
-        <div className="product-details-description">
-          <h4>About this product</h4>
-          <ul className="product-about-list">
-            {about.map((point) => <li key={point}>{point.replace(/^[\s•·\u2022\-–]+/, "")}</li>)}
-            {product.teacherName ? <li>Taught by {product.teacherName}{product.level ? ` · ${product.level}` : ""}</li> : null}
-            <li>Loaded on: {devices.length ? devices.map((d) => d.label).join(", ") : "not offered on a device"}</li>
-            {printEnabled ? <li>Printed book available: softbound {formatRupees(printedPrice(settings, product, "softbind"))}, hardbound {formatRupees(printedPrice(settings, product, "hardbind"))}</li> : null}
-            <li>We prepare the device with your products and deliver it within India</li>
-          </ul>
-        </div>
-
-        <div className="product-details-description od-how" id="how-it-works">
-          <h4>How OnDemand works</h4>
-          <ol className="od-how-steps">
-            <li><strong>Choose a device</strong><span>An audio player, pendrive or e-book device, and its type.</span></li>
-            <li><strong>Add more products</strong><span>They all go on one device, and we pick the right size for you.</span></li>
-            <li><strong>Review and pay</strong><span>See the full price with GST before you pay securely with Razorpay.</span></li>
-            <li><strong>We load and deliver it</strong><span>{deliveryText ? `Usually arrives in ${deliveryText} days, anywhere in India.` : "Delivered anywhere in India."} Track it in My Orders.</span></li>
-          </ol>
-          <p className="od-how-help">Questions? See <Link to={HELP_PATH}>Help &amp; FAQs</Link>.</p>
-        </div>
-
-        <div className="product-details-description product-seller-info">
-          <h4>Seller &amp; policies</h4>
-          <dl className="product-seller-list">
-            <dt>Price</dt>
-            <dd>Prices include all taxes (GST). Delivery is charged by weight and shown before you pay.</dd>
-            <dt>Delivery</dt>
-            <dd>Within India. We email you when your order is on its way.</dd>
-            <dt>Returns &amp; refunds</dt>
-            <dd><Link to="/shipping-refund-policy">Read the shipping, cancellation, returns and refund policy</Link></dd>
-            <dt>Customer care</dt>
-            <dd><Link to="/contact">Contact us</Link> · <Link to="/faq">Frequently asked questions</Link></dd>
-          </dl>
-        </div>
-
-        <OnDemandProductExtras product={product} products={catalog.products} printable={printEnabled} />
-      </div>
-
-      {/* Slim buy bar, like the store's product page */}
-      {canBuy ? (
-        <div className={`product-buybar${showBuyBar ? " is-visible" : ""}`} aria-hidden={!showBuyBar} role="region" aria-label="Quick buy">
-          <div className="product-buybar-inner">
-            {product.image ? <img src={product.image} alt="" className="product-buybar-img" /> : null}
-            <div className="product-buybar-info">
-              <strong className="product-buybar-name">{product.name}</strong>
-              <span className="product-buybar-meta">
-                <span className="product-buybar-price">{formatRupees(product.price)}</span>
-              </span>
             </div>
-            <div className="product-buybar-actions">
-              {devices.length ? (
-                <button type="button" className="add-cart-btn" tabIndex={showBuyBar ? 0 : -1} onClick={() => openMode("device")}>Buy on a device</button>
-              ) : null}
-              {printEnabled ? (
-                <button type="button" className="buy-now-btn" tabIndex={showBuyBar ? 0 : -1} onClick={() => openMode(PRINTABLE_ONLY)}>Printed book</button>
-              ) : null}
+            {product.category || product.teacherName || product.level || product.genre ? (
+              <p className="od-pd-meta">
+                {product.category ? <Link to="/ondemand">{product.category}</Link> : null}
+                {product.teacherName ? <span>Teacher: <strong>{product.teacherName}</strong></span> : null}
+                {product.level ? <span>Level: <strong>{product.level}</strong></span> : null}
+                {product.genre ? <span>Genre: <strong>{product.genre}</strong></span> : null}
+              </p>
+            ) : null}
+            {Number(product.reviewsCount) > 0 ? (
+              <a href="#reviews" className="od-title-rating">
+                <Star size={15} fill="currentColor" aria-hidden="true" />
+                <strong>{Number(product.rating).toFixed(1)}</strong>
+                <span>({product.reviewsCount} {product.reviewsCount === 1 ? "review" : "reviews"})</span>
+              </a>
+            ) : null}
+
+            <div className="od-pd-price">
+              <p className="od-pd-amount">
+                <strong>{formatRupees(product.price)}</strong>
+                <span>{allFree ? PRICE_LABEL_DEVICE_FREE : bookOnly ? PRICE_LABEL_BOOK_ONLY : PRICE_LABEL}</span>
+                {mrp ? <em>{product.onSale && Number(product.regularPrice) === mrp ? "Regular price" : "M.R.P."}: <s>{formatRupees(mrp)}</s> ({offPercent}% off)</em> : null}
+              </p>
+              {product.onSale && product.saleEnd ? <p className="od-sale-ends">Sale price until {new Date(product.saleEnd).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}</p> : null}
+            </div>
+
+            <div className="od-pd-buy">
+              {canBuy ? (
+                <>
+                  {tiles.length > 1 ? <p className="od-pd-choose" id="od-pd-choose">How would you like it?</p> : null}
+                  <div className="od-pd-tiles" {...(tiles.length > 1 ? { role: "radiogroup", "aria-labelledby": "od-pd-choose", onKeyDown: onTileKey } : {})}>
+                    {tiles.map((t) => {
+                      const on = picked.key === t.key;
+                      const body = (
+                        <>
+                          <span className="od-pd-tile-name"><t.Icon size={20} aria-hidden="true" />{t.label}</span>
+                          {t.price ? <strong className="od-pd-tile-price">{t.price}</strong> : null}
+                          <small>{t.line}</small>
+                          {t.extra ? <small>{t.extra}</small> : null}
+                          {t.type ? <small>Type: {t.type}</small> : null}
+                          {t.warn ? <small className="is-warn">{t.warn}</small> : null}
+                        </>
+                      );
+                      return tiles.length > 1 ? (
+                        <button key={t.key} type="button" role="radio" data-key={t.key} aria-checked={on} aria-disabled={t.off || undefined} tabIndex={on ? 0 : -1} className={"od-pd-tile" + (on ? " is-on" : "") + (t.off ? " is-off" : "")} onClick={() => !t.off && choose(t.key)}>{body}</button>
+                      ) : <div key={t.key} data-key={t.key} className="od-pd-tile is-only">{body}</div>;
+                    })}
+                  </div>
+                  <button ref={setBuyBoxEl} type="button" className="od-pd-go" onClick={buy}>{picked.buy}</button>
+                  <p className="od-pd-hint">{picked.key === PRINTABLE_ONLY ? "Choose softbound or hardbound next." : "See the total next. You can add more products to the same device."}</p>
+                </>
+              ) : <button type="button" className="od-pd-go is-shown" disabled>Not available right now</button>}
+              <p className="od-pd-note tax-note">{noteText}</p>
+              {canBuy && !picked.warn ? <p className="od-pd-arrives"><Package size={18} aria-hidden="true" />{arrives}</p> : null}
             </div>
           </div>
+
+          <section className="od-pd-facts od-pd-get" aria-labelledby="od-pd-get-title">
+            <h2 id="od-pd-get-title">What you get</h2>
+            <dl>
+              <dt>Loaded on</dt><dd>{deviceWord || "Not available on a device"}</dd>
+              {printEnabled ? <><dt>Printed book</dt><dd>{bookPrices.map((x, n) => `${n ? BINDING_LABELS[x.b].toLowerCase() : BINDING_LABELS[x.b]} ${formatRupees(x.price)}`).join(", ")}</dd></> : null}
+              <dt>Delivery</dt><dd>{deviceWord ? "We prepare the device with your products and deliver it within India" : "Within India"}</dd>
+            </dl>
+          </section>
         </div>
-      ) : null}
+
+        {/* Buy bar. 900px and below: always there. Wider: while the main button is off screen */}
+        {canBuy ? (
+          <div className={"product-buybar od-pd-bar" + (barOn ? " is-visible" : "")} aria-hidden={!barOn} role="region" aria-label="Quick buy">
+            <div className="product-buybar-inner">
+              {product.image ? <img src={product.image} alt="" className="product-buybar-img" /> : null}
+              <div className="product-buybar-info">
+                <strong className="product-buybar-name">{product.name}</strong>
+                <span className="od-pd-bar-price"><strong>{picked.price}</strong><small>{picked.label}</small></span>
+              </div>
+              <button type="button" className="od-pd-bar-go" tabIndex={barOn ? 0 : -1} onClick={buy}>{picked.buy}</button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="od-pd-body">
+          {paragraphs.length ? (
+            <section className={"od-pd-sec od-pd-wide od-pd-desc" + (paragraphs.length === 2 ? " is-two" : "")} aria-labelledby="od-pd-about-title">
+              <h2 id="od-pd-about-title">About this product</h2>
+              <div className="od-pd-paras">{paragraphs.map((x, n) => <p key={n}>{x}</p>)}</div>
+            </section>
+          ) : null}
+          {about.length ? (
+            <section className="od-pd-sec od-pd-wide" aria-labelledby="od-pd-points-title">
+              <h2 id="od-pd-points-title">Product details</h2>
+              <ul className="od-pd-points">{about.map((x, n) => <li key={n}>{x.replace(/^[\s•·–-]+/, "")}</li>)}</ul>
+            </section>
+          ) : null}
+          {canBuy ? (
+            <section className="od-pd-sec od-pd-wide od-pd-how" id="how-it-works" aria-labelledby="od-pd-how-title">
+              <h2 id="od-pd-how-title">How OnDemand works</h2>
+              <ol className="od-pd-steps">
+                {deviceWord ? (
+                  <>
+                    <li><strong>Choose a device</strong><span>{deviceWord}.</span></li>
+                    <li><strong>Add more products (optional)</strong><span>They all go on one device, and we pick the right size for you.</span></li>
+                  </>
+                ) : <li><strong>Choose the binding</strong><span>{bookPrices.map((x, n) => (n ? BINDING_LABELS[x.b].toLowerCase() : BINDING_LABELS[x.b])).join(" or ")}.</span></li>}
+                <li><strong>Review and pay</strong><span>See the full price with GST before you pay securely with Razorpay.</span></li>
+                <li><strong>{deviceWord ? "We load and deliver it" : "We deliver it"}</strong><span>{arrives} Track it in My Orders.</span></li>
+              </ol>
+              <p className="od-pd-help">Questions? See <Link to={HELP_PATH}>Help &amp; FAQs</Link>.</p>
+            </section>
+          ) : null}
+          <section className="od-pd-sec od-pd-facts" aria-labelledby="od-pd-policy-title">
+            <h2 id="od-pd-policy-title">Seller &amp; policies</h2>
+            <dl>
+              <dt>Price</dt><dd>Prices include all taxes (GST). Delivery is charged by weight and shown before you pay.</dd>
+              <dt>Delivery</dt><dd>Within India. We email you when your order is on its way.</dd>
+              <dt>Returns &amp; refunds</dt><dd><Link to="/shipping-refund-policy">Read the shipping, cancellation, returns and refund policy</Link></dd>
+              <dt>Customer care</dt><dd><Link to="/contact">Contact us</Link> · <Link to="/faq">Frequently asked questions</Link></dd>
+            </dl>
+          </section>
+          <OnDemandProductExtras product={product} products={catalog.products} printable={printEnabled} />
+        </div>
+      </div>
 
       {open ? (
         <div className="od-modal-backdrop" role="presentation" onClick={() => setOpen(false)}>
