@@ -2049,6 +2049,19 @@ button.od-checkout-back {
   outline-offset: 2px;
 }
 
+.od-pick-bundle-head h2:focus {
+  outline: none;
+}
+
+.od-pick-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Frame */
 .od-pick-shell {
   display: flex;

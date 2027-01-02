@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -57,6 +57,11 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
   const [shown, setShown] = useState(PAGE_SIZE);
   const [note, setNote] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false); // the bundle, on phones and tablets
+  const bundleRef = useRef(null);
+  const bundleTitleRef = useRef(null);
+  const openSheetRef = useRef(null); // the price in the bottom bar
+  const sheetWasOpen = useRef(false);
+  const removedAt = useRef(-1); // place in the bundle of the product just removed there
 
   useEffect(() => {
     let active = true;
@@ -74,9 +79,20 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     return () => document.body.classList.remove("od-mobile-bar-on");
   }, [asDialog]);
 
-  // Escape closes the bundle sheet first, then the pop-up
+  // Escape closes the bundle sheet first, then the pop-up. Tab stays inside the open sheet:
+  // the store's header and the page behind the pop-up can't be made inert from here.
   useEffect(() => {
     const onKey = (event) => {
+      if (event.key === "Tab" && sheetOpen && bundleRef.current) {
+        const stops = [...bundleRef.current.querySelectorAll("button:not(:disabled), a[href], select")];
+        const at = stops.indexOf(document.activeElement);
+        const inside = bundleRef.current.contains(document.activeElement);
+        if (event.shiftKey ? at <= 0 : !inside || at === stops.length - 1) {
+          event.preventDefault();
+          stops[event.shiftKey ? stops.length - 1 : 0]?.focus();
+        }
+        return;
+      }
       if (event.key !== "Escape") return;
       if (sheetOpen) setSheetOpen(false);
       else if (asDialog) onClose?.();
@@ -101,6 +117,22 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     narrow.addEventListener("change", onChange);
     return () => narrow.removeEventListener("change", onChange);
   }, []);
+
+  // Keyboard focus: into the sheet when it opens, back to the price when it closes
+  const ready = Boolean(catalog);
+  useEffect(() => {
+    if (sheetOpen) bundleTitleRef.current?.focus();
+    else if (sheetWasOpen.current) openSheetRef.current?.focus();
+    sheetWasOpen.current = sheetOpen;
+  }, [sheetOpen, ready]);
+
+  // After Remove in the bundle: to the next product's Remove, else the one before, else the heading
+  useEffect(() => {
+    if (removedAt.current < 0) return;
+    const buttons = bundleRef.current?.querySelectorAll(".od-pick-remove") || [];
+    (buttons[Math.min(removedAt.current, buttons.length - 1)] || bundleTitleRef.current)?.focus();
+    removedAt.current = -1;
+  }, [picked]);
 
   const openSheet = useCallback(() => window.matchMedia(SHEET_WIDTH).matches && setSheetOpen(true), []);
   // Messages are shown in the bundle: open it on phones and tablets, or nobody would see them
@@ -312,7 +344,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
       {asDialog ? null : <OnDemandSteps current={2} />}
 
       <div className="od-pick-shell">
-        <header className={`od-pick-head${asDialog ? " od-courses-panel-head" : ""}`}>
+        <header className={`od-pick-head${asDialog ? " od-courses-panel-head" : ""}`} inert={sheetOpen}>
           <div>
             {asDialog ? <h2 id="od-courses-dialog-title" className="od-pick-title">Add more products</h2> : <h1 className="od-pick-title">Add more products</h1>}
             {/* Phones and tablets only: the bundle, which also shows the device, is closed there */}
@@ -322,7 +354,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
         </header>
 
         <div className="od-pick-cols">
-          <section className="od-pick-browse" aria-label="Products">
+          <section className="od-pick-browse" aria-label="Products" inert={sheetOpen}>
             <div className="od-pick-tools">
               <label className="od-search">
                 <Search size={18} aria-hidden="true" />
@@ -377,15 +409,17 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
             )}
           </section>
 
-          <aside
+          {/* A side panel, or a dialog while it is the sheet (an <aside> may not take that role) */}
+          <div
             id="od-pick-bundle"
+            ref={bundleRef}
             className={`od-pick-bundle${sheetOpen ? " is-open" : ""}`}
             aria-labelledby="od-pick-bundle-title"
-            role={sheetOpen ? "dialog" : undefined}
+            role={sheetOpen ? "dialog" : "complementary"}
             aria-modal={sheetOpen ? "true" : undefined}
           >
             <div className="od-pick-bundle-head">
-              <h2 id="od-pick-bundle-title">Your bundle</h2>
+              <h2 id="od-pick-bundle-title" ref={bundleTitleRef} tabIndex={-1}>Your bundle</h2>
               <button type="button" className="od-icon-btn od-pick-bundle-close" onClick={() => setSheetOpen(false)} aria-label="Close your bundle"><ChevronDown size={22} /></button>
             </div>
             <div className="od-pick-bundle-scroll">
@@ -403,11 +437,11 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
               </div>
               {chosenProducts.length ? (
                 <ul className="od-pick-chosen">
-                  {chosenProducts.map((p) => (
+                  {chosenProducts.map((p, i) => (
                     <li key={p._id}>
                       <span className="od-pick-chosen-name" title={p.name}>{p.name}</span>
                       <strong>{formatRupees(p.price)}</strong>
-                      <button type="button" className="od-pick-remove" onClick={() => toggle(p)} aria-label={`Remove ${p.name}`} title="Remove">
+                      <button type="button" className="od-pick-remove" onClick={() => { removedAt.current = i; toggle(p); }} aria-label={`Remove ${p.name}`} title="Remove">
                         <X size={16} aria-hidden="true" />
                       </button>
                       {renderBook(p)}
@@ -432,15 +466,16 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
                 {saving ? "Saving…" : "Save to cart"}
               </button>
             </div>
-          </aside>
+          </div>
         </div>
       </div>
 
       {sheetOpen ? <div className="od-pick-veil" onClick={() => setSheetOpen(false)} /> : null}
 
-      <div className={`od-mobile-bar${asDialog ? " od-mobile-bar-in-dialog" : ""}`}>
+      <div className={`od-mobile-bar${asDialog ? " od-mobile-bar-in-dialog" : ""}`} inert={sheetOpen}>
         <button
           type="button"
+          ref={openSheetRef}
           className="od-pick-see"
           onClick={openSheet}
           aria-haspopup="dialog"
@@ -448,11 +483,14 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
           aria-controls="od-pick-bundle"
           aria-label={`${formatRupees(total)}, ${countText}. Show your bundle`}
         >
-          <strong>{formatRupees(total)}</strong>
+          <strong>{formatRupees(total)}</strong>{" "}
           <span>{countText} <ChevronUp size={15} strokeWidth={2.5} aria-hidden="true" /></span>
         </button>
         <button type="button" className="od-btn od-btn-primary" onClick={checkout} disabled={!chosenCount}>Checkout</button>
       </div>
+
+      {/* For screen readers. Outside the parts that become inert, so every change is read out */}
+      <p className="od-pick-live" aria-live="polite">Your bundle: {countText}, total {formatRupees(total)}</p>
     </div>
   );
 
