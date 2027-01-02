@@ -1588,6 +1588,12 @@ body.od-modal-open {
   margin-top: 8px;
 }
 
+.od-checkout .checkout-feedback a,
+.od-narrow .checkout-feedback a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .od-checkout-retry {
   width: 100%;
   min-height: 44px;

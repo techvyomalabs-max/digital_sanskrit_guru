@@ -12,6 +12,7 @@ import GstinFields from "../components/GstinFields";
 import { PRINTABLE_ONLY, formatWindow, onDemandProductPath, readSelection } from "../utils/onDemand";
 import OnDemandSteps from "../components/ondemand/OnDemandSteps";
 import UnconfirmedPaymentPanel from "../components/ondemand/UnconfirmedPaymentPanel";
+import { orderCode } from "../components/ondemand/unconfirmedPayment";
 import { useUnconfirmedPayment } from "../components/ondemand/useUnconfirmedPayment";
 import { OnDemandCoursesPicker } from "./OnDemandCourses";
 import "./Checkout.css";
@@ -66,6 +67,7 @@ function OnDemandCheckout() {
   const [quoteTry, setQuoteTry] = useState(0); // "Try again" after a failed price request
   const [paying, setPaying] = useState(false); // also locks what can change the order (see `inert` below): what's on screen is what is paid for
   const [message, setMessage] = useState("");
+  const [closedPayment, setClosedPayment] = useState(null); // { orderId }: Razorpay's window was closed, and we don't know if it was paid
   const [placedId, setPlacedId] = useState("");
   const bundlePaid = useCallback(() => setSelection(null), []);
   const unconfirmed = useUnconfirmedPayment({ token, userId: String(user?._id || ""), onPlaced: setPlacedId, onBundlePaid: bundlePaid });
@@ -130,6 +132,12 @@ function OnDemandCheckout() {
     feedbackBox.current.focus({ preventScroll: true });
     feedbackBox.current.scrollIntoView({ block: "center", behavior: "instant" });
   }, [unconfirmed.payIsBack, checkoutSettled]);
+
+  // A message that appeared by itself: bring it into view, since it can land behind a phone's bottom menu
+  const [feedbackShown, setFeedbackShown] = useState(0);
+  useEffect(() => {
+    if (feedbackShown) feedbackBox.current?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [feedbackShown]);
 
   const retryQuote = () => {
     setMessage("");
@@ -230,11 +238,20 @@ function OnDemandCheckout() {
         description: printOnly ? "OnDemand printed book" : "OnDemand device bundle",
         order_id: data.razorpayOrderId,
         prefill: { name: data.customer?.name, email: data.customer?.email || user?.email, contact: data.customer?.phone },
-        modal: { ondismiss: () => !confirming && setPaying(false) },
+        modal: {
+          ondismiss: () => {
+            if (confirming) return;
+            setPaying(false);
+            // A UPI request may still be approved in the buyer's own app, so never say "not charged" here
+            setClosedPayment({ orderId: String(data.orderId) });
+            setFeedbackShown((n) => n + 1);
+          }
+        },
         handler: async (response) => {
           confirming = true;
           setPaying(true); // in case the window's "closed" event came first
           setMessage("");
+          setClosedPayment(null);
           const payment = unconfirmed.remember({
             selection,
             orderId: String(data.orderId),
@@ -311,10 +328,22 @@ function OnDemandCheckout() {
   }
 
   // One box for everything there is to say next to Pay
-  const feedback = [message, unconfirmed.notice, unconfirmed.warning].filter(Boolean);
+  const closedText = closedPayment && !paying ? (
+    <>
+      The payment window was closed. If you already approved this payment in your UPI or bank app, don't pay again yet. Your order should appear in{" "}
+      <Link to="/my-orders?tab=ondemand">My OnDemand orders</Link>, usually within 30 minutes. If it isn't there after an hour,{" "}
+      <Link to="/contact">contact us</Link> and quote {orderCode(closedPayment.orderId)}. If you didn't approve it, you can try again.
+    </>
+  ) : null;
+  const feedback = [
+    ["message", message],
+    ["closed", closedText],
+    ["notice", unconfirmed.notice],
+    ["warning", unconfirmed.warning]
+  ].filter(([, text]) => text);
   const feedbackAlert = feedback.length ? (
     <div className="checkout-feedback" role="alert" ref={feedbackBox} tabIndex={-1}>
-      <div>{feedback.map((text) => <p key={text}>{text}</p>)}</div>
+      <div>{feedback.map(([key, text]) => <p key={key}>{text}</p>)}</div>
     </div>
   ) : null;
 
