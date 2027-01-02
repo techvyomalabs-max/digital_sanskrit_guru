@@ -2509,6 +2509,17 @@ span.od-pick-thumb {
   margin: 16px auto 0;
 }
 
+/* Loading: grey shapes the size of the real cards */
+.od-pick-item.is-loading {
+  min-height: 262px;
+  pointer-events: none;
+}
+
+.od-pick-cols.is-loading,
+.od-courses-panel .od-pick-cols.is-loading {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* ── Your bundle ── */
 .od-pick-bundle {
   display: flex;
@@ -2947,6 +2958,10 @@ body.od-pick-open .chat-launcher-wrap {
     display: block;
     max-width: 360px;
     margin-top: 6px;
+  }
+
+  .od-pick-item.is-loading {
+    min-height: 74px;
   }
 
   /* Bottom bar */

@@ -50,6 +50,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
   const [saved] = useState(readSelection);
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0); // how often "Try again" was pressed
   const [picked, setPicked] = useState(() => Object.fromEntries((saved?.courses || []).map((c) => [c.product, c.printable || ""])));
   const [query, setQuery] = useState("");
   const [cats, setCats] = useState([]); // categories picked; none = all
@@ -57,6 +58,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
   const [shown, setShown] = useState(PAGE_SIZE);
   const [note, setNote] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false); // the bundle, on phones and tablets
+  const titleRef = useRef(null);
   const bundleRef = useRef(null);
   const bundleTitleRef = useRef(null);
   const openSheetRef = useRef(null); // the price in the bottom bar
@@ -65,13 +67,13 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
 
   useEffect(() => {
     let active = true;
-    loadOnDemandCatalog(axios)
+    loadOnDemandCatalog(axios, { fresh: attempt > 0 })
       .then((data) => active && setCatalog(data))
       .catch(() => active && setFailed(true));
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (asDialog) return undefined;
@@ -195,8 +197,54 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
   }, [fitting]);
 
   if (!saved || saved.mode === PRINTABLE_ONLY) return <Navigate to="/ondemand" replace />;
-  if (failed) return <div className="od-page"><p className="od-empty" role="alert">We couldn't load the products. Please try again.</p></div>;
-  if (!catalog) return <div className="od-page"><p className="od-empty">Loading…</p></div>;
+
+  const title = asDialog
+    ? <h2 id="od-courses-dialog-title" className="od-pick-title" ref={titleRef} tabIndex={-1}>Add more products</h2>
+    : <h1 className="od-pick-title" ref={titleRef} tabIndex={-1}>Add more products</h1>;
+  const closeButton = asDialog ? <button type="button" className="od-icon-btn" onClick={onClose} aria-label="Close"><X size={22} /></button> : null;
+  const headClass = `od-pick-head${asDialog ? " od-courses-panel-head" : ""}`;
+  const frame = (content) => (asDialog ? (
+    <div className="od-modal-backdrop od-courses-dialog" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="od-courses-dialog-title" className="od-courses-dialog-box">
+        {content}
+      </div>
+    </div>
+  ) : content);
+
+  const tryAgain = () => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+    titleRef.current?.focus(); // the button goes away
+  };
+
+  // Loading, or it failed: the same frame, without search, bundle or bottom bar
+  if (!catalog) {
+    return frame(
+      <div className={`od-page od-pick ${asDialog ? "od-courses-panel" : "od-pick-page"}`}>
+        {asDialog ? null : <OnDemandSteps current={2} />}
+        <div className="od-pick-shell">
+          <header className={headClass}><div>{title}</div>{closeButton}</header>
+          <div className="od-pick-cols is-loading">
+            <section className="od-pick-browse" aria-label="Products">
+              {failed ? (
+                <div className="od-pick-none" role="alert">
+                  <p>We couldn't load the products. Please check your connection and try again.</p>
+                  <button type="button" className="od-pick-soft-btn" onClick={tryAgain}>Try again</button>
+                </div>
+              ) : (
+                <>
+                  <p className="od-pick-live" role="status">Loading products…</p>
+                  <ul className="od-pick-list" aria-hidden="true">
+                    {Array.from({ length: 8 }, (_, i) => <li key={i} className="od-pick-item is-loading"><span className="od-pick-thumb" /></li>)}
+                  </ul>
+                </>
+              )}
+            </section>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (!device || !type) return <Navigate to="/ondemand" replace />;
 
   const toggle = (p) => {
@@ -339,18 +387,18 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
     <Link to={backTo} className="od-pick-change" aria-label="Change device">Change</Link>
   );
 
-  const picker = (
+  return frame(
     <div className={asDialog ? "od-page od-pick od-courses-panel" : "od-page od-pick od-pick-page has-mobile-bar"}>
       {asDialog ? null : <OnDemandSteps current={2} />}
 
       <div className="od-pick-shell">
-        <header className={`od-pick-head${asDialog ? " od-courses-panel-head" : ""}`} inert={sheetOpen}>
+        <header className={headClass} inert={sheetOpen}>
           <div>
-            {asDialog ? <h2 id="od-courses-dialog-title" className="od-pick-title">Add more products</h2> : <h1 className="od-pick-title">Add more products</h1>}
+            {title}
             {/* Phones and tablets only: the bundle, which also shows the device, is closed there */}
             <p className="od-pick-device-short"><span>{deviceName}</span>{change}{backorder}</p>
           </div>
-          {asDialog ? <button type="button" className="od-icon-btn" onClick={onClose} aria-label="Close"><X size={22} /></button> : null}
+          {closeButton}
         </header>
 
         <div className="od-pick-cols">
@@ -491,15 +539,6 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
 
       {/* For screen readers. Outside the parts that become inert, so every change is read out */}
       <p className="od-pick-live" aria-live="polite">Your bundle: {countText}, total {formatRupees(total)}</p>
-    </div>
-  );
-
-  if (!asDialog) return picker;
-  return (
-    <div className="od-modal-backdrop od-courses-dialog" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="od-courses-dialog-title" className="od-courses-dialog-box">
-        {picker}
-      </div>
     </div>
   );
 }
