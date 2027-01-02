@@ -45,7 +45,7 @@ function HomeStats() {
     <div className="home-stats-cards">
       <Card className="home-stats-card home-stats-card--learners">
         <span className="home-stats-icon" aria-hidden="true"><Users size={26} /></span>
-        <CountUp key={learners} value={learners} suffix="+" format={formatCount} className="home-stats-number" />
+        <CountUp key={learners} value={learners} format={formatCount} className="home-stats-number" />
         <h3 className="home-stats-title">Learners Worldwide</h3>
         <p className="home-stats-desc">Sanskrit enthusiasts and students worldwide studying courses and using digital tools.</p>
 
@@ -65,7 +65,7 @@ function HomeStats() {
 
       <Card className="home-stats-card home-stats-card--courses">
         <span className="home-stats-icon" aria-hidden="true"><BookOpen size={26} /></span>
-        <CountUp key={courses} value={courses} suffix="+" format={formatCount} className="home-stats-number" />
+        <CountUp key={courses} value={courses} format={formatCount} className="home-stats-number" />
         <h3 className="home-stats-title">Sanskrit Courses</h3>
         <p className="home-stats-desc">Structured courses, from first lessons in the language to advanced grammar and literature.</p>
         <div className="home-stats-tags">
@@ -77,7 +77,7 @@ function HomeStats() {
 
       <Card className="home-stats-card home-stats-card--years">
         <span className="home-stats-icon" aria-hidden="true"><History size={26} /></span>
-        <CountUp value={years} suffix="+ Years" className="home-stats-number" />
+        <CountUp value={years} suffix=" Years" className="home-stats-number" />
         <h3 className="home-stats-title">Operating History</h3>
         <p className="home-stats-desc">
           Promoting and preserving Sanskrit through modern digital education technologies since {VYOMA_FOUNDED_YEAR}.
