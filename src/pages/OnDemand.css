@@ -1128,6 +1128,11 @@ body.od-modal-open {
   gap: 10px;
 }
 
+/* Only one binding has a price */
+.od-binding-cards:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+
 .od-binding {
   display: grid;
   gap: 2px;

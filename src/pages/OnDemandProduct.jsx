@@ -291,18 +291,24 @@ function OnDemandProduct() {
     if (!token || !product) return;
     const pending = takePendingAction("cart", (a) => a.from === "product" && a.productId === product._id);
     if (!pending) return;
-    const quantity = Math.min(Math.max(Number(pending.copies) || 1, 1), 10);
+    if (!printEnabled) {
+      showToast(`A printed book isn't available for "${product.name}".`, "error");
+      return;
+    }
+    const quantity = Math.min(Math.max(Number(pending.copies) || 1, 1), MAX_PRINT_COPIES);
+    // The binding they chose, or the one on sale now if that one no longer has a price
+    const chosen = BINDINGS.includes(pending.binding) && printedPrice(settings, product, pending.binding) > 0 ? pending.binding : startBinding;
     saveBundleToCart(axios, token, {
       mode: PRINTABLE_ONLY,
       sourceProduct: product._id,
-      courses: [{ product: product._id, printable: pending.binding === "hardbind" ? "hardbind" : "softbind", quantity }]
+      courses: [{ product: product._id, printable: chosen, quantity }]
     })
       .then(() => {
         showToast("Added to your cart");
         navigate("/cart?tab=ondemand");
       })
       .catch((err) => showToast(err?.response?.data?.message || "Could not add it to the cart. Please try again.", "error"));
-  }, [token, product, navigate, showToast]);
+  }, [token, product, settings, printEnabled, startBinding, navigate, showToast]);
 
   if (failed) {
     return <div className="od-page"><p className="od-empty" role="alert">We couldn't load this product. Please try again.</p></div>;
@@ -345,12 +351,12 @@ function OnDemandProduct() {
   const about = Array.isArray(product.aboutPoints) ? product.aboutPoints.filter(Boolean) : [];
   const bindingCards = (
     <div className="od-binding-cards" role="radiogroup" aria-label="Binding">
-      {BINDINGS.map((b) => (
+      {bookPrices.map(({ b, price }) => (
         <button key={b} type="button" role="radio" aria-checked={binding === b} className={`od-binding${binding === b ? " is-active" : ""}`} onClick={() => setBinding(b)}>
           <Printer size={18} aria-hidden="true" />
           <strong>{BINDING_LABELS[b]}</strong>
           <span>{b === "hardbind" ? "Durable hard cover" : "Flexible paperback"}</span>
-          <em>{formatRupees(printedPrice(settings, product, b))}</em>
+          <em>{formatRupees(price)}</em>
         </button>
       ))}
     </div>
@@ -506,7 +512,7 @@ function OnDemandProduct() {
                     })}
                   </div>
                   <button ref={setBuyBoxEl} type="button" className="od-pd-go" onClick={buy}>{picked.buy}</button>
-                  <p className="od-pd-hint">{picked.key === PRINTABLE_ONLY ? "Choose softbound or hardbound next." : "See the total next. You can add more products to the same device."}</p>
+                  <p className="od-pd-hint">{picked.key === PRINTABLE_ONLY ? bookPrices.length > 1 ? "Choose softbound or hardbound next." : "Choose the number of copies next." : "See the total next. You can add more products to the same device."}</p>
                 </>
               ) : <button type="button" className="od-pd-go is-shown" disabled>Not available right now</button>}
               <p className="od-pd-note tax-note">{noteText}</p>
@@ -561,7 +567,7 @@ function OnDemandProduct() {
                     <li><strong>Choose a device</strong><span>{deviceWord}.</span></li>
                     <li><strong>Add more products (optional)</strong><span>They all go on one device, and we pick the right size for you.</span></li>
                   </>
-                ) : <li><strong>Choose the binding</strong><span>{bookPrices.map((x, n) => (n ? BINDING_LABELS[x.b].toLowerCase() : BINDING_LABELS[x.b])).join(" or ")}.</span></li>}
+                ) : <li><strong>{bookPrices.length > 1 ? "Choose the binding" : "Choose the number of copies"}</strong><span>{bookPrices.map((x, n) => (n ? BINDING_LABELS[x.b].toLowerCase() : BINDING_LABELS[x.b])).join(" or ")}.</span></li>}
                 <li><strong>Review and pay</strong><span>See the full price with GST before you pay securely with Razorpay.</span></li>
                 <li><strong>{deviceWord ? "We load and deliver it" : "We deliver it"}</strong><span>{arrives} Track it in My Orders.</span></li>
               </ol>
