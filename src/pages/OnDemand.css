@@ -340,16 +340,6 @@
   background: var(--site-link, #0f62b3);
 }
 
-.od-print {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px 10px 80px;
-  font-size: 13px;
-  color: var(--site-text-soft, #64748b);
-}
-
 .od-form-field input,
 .od-form-field select {
   width: 100%;
@@ -761,8 +751,7 @@
   /* 16px stops phones zooming into the field */
   .od-form-field input,
   .od-form-field select,
-  .od-search input,
-  .od-print select {
+  .od-search input {
     font-size: 16px;
   }
 
@@ -777,10 +766,6 @@
 
   .od-span-2 {
     grid-column: auto;
-  }
-
-  .od-print {
-    padding-left: 12px;
   }
 
   .od-track {
@@ -1806,696 +1791,6 @@ body.od-modal-open {
   }
 }
 
-/* Printed book add-on: small choice chips under a picked product */
-.od-print-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: 4px;
-}
-
-.od-print-chip {
-  padding: 5px 12px;
-  border: 1px solid var(--site-border, #e2e8f0);
-  border-radius: 999px;
-  background: var(--site-surface, #ffffff);
-  color: var(--site-text, #0f172a);
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.3;
-  cursor: pointer;
-}
-
-.od-print-chip:hover {
-  border-color: var(--site-link, #0f62b3);
-}
-
-.od-print-chip.is-on {
-  border-color: var(--site-link, #0f62b3);
-  background: color-mix(in srgb, var(--site-link, #0f62b3) 10%, var(--site-surface, #ffffff));
-  color: var(--site-link, #0f62b3);
-  font-weight: 600;
-}
-
-.od-print-chip:focus-visible {
-  outline: 2px solid var(--site-link, #0f62b3);
-  outline-offset: 2px;
-}
-
-@media (max-width: 560px) {
-  .od-print {
-    padding-left: 12px;
-  }
-}
-
-/* ── Add products (step 2) ─────────────────────────────────────────────── */
-.od-pick-device {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
-  padding: 16px 20px;
-  border: 1px solid var(--site-border, #e2e8f0);
-  border-radius: 14px;
-  background: var(--site-surface, #ffffff);
-  box-shadow: var(--site-card-shadow, 0 1px 3px rgba(15, 23, 42, 0.06));
-}
-
-.od-pick-device-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--site-link, #0f62b3) 12%, transparent);
-  color: var(--site-link, #0f62b3);
-}
-
-.od-pick-device-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.od-pick-kicker {
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-device-info h1 {
-  margin: 2px 0 0;
-  font-size: 20px;
-  line-height: 1.25;
-}
-
-.od-pick-device-sub {
-  font-size: 13px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-space-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-  font-size: 12.5px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-space-head strong {
-  font-size: 15px;
-  color: var(--site-text, #0f172a);
-}
-
-.od-pick-space-note {
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-change {
-  white-space: nowrap;
-}
-
-/* A grid item is never narrower than its content by default: let the list shrink to fit phones */
-.od-pick-browse {
-  min-width: 0;
-}
-
-.od-pick-intro h2 {
-  margin: 0 0 4px;
-  font-size: 19px;
-}
-
-.od-pick-intro p {
-  margin: 0 0 14px;
-  font-size: 13.5px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-tools {
-  display: flex;
-  gap: 10px;
-}
-
-.od-pick-tools .od-search {
-  flex: 1;
-  min-width: 0;
-}
-
-.od-pick-sort {
-  flex: 0 0 auto;
-  padding: 0 10px;
-  border: 1px solid var(--site-border, #e2e8f0);
-  border-radius: 10px;
-  background: var(--site-surface, #ffffff);
-  color: var(--site-text, #0f172a);
-  font: inherit;
-  font-size: 14px;
-}
-
-.od-pick-cats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.od-pick-cat {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  max-width: 100%;
-  padding: 6px 12px;
-  border: 1px solid var(--site-border, #e2e8f0);
-  border-radius: 999px;
-  background: var(--site-surface, #ffffff);
-  color: var(--site-text, #0f172a);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.od-pick-cat span {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-cat.is-on {
-  border-color: var(--site-link, #0f62b3);
-  background: color-mix(in srgb, var(--site-link, #0f62b3) 10%, var(--site-surface, #ffffff));
-  color: var(--site-link, #0f62b3);
-}
-
-.od-pick-cat.is-on span {
-  color: inherit;
-}
-
-.od-pick-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 14px 0 0;
-  font-size: 13px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-fits-only {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.od-pick-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.od-pick-item {
-  min-width: 0;
-  border: 1px solid var(--site-border, #e2e8f0);
-  border-radius: 12px;
-  background: var(--site-surface, #ffffff);
-  transition: border-color 0.15s ease;
-}
-
-.od-pick-item.is-picked {
-  border-color: var(--site-link, #0f62b3);
-  box-shadow: 0 0 0 1px var(--site-link, #0f62b3);
-}
-
-.od-pick-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-}
-
-.od-pick-thumb {
-  flex-shrink: 0;
-  width: 56px;
-  height: 56px;
-  border-radius: 8px;
-  object-fit: cover;
-  background: color-mix(in srgb, var(--site-border, #e2e8f0) 60%, transparent);
-}
-
-.od-pick-item.is-too-big .od-pick-thumb,
-.od-pick-item.is-too-big .od-pick-name {
-  opacity: 0.6;
-}
-
-.od-pick-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.od-pick-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 15px;
-  line-height: 1.3;
-}
-
-.od-pick-byline {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin-top: 2px;
-  font-size: 13px;
-}
-
-.od-pick-price {
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.od-pick-size {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--site-text, #0f172a) 6%, transparent);
-  font-weight: 600;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-tag {
-  font-size: 12px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-why {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #b45309;
-}
-
-.od-pick-add {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  flex-shrink: 0;
-  min-width: 92px;
-  padding: 8px 12px;
-  border: 1.5px solid var(--site-link, #0f62b3);
-  border-radius: 10px;
-  background: var(--site-surface, #ffffff);
-  color: var(--site-link, #0f62b3);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.od-pick-add:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--site-link, #0f62b3) 8%, var(--site-surface, #ffffff));
-}
-
-.od-pick-add.is-on {
-  background: var(--site-link, #0f62b3);
-  color: #ffffff;
-}
-
-.od-pick-add.is-on:hover {
-  background: var(--site-link, #0f62b3);
-  opacity: 0.9;
-}
-
-.od-pick-add:disabled {
-  border-color: var(--site-border, #e2e8f0);
-  color: var(--site-text-soft, #64748b);
-  cursor: not-allowed;
-}
-
-.od-pick-add:focus-visible,
-.od-pick-cat:focus-visible,
-.od-pick-remove:focus-visible {
-  outline: 2px solid var(--site-link, #0f62b3);
-  outline-offset: 2px;
-}
-
-.od-pick .od-print {
-  padding: 0 12px 12px 80px;
-}
-
-.od-pick-none {
-  margin-top: 18px;
-  padding: 24px 12px;
-  border: 1px dashed var(--site-border, #e2e8f0);
-  border-radius: 12px;
-  text-align: center;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-none p {
-  margin: 0 0 12px;
-}
-
-.od-show-more {
-  display: block;
-  margin: 14px auto 0;
-}
-
-/* "Fits in your free space" suggestions */
-.od-fill {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--site-link, #0f62b3) 30%, var(--site-border, #e2e8f0));
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--site-link, #0f62b3) 5%, var(--site-surface, #ffffff));
-}
-
-.od-fill-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.od-fill-head p {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  font-size: 13px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-fill-head strong {
-  font-size: 14.5px;
-  color: var(--site-text, #0f172a);
-}
-
-.od-fill-all {
-  flex-shrink: 0;
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  color: var(--site-link, #0f62b3);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.od-fill-list {
-  display: grid;
-  gap: 6px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.od-fill-list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 6px 6px 10px;
-  border-radius: 10px;
-  background: var(--site-surface, #ffffff);
-}
-
-.od-fill-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.od-fill-facts {
-  flex-shrink: 0;
-  font-size: 13px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-fill-list .od-pick-add {
-  min-width: 76px;
-  padding: 5px 10px;
-}
-
-@media (max-width: 560px) {
-  .od-fill-list li {
-    flex-wrap: wrap;
-  }
-
-  .od-fill-name {
-    flex-basis: 100%;
-    white-space: normal;
-  }
-
-  .od-fill-facts {
-    flex: 1;
-  }
-}
-
-/* Bundle on the right */
-.od-pick-summary h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.od-pick-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--site-link, #0f62b3);
-  color: #ffffff;
-  font-size: 12.5px;
-}
-
-.od-pick-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
-  font-size: 14px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-line span {
-  display: flex;
-  flex-direction: column;
-}
-
-.od-pick-line small {
-  font-size: 12px;
-}
-
-.od-pick-device-sub strong {
-  color: var(--site-text, #0f172a);
-}
-
-.od-pick-bump {
-  font-size: 12.5px;
-  color: var(--site-link, #0f62b3);
-}
-
-.od-pick-line strong {
-  color: var(--site-text, #0f172a);
-  white-space: nowrap;
-}
-
-.od-pick-chosen {
-  display: grid;
-  gap: 2px;
-  max-height: 340px;
-  margin: 0;
-  padding: 8px 0;
-  overflow-y: auto;
-  border-top: 1px solid var(--site-border, #e2e8f0);
-  list-style: none;
-}
-
-.od-pick-chosen li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  font-size: 13.5px;
-}
-
-.od-pick-chosen-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.od-pick-chosen-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  line-height: 1.3;
-}
-
-.od-pick-chosen small {
-  font-size: 12px;
-  color: var(--site-text-soft, #64748b);
-}
-
-.od-pick-chosen strong {
-  white-space: nowrap;
-}
-
-.od-pick-remove {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--site-text-soft, #64748b);
-  cursor: pointer;
-}
-
-.od-pick-remove:hover {
-  background: color-mix(in srgb, #dc2626 10%, transparent);
-  color: #dc2626;
-}
-
-.od-pick-empty {
-  margin: 0;
-  padding: 14px 0 4px;
-  border-top: 1px solid var(--site-border, #e2e8f0);
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--site-text-soft, #64748b);
-}
-
-@media (max-width: 900px) {
-  .od-pick-space {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-}
-
-@media (max-width: 560px) {
-  .od-pick-device {
-    gap: 12px;
-    padding: 14px;
-  }
-
-  .od-pick-device-icon {
-    width: 38px;
-    height: 38px;
-  }
-
-  .od-pick-device-info h1 {
-    font-size: 17px;
-  }
-
-  .od-pick-change {
-    padding: 8px 10px;
-    font-size: 13px;
-  }
-
-  .od-pick-intro p {
-    display: none;
-  }
-
-  .od-pick-intro h2 {
-    margin-bottom: 12px;
-    font-size: 17px;
-  }
-
-  /* Search and sort each get the full width */
-  .od-pick-tools {
-    flex-wrap: wrap;
-  }
-
-  .od-pick-tools .od-search,
-  .od-pick-sort {
-    flex: 1 0 100%;
-  }
-
-  .od-pick-sort {
-    min-height: 44px;
-    font-size: 16px;
-  }
-
-  /* One line that scrolls sideways; a cut-off chip shows there is more */
-  .od-pick-cats {
-    flex-wrap: nowrap;
-    padding-bottom: 4px;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-
-  .od-pick-cat {
-    max-width: none;
-  }
-
-  .od-pick-row {
-    align-items: flex-start;
-    gap: 10px;
-    padding: 10px;
-  }
-
-  .od-pick-thumb {
-    width: 48px;
-    height: 48px;
-  }
-
-  .od-pick-add {
-    min-width: 76px;
-    padding: 7px 10px;
-  }
-
-  .od-pick .od-print {
-    padding: 0 10px 12px;
-  }
-
-  .od-pick .od-print-label {
-    flex-basis: 100%;
-  }
-}
-
-/* The smallest phones: keep the whole search hint readable */
-@media (max-width: 360px) {
-  .od-pick-tools .od-search input::placeholder {
-    font-size: 13.5px;
-  }
-}
-
 /* OnDemand listing: search above the product grid */
 .od-collection-search {
   margin: 0 0 12px;
@@ -2754,56 +2049,798 @@ body.od-modal-open {
   font-size: 13.5px;
 }
 
-/* "Add more products" as a pop-up over the product page */
+/* Step and back links that open the products pop-up are buttons: look like the links */
+button.od-steps-link,
+button.od-checkout-back {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ── Add products: dialog and /ondemand/courses ────────────────────────────
+   One list for every width. 901px and up: cards, with the bundle at the side.
+   900px and below: rows, with the bundle as a sheet opened from the bottom bar. */
+.od-pick {
+  --od-solid: var(--site-surface-solid, var(--site-surface, #ffffff));
+  --od-line: color-mix(in srgb, var(--site-border, #525250) 18%, var(--od-solid));
+  --od-field: color-mix(in srgb, var(--site-border, #525250) 65%, var(--od-solid));
+  --od-tint: color-mix(in srgb, var(--site-link, #0f4eb3) 9%, var(--od-solid));
+  --od-pale: color-mix(in srgb, var(--site-link, #0f4eb3) 4%, var(--od-solid));
+  --od-grey: color-mix(in srgb, var(--site-text, #2c2c2a) 6%, var(--od-solid));
+  /* The theme's soft text is only just readable on white: a little darker for tinted areas */
+  --od-soft: color-mix(in srgb, var(--site-text-soft, #696967) 75%, var(--site-text, #2c2c2a));
+  color: var(--site-text, #2c2c2a);
+}
+
+.od-pick :focus-visible {
+  outline: 2px solid var(--site-link, #0f4eb3);
+  outline-offset: 2px;
+}
+
+.od-pick-bundle-head h2:focus {
+  outline: none;
+}
+
+.od-pick-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Frame */
+.od-pick-shell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--od-solid);
+}
+
 .od-courses-dialog {
-  align-items: center;
-  padding: 16px;
+  place-items: center;
+  padding: var(--space-4, 16px);
 }
 
 .od-courses-dialog-box {
-  width: min(1180px, 100%);
+  width: min(1440px, 100%);
   height: calc(100dvh - 32px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   border-radius: 16px;
-  background: var(--site-bg, #fafaf9);
+  background: var(--site-surface-solid, var(--site-surface, #ffffff));
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.3);
 }
 
-.od-courses-panel {
-  min-height: 100%;
+.od-page.od-courses-panel {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  height: 100%;
   margin: 0;
-  padding-top: 0;
+  padding: 0;
 }
 
-.od-courses-panel-head {
-  position: sticky;
-  top: 0;
-  z-index: 3;
+.od-courses-panel .od-pick-shell {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Title and, on phones and tablets, the device */
+.od-pick-head {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin: 0 -16px 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--site-border, #e2e8f0);
-  background: var(--site-bg, #fafaf9);
+  gap: var(--space-3, 12px);
+  min-height: 60px;
+  padding: var(--space-2, 8px) var(--space-4, 16px) var(--space-2, 8px) var(--space-6, 24px);
+  border-bottom: 1px solid var(--od-line);
 }
 
-.od-courses-panel-head h2 {
+.od-pick-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.od-pick .od-icon-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.od-pick-device-short {
+  display: none;
+}
+
+.od-pick-change {
+  min-height: 32px;
+  padding: 0 var(--space-1, 4px);
+  border: 0;
+  background: none;
+  color: var(--site-link, #0f4eb3);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+a.od-pick-change {
+  display: inline-flex;
+  align-items: center;
+}
+
+.od-pick .od-backorder {
+  font-size: 13px;
+  font-weight: 600;
+  color: #9a3412;
+}
+
+.od-pick-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  min-width: 0;
+}
+
+.od-courses-panel .od-pick-cols {
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.od-pick-browse {
+  position: relative;
+  min-width: 0;
+  padding: 14px var(--space-6, 24px) var(--space-5, 20px);
+}
+
+.od-courses-panel .od-pick-browse {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* Search, count, sort, categories: in this order for the keyboard too */
+.od-pick-tools {
+  display: grid;
+  /* The count also names the chosen categories: it wraps instead of squeezing the search box */
+  grid-template-columns: minmax(0, 1fr) fit-content(35%) auto;
+  align-items: center;
+  gap: var(--space-3, 12px) var(--space-4, 16px);
+  margin-bottom: 14px;
+}
+
+.od-pick .od-search {
+  height: 44px;
+  border-color: var(--od-field);
+  background: var(--od-solid);
+}
+
+.od-pick .od-search:focus-within {
+  outline: 2px solid var(--site-link, #0f4eb3);
+  outline-offset: 1px;
+}
+
+.od-pick .od-search input {
+  font-size: 15px;
+}
+
+.od-pick .od-search input:focus-visible {
+  outline: none;
+}
+
+.od-pick .od-search input::placeholder {
+  color: var(--site-text-soft, #696967);
+  opacity: 1;
+}
+
+.od-pick-count-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  color: var(--site-text-soft, #696967);
+}
+
+.od-pick-sort {
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--od-field);
+  border-radius: 10px;
+  background: var(--od-solid);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+.od-pick-cats {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px;
+  min-width: 0;
+}
+
+.od-pick-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 17px;
+  background: var(--od-grey);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.od-pick-cat-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.od-pick-cat-count {
+  font-weight: 500;
+  color: var(--od-soft);
+}
+
+.od-pick-cat svg {
+  flex: none;
+}
+
+.od-pick-cat.is-on {
+  background: var(--site-link, #0f4eb3);
+  color: var(--site-badge-text, #ffffff);
+}
+
+.od-pick-cat.is-on .od-pick-cat-count {
+  color: inherit;
+}
+
+/* ── Products: cards ── */
+.od-pick-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-pick-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto auto 1fr auto;
+  grid-template-areas:
+    "pic pic"
+    "kicker kicker"
+    "name name"
+    "teacher teacher"
+    "warn warn"
+    "price add";
+  column-gap: 8px;
+  min-width: 0;
+  padding: 0 12px 8px;
+  overflow: hidden;
+  border: 1px solid var(--od-line);
+  border-radius: 12px;
+  background: var(--od-solid);
+}
+
+.od-pick-item.is-picked {
+  border-color: var(--site-link, #0f4eb3);
+  background: var(--od-tint);
+  box-shadow: 0 0 0 1px var(--site-link, #0f4eb3);
+}
+
+/* The texts are placed straight into the card's or row's grid */
+.od-pick-text,
+.od-pick-facts {
+  display: contents;
+}
+
+.od-pick-thumb {
+  grid-area: pic;
+  width: calc(100% + 24px);
+  max-width: none;
+  height: auto;
+  margin: 0 -12px 8px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0;
+  background: var(--od-grey);
+}
+
+span.od-pick-thumb {
+  display: grid;
+  place-items: center;
+  color: var(--od-soft);
+}
+
+.od-pick-kicker,
+.od-pick-teacher {
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--site-text-soft, #696967);
+}
+
+.is-picked .od-pick-kicker,
+.is-picked .od-pick-teacher {
+  color: var(--od-soft);
+}
+
+.od-pick-kicker {
+  grid-area: kicker;
+  min-height: 19px;
+}
+
+.is-picked .od-pick-kicker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--site-link, #0f4eb3);
+}
+
+.od-pick-name {
+  display: -webkit-box;
+  grid-area: name;
+  min-width: 0;
+  margin: 1px 0 2px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.od-pick-teacher {
+  grid-area: teacher;
+}
+
+.od-pick-warn {
+  grid-area: warn;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.od-pick-bump {
+  color: var(--site-link, #0f4eb3);
+}
+
+.od-pick-why {
+  color: #9a3412;
+}
+
+.od-pick-price {
+  grid-area: price;
+  align-self: center;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.od-pick-item.is-too-big .od-pick-thumb,
+.od-pick-item.is-too-big .od-pick-name {
+  opacity: 0.65;
+}
+
+.od-pick-add {
+  display: inline-flex;
+  grid-area: add;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--od-tint);
+  color: var(--site-link, #0f4eb3);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.od-pick-add:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--site-link, #0f4eb3) 18%, var(--od-solid));
+}
+
+.od-pick-add.is-on {
+  padding: 0 4px;
+  background: none;
+  color: var(--od-soft);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.od-pick-add.is-on svg {
+  display: none;
+}
+
+.od-pick-add:disabled {
+  padding: 0;
+  background: none;
+  color: var(--od-soft);
+  cursor: not-allowed;
+}
+
+/* Printed book: in the bundle, and in the row on phones and tablets */
+.od-pick-book {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--od-field);
+  border-radius: 8px;
+  background-color: var(--od-solid);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+}
+
+.od-pick-book.is-on {
+  border-color: var(--site-link, #0f4eb3);
+  color: var(--site-link, #0f4eb3);
+  font-weight: 600;
+}
+
+.od-pick-item > .od-pick-book {
+  display: none;
+  grid-area: book;
+}
+
+.od-pick-book-why {
+  grid-column: 1 / 3;
+  font-size: 13px;
+  color: #9a3412;
+}
+
+.od-pick-none {
+  padding: 36px 12px;
+  text-align: center;
+}
+
+.od-pick-none p {
+  margin: 0 0 12px;
+}
+
+.od-pick-soft-btn,
+.od-show-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--od-tint);
+  color: var(--site-link, #0f4eb3);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.od-show-more {
+  display: flex;
+  margin: 16px auto 0;
+}
+
+/* Loading: grey shapes the size of the real cards */
+.od-pick-item.is-loading {
+  min-height: 262px;
+  pointer-events: none;
+}
+
+.od-pick-cols.is-loading,
+.od-courses-panel .od-pick-cols.is-loading {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ── Your bundle ── */
+.od-pick-bundle {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--od-line);
+  background: var(--od-pale);
+}
+
+.od-pick-bundle-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 4px;
+}
+
+.od-pick-bundle-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.od-pick-bundle-close.od-icon-btn {
+  display: none;
+}
+
+.od-pick-bundle-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 20px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.od-pick-line {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 10px 0 8px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.od-pick-device-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--od-tint);
+  color: var(--site-link, #0f4eb3);
+}
+
+.od-pick-line-text b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.od-pick-line-text small {
+  display: block;
+  font-size: 13px;
+  color: var(--od-soft);
+}
+
+.od-pick-line-text small.od-backorder {
+  color: #9a3412;
+}
+
+.od-pick-line-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.od-pick-chosen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-pick-chosen li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 32px;
+  align-items: start;
+  gap: 6px 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--od-line);
+  font-size: 14px;
+}
+
+.od-pick-chosen-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.od-pick-chosen .od-pick-book {
+  grid-column: 1 / 3;
+}
+
+.od-pick-remove {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--od-soft);
+  cursor: pointer;
+}
+
+.od-pick-remove:hover {
+  background: color-mix(in srgb, #dc2626 10%, transparent);
+  color: #b91c1c;
+}
+
+.od-pick-empty {
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--od-line);
+  font-size: 14px;
+  color: var(--od-soft);
+}
+
+.od-pick-foot {
+  flex: none;
+  padding: 14px 20px 8px;
+  border-top: 1px solid var(--od-line);
+  background: var(--od-solid);
+}
+
+.od-pick-foot .od-note {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.od-pick-foot .od-summary-total {
+  align-items: baseline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+}
+
+.od-pick-foot .od-summary-total strong {
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.od-pick-foot .od-summary-hint {
+  margin: 2px 0 12px;
+  font-size: 13px;
+}
+
+.od-pick-foot .od-btn-primary {
+  min-height: 48px;
+  font-size: 16px;
 }
 
 .od-pick-save {
   width: 100%;
-  margin-top: 8px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--site-link, #0f4eb3);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-/* Phones: a sheet from the bottom, with the total and Checkout fixed at its foot */
+.od-pick-save:disabled {
+  color: var(--site-text-soft, #696967);
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Chat buttons sit above everything (z-index 9999): out of the way while a pop-up is open */
+body.od-pick-open .whatsapp-float-container,
+body.od-pick-open .chat-launcher-wrap {
+  display: none;
+}
+
+/* ── Page only, side by side ── */
+@media (min-width: 901px) {
+  /* The space on the right is for the chat buttons, which would cover Checkout */
+  .od-page.od-pick-page {
+    padding: 16px 100px 32px 16px;
+  }
+
+  .od-pick-page .od-pick-shell {
+    border: 1px solid var(--od-line);
+    border-radius: 14px;
+  }
+
+  .od-pick-page .od-pick-head {
+    min-height: 0;
+    padding: 14px 24px 0;
+    border-bottom: 0;
+  }
+
+  .od-pick-page .od-pick-bundle {
+    position: sticky;
+    top: 90px;
+    align-self: start;
+    max-height: max(340px, calc(100dvh - 290px));
+    border-bottom: 1px solid var(--od-line);
+    border-radius: 0 0 0 14px;
+  }
+
+  /* The page is not locked here: the wheel over the bundle scrolls it on, to the buttons in a low window */
+  .od-pick-page .od-pick-bundle-scroll {
+    overscroll-behavior: auto;
+  }
+}
+
+/* The store's header takes a second line here: keep Checkout in the window on opening */
+@media (min-width: 901px) and (max-width: 1220px) {
+  .od-pick-page .od-pick-bundle {
+    max-height: max(340px, calc(100dvh - 355px));
+  }
+}
+
+/* Narrow cards: a third line, so "Sarga 1" and "Sarga 2" can be told apart */
+@media (min-width: 901px) and (max-width: 1365px) {
+  .od-pick-name {
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* Keeps the whole search hint readable: the count moves to its own line */
+@media (min-width: 561px) and (max-width: 700px), (min-width: 901px) and (max-width: 1100px) {
+  .od-pick-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .od-pick-count-text {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+}
+
+@media (min-width: 1000px) {
+  .od-courses-panel .od-pick-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .od-page.od-pick-page {
+    max-width: 1640px;
+    padding-inline: 100px;
+  }
+
+  .od-pick-list,
+  .od-courses-panel .od-pick-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .od-courses-panel .od-pick-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1500px) {
+  .od-pick-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 901px) and (max-width: 999px) {
+  .od-pick-cols {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+/* ── Phones and tablets: rows, bottom bar, bundle sheet ── */
 @media (max-width: 900px) {
   .od-courses-dialog {
-    align-items: end;
+    place-items: end stretch;
     padding: 0;
   }
 
@@ -2813,33 +2850,425 @@ body.od-modal-open {
     border-radius: 16px 16px 0 0;
   }
 
-  .od-courses-panel {
-    padding-bottom: 0;
+  .od-pick-page .od-pick-shell {
+    margin-inline: -16px;
+  }
+
+  .od-pick-head {
+    padding: 10px 8px 10px 16px;
+  }
+
+  .od-pick-page .od-pick-head {
+    padding-right: 16px;
+  }
+
+  .od-pick-title {
+    font-size: 19px;
+  }
+
+  .od-pick-device-short {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 6px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .od-pick-change {
+    min-width: 44px;
+    min-height: 44px;
+    margin-block: -11px;
+  }
+
+  .od-pick-device-short .od-backorder {
+    flex-basis: 100%;
+  }
+
+  .od-pick-cols,
+  .od-courses-panel .od-pick-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .od-pick-browse {
+    padding: 12px 16px 20px;
+  }
+
+  .od-courses-panel .od-pick-browse {
+    scrollbar-gutter: auto;
+  }
+
+  .od-pick .od-search input,
+  .od-pick-sort,
+  .od-pick-book {
+    font-size: 16px;
+  }
+
+  .od-pick-cat,
+  .od-pick-add {
+    min-height: 44px;
+  }
+
+  .od-pick-cat {
+    padding-inline: 14px;
+    border-radius: 22px;
+  }
+
+  .od-pick-book {
+    height: 44px;
+  }
+
+  .od-pick-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-inline: -16px;
+  }
+
+  .od-pick-item {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+    grid-template-rows: repeat(4, max-content);
+    grid-template-areas:
+      "pic name add"
+      "pic facts add"
+      "pic warn add"
+      "pic book book";
+    column-gap: 16px;
+    align-items: start;
+    padding: 10px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--od-line);
+    border-radius: 0;
+  }
+
+  .od-pick-item.is-picked {
+    border-color: var(--od-line);
+    box-shadow: none;
+  }
+
+  .od-pick-thumb {
+    width: 96px;
+    height: 54px;
+    margin: 2px 0 0;
+    border-radius: 6px;
+  }
+
+  .od-pick-kicker,
+  .is-picked .od-pick-kicker {
+    display: none;
+  }
+
+  .od-pick-name {
+    margin: 0;
+  }
+
+  .od-pick-facts {
+    display: flex;
+    grid-area: facts;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .od-pick-price {
+    align-self: auto;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .od-pick-teacher {
+    min-width: 0;
+    font-size: 13px;
+  }
+
+  .od-pick-teacher::before {
+    content: "·";
+    margin-right: 6px;
+  }
+
+  .od-pick-add {
+    align-self: center;
+    min-width: 84px;
+    margin: 0;
+  }
+
+  .od-pick-item > .od-pick-book {
+    display: block;
+    max-width: 360px;
+    margin-top: 6px;
+  }
+
+  .od-pick-item.is-loading {
+    min-height: 74px;
+  }
+
+  /* Bottom bar */
+  .od-mobile-bar {
+    gap: 12px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--od-line);
+    background: var(--od-solid);
   }
 
   .od-mobile-bar.od-mobile-bar-in-dialog {
-    position: sticky;
-    z-index: 3;
-    margin: 0 -16px;
+    position: static;
+    flex: none;
+    margin: 0;
+  }
+
+  .od-pick-see {
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: 1.25;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .od-pick-see strong {
+    display: block;
+    font-size: 20px;
+  }
+
+  .od-pick-see span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--site-link, #0f4eb3);
+  }
+
+  .od-mobile-bar .od-btn-primary {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  /* The same bundle, as a sheet over everything, including the store's bottom menu */
+  .od-pick-bundle {
+    display: none;
+  }
+
+  .od-pick-bundle.is-open {
+    display: flex;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1202;
+    width: min(100%, 560px);
+    max-height: 88dvh;
+    margin-inline: auto;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    background: var(--od-solid);
+    box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.35);
+  }
+
+  .od-pick-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 1201;
+    background: rgba(15, 23, 42, 0.5);
+  }
+
+  .od-pick-bundle-head {
+    padding: 8px 8px 0 16px;
+  }
+
+  .od-pick-bundle-close.od-icon-btn {
+    display: inline-grid;
+  }
+
+  .od-pick-bundle-scroll {
+    padding: 0 16px 8px;
+  }
+
+  .od-pick-line .od-pick-change {
+    margin-block: -4px -8px;
+  }
+
+  .od-pick-chosen li {
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+  }
+
+  .od-pick-remove {
+    width: 44px;
+    height: 44px;
+    margin-top: -12px;
+  }
+
+  .od-pick-foot {
+    padding: 12px 16px 4px;
   }
 }
 
-/* The page's side padding is 12px here, so the full-width strips reach out by the same */
+@media (min-width: 901px) {
+  .od-pick-veil {
+    display: none;
+  }
+}
+
+/* The store's bottom menu is there up to 768px */
+@media (max-width: 768px) {
+  .od-pick-page .od-mobile-bar {
+    padding-bottom: 10px;
+  }
+}
+
 @media (max-width: 560px) {
-  .od-courses-panel-head {
+  .od-pick-page .od-pick-shell {
     margin-inline: -12px;
   }
 
-  .od-mobile-bar.od-mobile-bar-in-dialog {
-    margin-inline: -12px;
+  .od-pick-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    margin-bottom: 8px;
+  }
+
+  .od-pick-tools .od-search {
+    grid-column: 1 / -1;
+  }
+
+  .od-pick-sort {
+    padding: 0;
+    border: 0;
+    font-weight: 600;
+  }
+
+  /* One line that scrolls sideways; a cut-off chip shows there is more */
+  .od-pick-cats {
+    flex-wrap: nowrap;
+    margin-inline: -16px;
+    padding: 3px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .od-pick-cat {
+    flex: none;
+    max-width: none;
+    white-space: nowrap;
+  }
+
+  .od-pick-item {
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "pic name add"
+      "pic facts add"
+      "pic warn add"
+      ". book book";
+    column-gap: 12px;
+  }
+
+  .od-pick-thumb {
+    width: 80px;
+    height: 45px;
+  }
+
+  .od-pick-item > .od-pick-book {
+    max-width: none;
+  }
+
+  /* Round + and tick. The words stay for screen readers through aria-label */
+  .od-pick-add:not(:disabled) {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .od-pick-add:not(:disabled) .od-pick-add-label {
+    display: none;
+  }
+
+  .od-pick-add.is-on {
+    background: var(--site-link, #0f4eb3);
+    color: var(--site-badge-text, #ffffff);
+  }
+
+  .od-pick-add.is-on:hover {
+    background: var(--site-link-hover, #0d459e);
+  }
+
+  .od-pick-add.is-on svg {
+    display: block;
+  }
+
+  .od-pick-add:disabled {
+    width: 44px;
+    min-width: 44px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .od-mobile-bar .od-btn-primary {
+    max-width: 190px;
   }
 }
 
-/* Step and back links that open the products pop-up are buttons: look like the links */
-button.od-steps-link,
-button.od-checkout-back {
-  border: 0;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
+@media (max-width: 360px) {
+  .od-pick-item {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "pic name add"
+      "pic facts add"
+      "pic warn add"
+      "book book book";
+    column-gap: 10px;
+  }
+
+  .od-pick-thumb {
+    width: 64px;
+    height: 36px;
+  }
+
+  .od-pick-name {
+    -webkit-line-clamp: 3;
+    font-size: 14.5px;
+  }
+
+  .od-pick-chosen .od-pick-book {
+    grid-column: 1 / -1;
+  }
+
+  .od-pick .od-search {
+    padding-inline: 10px;
+  }
+
+  .od-pick .od-search input::placeholder {
+    font-size: 14px;
+  }
+
+  .od-mobile-bar .od-btn-primary {
+    max-width: 160px;
+  }
+}
+
+/* Very short windows (a phone on its side, high zoom): the whole bundle scrolls */
+@media (max-height: 520px) {
+  .od-pick-bundle {
+    overflow-y: auto;
+  }
+
+  .od-pick-bundle-scroll {
+    flex: none;
+    overflow: visible;
+  }
+
+  .od-pick-head {
+    min-height: 0;
+    padding-block: 4px;
+  }
+}
+
+/* On the page it also has to fit under the store's header (90px), or its last button stays below the window */
+@media (min-width: 901px) and (max-height: 520px) {
+  .od-pick-page .od-pick-bundle {
+    max-height: calc(100dvh - 106px);
+  }
 }
