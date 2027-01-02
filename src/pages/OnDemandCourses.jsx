@@ -296,7 +296,7 @@ export function OnDemandCoursesPicker({ asDialog = false, onClose, onCheckout, o
         <section className="od-card od-pick-browse" aria-labelledby="od-pick-title">
           <div className="od-pick-intro">
             <h2 id="od-pick-title">Add products to your device</h2>
-            <p>Add as many as you like. They all go on the same device.</p>
+            <p>Add as many as you like.</p>
           </div>
 
           <div className="od-pick-tools">

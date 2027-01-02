@@ -1816,7 +1816,7 @@ body.od-modal-open {
 /* ── Add products (step 2) ─────────────────────────────────────────────── */
 .od-pick-device {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(220px, 320px) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
   margin-bottom: 16px;
@@ -1926,11 +1926,9 @@ body.od-modal-open {
 
 .od-pick-cats {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
-  padding-bottom: 4px;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 .od-pick-cat {
@@ -1938,6 +1936,7 @@ body.od-modal-open {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  max-width: 100%;
   padding: 6px 12px;
   border: 1px solid var(--site-border, #e2e8f0);
   border-radius: 999px;
@@ -2368,10 +2367,6 @@ body.od-modal-open {
 }
 
 @media (max-width: 900px) {
-  .od-pick-device {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
   .od-pick-space {
     grid-column: 1 / -1;
     grid-row: 2;
@@ -2420,6 +2415,18 @@ body.od-modal-open {
   .od-pick-sort {
     min-height: 44px;
     font-size: 16px;
+  }
+
+  /* One line that scrolls sideways; a cut-off chip shows there is more */
+  .od-pick-cats {
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .od-pick-cat {
+    max-width: none;
   }
 
   .od-pick-row {
