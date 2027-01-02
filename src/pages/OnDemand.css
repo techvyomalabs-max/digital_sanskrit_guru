@@ -2742,6 +2742,10 @@ body.od-pick-open .chat-launcher-wrap {
     border-radius: 0 0 0 14px;
   }
 
+  /* The page is not locked here: the wheel over the bundle scrolls it on, to the buttons in a low window */
+  .od-pick-page .od-pick-bundle-scroll {
+    overscroll-behavior: auto;
+  }
 }
 
 /* The store's header takes a second line here: keep Checkout in the window on opening */
@@ -3218,8 +3222,7 @@ body.od-pick-open .chat-launcher-wrap {
 
 /* Very short windows (a phone on its side, high zoom): the whole bundle scrolls */
 @media (max-height: 520px) {
-  .od-courses-panel .od-pick-bundle,
-  .od-pick-bundle.is-open {
+  .od-pick-bundle {
     overflow-y: auto;
   }
 
@@ -3231,5 +3234,12 @@ body.od-pick-open .chat-launcher-wrap {
   .od-pick-head {
     min-height: 0;
     padding-block: 4px;
+  }
+}
+
+/* On the page it also has to fit under the store's header (90px), or its last button stays below the window */
+@media (min-width: 901px) and (max-height: 520px) {
+  .od-pick-page .od-pick-bundle {
+    max-height: calc(100dvh - 106px);
   }
 }
