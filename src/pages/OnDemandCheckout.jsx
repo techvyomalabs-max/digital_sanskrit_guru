@@ -20,6 +20,8 @@ import "./OnDemand.css";
 
 // How long "Processing..." may last after paying before we show the "checking your payment" panel
 const CONFIRM_WAIT = 30 * 1000;
+// How long "Processing..." may last before Razorpay's window opens until we say it is slow
+const SLOW_START = 20 * 1000;
 // Pay waits while an address is saved. With no answer by then, the address is used for this order only
 const SAVE_ADDRESS_WAIT = 20 * 1000;
 const EMPTY_ADDRESS = { name: "", phone: "", address: "", landmark: "", city: "", state: "", pincode: "", country: "India" };
@@ -69,6 +71,8 @@ function OnDemandCheckout() {
   const [message, setMessage] = useState("");
   const [closedPayment, setClosedPayment] = useState(null); // { orderId }: Razorpay's window was closed, and we don't know if it was paid
   const [placedId, setPlacedId] = useState("");
+  const [slowStart, setSlowStart] = useState(false); // the payment window is taking long to open
+  const slowTimer = useRef(null);
   const bundlePaid = useCallback(() => setSelection(null), []);
   const unconfirmed = useUnconfirmedPayment({ token, userId: String(user?._id || ""), onPlaced: setPlacedId, onBundlePaid: bundlePaid });
 
@@ -138,6 +142,20 @@ function OnDemandCheckout() {
   useEffect(() => {
     if (feedbackShown) feedbackBox.current?.scrollIntoView({ block: "center", behavior: "instant" });
   }, [feedbackShown]);
+
+  // Only adds a message: the payment itself carries on
+  const startSlowTimer = () => {
+    clearTimeout(slowTimer.current);
+    slowTimer.current = setTimeout(() => {
+      setSlowStart(true);
+      setFeedbackShown((n) => n + 1);
+    }, SLOW_START);
+  };
+  const stopSlowTimer = () => {
+    clearTimeout(slowTimer.current);
+    setSlowStart(false);
+  };
+  useEffect(() => () => clearTimeout(slowTimer.current), []);
 
   const retryQuote = () => {
     setMessage("");
@@ -217,8 +235,10 @@ function OnDemandCheckout() {
       return;
     }
     setPaying(true);
+    startSlowTimer();
     // An earlier payment may have been found since: say so before taking another one
     if (await unconfirmed.checkEarlier()) {
+      stopSlowTimer();
       setPaying(false);
       return;
     }
@@ -290,8 +310,10 @@ function OnDemandCheckout() {
       rzp.on("payment.failed", (resp) => {
         setMessage(resp?.error?.description || "The payment didn't go through. Please try again.");
       });
+      stopSlowTimer(); // before the window opens: its text says this payment hasn't started
       rzp.open();
     } catch (err) {
+      stopSlowTimer();
       setMessage(err?.response?.data?.message || "Payment could not be started. Please try again.");
       setPaying(false);
     }
@@ -335,9 +357,16 @@ function OnDemandCheckout() {
       <Link to="/contact">contact us</Link> and quote {orderCode(closedPayment.orderId)}. If you didn't approve it, you can try again.
     </>
   ) : null;
+  // With an earlier payment that may have gone through, "try again" alone would be unsafe
+  const slowText = !slowStart
+    ? ""
+    : unconfirmed.warning || closedPayment
+      ? "This is taking longer than usual. This new payment hasn't started, so you haven't been charged for it. You can refresh the page, but check My OnDemand orders for your earlier payment before you pay again."
+      : "This is taking longer than usual. This payment hasn't started, so you haven't been charged for it. You can refresh the page and try again.";
   const feedback = [
     ["message", message],
     ["closed", closedText],
+    ["slow", slowText],
     ["notice", unconfirmed.notice],
     ["warning", unconfirmed.warning]
   ].filter(([, text]) => text);
