@@ -3256,6 +3256,9 @@ button.od-pd-tile:hover { border-color: var(--site-link); }
 /* The WhatsApp and chat buttons (z-index 9999) would cover the pop-up's Buy now: away while it is open */
 body.od-pd-on.od-modal-open :is(.whatsapp-float-container, .chat-launcher-wrap) { visibility: hidden; }
 
+/* The chat's greeting bubble would cover the tiles and the price note. The chat button stays */
+body.od-pd-on .chat-greeting { display: none; }
+
 /* ═══════ 901 and up ═══════ */
 @media (min-width: 901px) and (max-width: 1279px) {
   .od-pd { padding-left: 16px; }
@@ -3316,7 +3319,7 @@ body.od-pd-on.od-modal-open :is(.whatsapp-float-container, .chat-launcher-wrap) 
 
   body.od-pd-on.product-buybar-open .whatsapp-float-container { right: 12px; bottom: calc(9px + env(safe-area-inset-bottom, 0px)); transform: none; transition: none; }
   body.od-pd-on.product-buybar-open .whatsapp-float-button { width: 44px; height: 44px; box-shadow: none; }
-  body.od-pd-on.product-buybar-open :is(.whatsapp-tooltip, .whatsapp-ripple, .chat-greeting) { display: none; }
+  body.od-pd-on.product-buybar-open :is(.whatsapp-tooltip, .whatsapp-ripple) { display: none; }
 }
 /* 769 to 900: the chat button floats too, and sits beside WhatsApp in the bar */
 @media (min-width: 769px) and (max-width: 900px) {
