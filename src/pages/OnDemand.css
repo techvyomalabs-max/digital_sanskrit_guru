@@ -71,18 +71,6 @@
   font-size: 18px;
 }
 
-.od-step-no {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--site-accent, #c9922a);
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 800;
-}
-
 .od-device-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -1034,13 +1022,6 @@ body.od-modal-open {
   gap: 8px;
   margin: 16px 0 8px;
   color: var(--site-text, #0f172a);
-}
-
-.od-modal-body > .od-label .od-step-no {
-  width: 22px;
-  height: 22px;
-  font-size: 12px;
-  margin: 0;
 }
 
 .od-modal-note {

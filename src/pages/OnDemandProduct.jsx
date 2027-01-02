@@ -618,7 +618,7 @@ function OnDemandProduct() {
                 </>
               ) : (
                 <>
-                  <p className="od-label"><span className="od-step-no">1</span>Device</p>
+                  <p className="od-label">Device</p>
                   <div className="od-device-grid" role="radiogroup" aria-label="Device">
                     {devices.map((d) => {
                       const Icon = DEVICE_ICONS[d.key] || HardDrive;
@@ -636,17 +636,21 @@ function OnDemandProduct() {
 
                   {device ? (
                     <>
-                      <p className="od-label"><span className="od-step-no">2</span>Type</p>
-                      <div className="od-pills" role="radiogroup" aria-label="Device type">
-                        {device.types.map((t) => {
-                          const tooSmall = !typeHolds(t, thisSize);
-                          return (
-                            <button key={t.key} type="button" role="radio" aria-checked={t.key === typeKey} disabled={tooSmall} title={tooSmall ? "Too small for this product" : undefined} className={`od-pill${t.key === typeKey ? " is-active" : ""}`} onClick={() => chooseType(t.key)}>
-                              {t.label}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      {device.types.length > 1 ? (
+                        <>
+                          <p className="od-label">Type</p>
+                          <div className="od-pills" role="radiogroup" aria-label="Device type">
+                            {device.types.map((t) => {
+                              const tooSmall = !typeHolds(t, thisSize);
+                              return (
+                                <button key={t.key} type="button" role="radio" aria-checked={t.key === typeKey} disabled={tooSmall} title={tooSmall ? "Too small for this product" : undefined} className={`od-pill${t.key === typeKey ? " is-active" : ""}`} onClick={() => chooseType(t.key)}>
+                                  {t.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      ) : null}
 
                       {size && size.inStock === false && settings?.backorderNote ? <p className="od-backorder">{settings.backorderNote}</p> : null}
 
